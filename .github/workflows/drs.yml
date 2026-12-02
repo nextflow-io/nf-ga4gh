@@ -60,7 +60,8 @@ jobs:
             -e MINIO_ROOT_USER=$MINIO_ROOT_USER \
             -e MINIO_ROOT_PASSWORD=$MINIO_ROOT_PASS \
             -e MINIO_DOMAIN=localhost \
-            minio/minio:latest server /data
+            cgr.dev/chainguard/minio@sha256:3d31f083d667321d205e35b7aa3cb924677b65428b52843d158a38c2a204070a \
+            server /data
 
       - name: Wait for MinIO
         run: |
@@ -73,17 +74,19 @@ jobs:
           echo "MinIO failed to start"; docker logs minio; exit 1
 
       # -----------------------------------------------------------------------
-      # Install mc and create the test bucket
+      # Create the test bucket
+      #
+      # Uses the AWS CLI preinstalled on GitHub-hosted Ubuntu runners: the
+      # MinIO `mc` client is no longer downloadable from dl.min.io (HTTP 410).
       # -----------------------------------------------------------------------
-      - name: Install mc
-        run: |
-          curl -fsSL https://dl.min.io/client/mc/release/linux-amd64/mc -o /usr/local/bin/mc
-          chmod +x /usr/local/bin/mc
-
       - name: Create MinIO bucket
+        env:
+          AWS_ACCESS_KEY_ID: ${{ env.MINIO_ROOT_USER }}
+          AWS_SECRET_ACCESS_KEY: ${{ env.MINIO_ROOT_PASS }}
+          AWS_DEFAULT_REGION: us-east-1
         run: |
-          mc alias set local http://localhost:9000 $MINIO_ROOT_USER $MINIO_ROOT_PASS
-          mc mb --ignore-existing local/$MINIO_BUCKET
+          aws --endpoint-url "$MINIO_BASE_URL" s3api head-bucket --bucket "$MINIO_BUCKET" 2>/dev/null \
+            || aws --endpoint-url "$MINIO_BASE_URL" s3 mb "s3://$MINIO_BUCKET"
 
       # -----------------------------------------------------------------------
       # Start Syfon

@@ -44,6 +44,7 @@ import nextflow.processor.TaskHandler
 import nextflow.processor.TaskRun
 import nextflow.processor.TaskStatus
 import nextflow.script.params.FileOutParam
+import nextflow.trace.TraceRecord
 import nextflow.util.Escape
 import nextflow.util.MemoryUnit
 /**
@@ -148,10 +149,12 @@ class TesTaskHandler extends TaskHandler {
                 return 0
             }
 
-            TesTaskLog tesTaskLog = tesTask.logs[0]
-            TesExecutorLog tesExecutorLog = tesTaskLog.logs[0]            
+            // TES servers may retry a task: per the spec the *last* TesTaskLog is
+            // authoritative, and within it the last executor log is the one that ran last
+            final TesTaskLog tesTaskLog = tesTask.logs ? tesTask.logs.last() : null
+            final TesExecutorLog tesExecutorLog = tesTaskLog?.logs ? tesTaskLog.logs.last() : null
             log.warn "[TES] Task [id: $requestId, name: $task.name] failed with status `${tesTask.state}`.\nPlease look at the TES task logs for more details:"
-            if (tesTask.state == TesState.EXECUTOR_ERROR) {
+            if (tesTask.state == TesState.EXECUTOR_ERROR && tesExecutorLog?.exitCode != null) {
                 log.warn "${tesExecutorLog}"
                 return tesExecutorLog.exitCode
             } else {
@@ -262,12 +265,47 @@ class TesTaskHandler extends TaskHandler {
         }
 
         body.setName(task.getName())
-        body.setTags(executor.getTags())
+        body.setTags(getTags())
 
         // add the executor
         body.executors = List.of(exec)
 
         return body
+    }
+
+    /**
+     * TES task tags: the global `tes.tags` config merged with the process
+     * `resourceLabels` directive. Process-level labels take precedence.
+     *
+     * @return the merged tags, or {@code null} when there are none
+     */
+    protected Map<String,String> getTags() {
+        final Map<String,String> result = new LinkedHashMap<>()
+        final globalTags = executor.getTags()
+        if( globalTags )
+            result.putAll(globalTags)
+        // label values may be any type (e.g. numbers): convert them explicitly
+        final Map labels = task.config?.getResourceLabels()
+        if( labels ) {
+            for( Map.Entry entry : (Set<Map.Entry>) labels.entrySet() ) {
+                final value = entry.value
+                result.put(String.valueOf(entry.key), value != null ? value.toString() : null)
+            }
+        }
+        return result ?: null
+    }
+
+    /**
+     * Expose the TES task ID as the trace `native_id`, so that downstream
+     * tools (e.g. WES implementations building TaskLog entries) can map
+     * Nextflow tasks to TES tasks.
+     */
+    @Override
+    TraceRecord getTraceRecord() {
+        final result = super.getTraceRecord()
+        if( requestId )
+            result.put('native_id', requestId)
+        return result
     }
 
     private TesResources getResources(TaskConfig config) {

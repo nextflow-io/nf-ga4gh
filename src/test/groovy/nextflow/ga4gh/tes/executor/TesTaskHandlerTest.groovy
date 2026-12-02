@@ -18,13 +18,17 @@ package nextflow.ga4gh.tes.executor
 
 import nextflow.ga4gh.tes.client.api.TaskServiceApi
 import nextflow.ga4gh.tes.client.model.TesCreateTaskResponse
+import nextflow.ga4gh.tes.client.model.TesExecutorLog
+import nextflow.ga4gh.tes.client.model.TesState
 import nextflow.ga4gh.tes.client.model.TesTask
+import nextflow.ga4gh.tes.client.model.TesTaskLog
 import nextflow.processor.TaskStatus
 
 import java.nio.file.Path
 import java.nio.file.Paths
 
 import nextflow.processor.TaskConfig
+import nextflow.processor.TaskProcessor
 import nextflow.processor.TaskRun
 import spock.lang.Specification
 /**
@@ -101,6 +105,118 @@ class TesTaskHandlerTest extends Specification {
         then:
         1 * executor.getTags() >> [env: 'prod', team: 'bio']
         t.getTags() == [env: 'prod', team: 'bio']
+    }
+
+    def 'should merge resource labels into TES tags'() {
+        given:
+        def executor = Mock(TesExecutor)
+        def task = Mock(TaskRun) {
+            getInputFilesMap() >> [:]
+            getOutputFilesNames() >> []
+            getOutputsByType(_) >> [:]
+        }
+        task.getName() >> 'tes-task'
+        task.getWorkDir() >> Paths.get('.')
+        task.getConfig() >> new TaskConfig(resourceLabels: [team: 'genomics', project: 'p1', cost: 42])
+        task.getContainer() >> 'foo'
+        def handler = new TesTaskHandler(task, executor)
+
+        when:
+        def t = handler.newTesTask()
+
+        then:
+        1 * executor.getTags() >> [env: 'prod', team: 'bio']
+        // process-level resourceLabels override global tes.tags
+        t.getTags() == [env: 'prod', team: 'genomics', project: 'p1', cost: '42']
+    }
+
+    def 'should not set tags when none are configured'() {
+        given:
+        def executor = Mock(TesExecutor)
+        def task = Mock(TaskRun) {
+            getInputFilesMap() >> [:]
+            getOutputFilesNames() >> []
+            getOutputsByType(_) >> [:]
+        }
+        task.getName() >> 'tes-task'
+        task.getWorkDir() >> Paths.get('.')
+        task.getConfig() >> new TaskConfig()
+        task.getContainer() >> 'foo'
+        def handler = new TesTaskHandler(task, executor)
+
+        when:
+        def t = handler.newTesTask()
+
+        then:
+        1 * executor.getTags() >> null
+        t.getTags() == null
+    }
+
+    def 'should use the last task log and last executor log for the exit status'() {
+        given:
+        def client = Mock(TaskServiceApi)
+        def executor = Mock(TesExecutor) { getClient() >> client }
+        def task = Mock(TaskRun) {
+            getName() >> 'foo'
+            getWorkDir() >> Paths.get('.')
+        }
+        def handler = new TesTaskHandler(task, executor)
+        handler.@requestId = 'tes-123'
+
+        // first attempt failed with a system error, the retry failed in the executor
+        def attempt1 = new TesTaskLog().logs([new TesExecutorLog().exitCode(99)])
+        def attempt2 = new TesTaskLog().logs([new TesExecutorLog().exitCode(0), new TesExecutorLog().exitCode(3)])
+        def tesTask = new TesTask().state(TesState.EXECUTOR_ERROR)
+        tesTask.@logs = [attempt1, attempt2]   // `logs` is read-only in the generated client
+
+        when:
+        def status = handler.readExitStatus()
+
+        then:
+        1 * client.getTask('tes-123', 'FULL') >> tesTask
+        status == 3
+    }
+
+    def 'should default exit status to 1 when executor error has no executor logs'() {
+        given:
+        def client = Mock(TaskServiceApi)
+        def executor = Mock(TesExecutor) { getClient() >> client }
+        def task = Mock(TaskRun) {
+            getName() >> 'foo'
+            getWorkDir() >> Paths.get('.')
+        }
+        def handler = new TesTaskHandler(task, executor)
+        handler.@requestId = 'tes-123'
+
+        def tesTask = new TesTask().state(TesState.EXECUTOR_ERROR)
+        tesTask.@logs = [new TesTaskLog()]
+
+        when:
+        def status = handler.readExitStatus()
+
+        then:
+        1 * client.getTask('tes-123', 'FULL') >> tesTask
+        status == 1
+    }
+
+    def 'should expose TES task id as trace native_id'() {
+        given:
+        def task = Mock(TaskRun) {
+            getWorkDir() >> Paths.get('.')
+            getConfig() >> new TaskConfig()
+            getProcessor() >> Mock(TaskProcessor) {
+                getName() >> 'proc'
+                getExecutor() >> Mock(TesExecutor) { getName() >> 'tes' }
+            }
+        }
+        def handler = new TesTaskHandler(task, Mock(TesExecutor))
+        handler.@requestId = 'tes-abc'
+
+        when:
+        def trace = handler.getTraceRecord()
+
+        then:
+        trace.get('native_id') == 'tes-abc'
     }
 
     def 'should submit job' () {
