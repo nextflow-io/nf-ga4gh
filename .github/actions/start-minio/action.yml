@@ -1,0 +1,29 @@
+# Start MinIO on the `kind` Docker network, publish it on localhost:9000
+# for Nextflow, create the test bucket, and export MINIO_KIND_IP: the
+# address at which pods in the kind cluster reach it. Needs a kind cluster
+# (for its network) and MINIO_IMAGE, S3_BUCKET, S3_ENDPOINT and the AWS_*
+# credentials in the environment.
+name: Start MinIO
+description: Start MinIO reachable from both the runner and a kind cluster
+
+runs:
+  using: composite
+  steps:
+    - name: Start MinIO
+      shell: bash
+      run: |
+        docker run -d --name minio --network kind -p 9000:9000 \
+          -e MINIO_ROOT_USER="$AWS_ACCESS_KEY_ID" \
+          -e MINIO_ROOT_PASSWORD="$AWS_SECRET_ACCESS_KEY" \
+          "$MINIO_IMAGE" server /data
+        for i in $(seq 1 30); do
+          if curl -fsS "$S3_ENDPOINT/minio/health/live"; then
+            break
+          fi
+          sleep 1
+        done
+        curl -fsS "$S3_ENDPOINT/minio/health/live" || { docker logs minio; exit 1; }
+        aws --endpoint-url "$S3_ENDPOINT" s3 mb "s3://$S3_BUCKET"
+        ip="$(docker inspect -f '{{ (index .NetworkSettings.Networks "kind").IPAddress }}' minio)"
+        echo "MinIO on the kind network: $ip"
+        echo "MINIO_KIND_IP=$ip" >> "$GITHUB_ENV"

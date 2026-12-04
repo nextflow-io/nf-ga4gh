@@ -7,3 +7,6 @@
 build
 work
 out
+
+# TES conformance test output
+/results

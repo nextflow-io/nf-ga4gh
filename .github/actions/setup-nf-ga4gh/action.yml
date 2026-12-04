@@ -1,0 +1,36 @@
+# Set up Java and Nextflow, build the plugin and install it into the local
+# Nextflow plugins directory, and export PLUGIN_VERSION for later steps.
+# Needs a checkout of this repository.
+name: Set up nf-ga4gh
+description: Install Java, Nextflow and the nf-ga4gh plugin from this checkout
+
+inputs:
+  java_version:
+    description: Java version
+    default: '21'
+  nextflow_version:
+    description: Nextflow version
+    default: '25.10'
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Java ${{ inputs.java_version }}
+      uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # ratchet:actions/setup-java@v5
+      with:
+        java-version: ${{ inputs.java_version }}
+        distribution: temurin
+        cache: gradle
+
+    - name: Install Nextflow ${{ inputs.nextflow_version }}
+      uses: nf-core/setup-nextflow@6c2e22b4d901f0c42ca66c5069f8026df026d165 # ratchet:nf-core/setup-nextflow@v2
+      with:
+        version: ${{ inputs.nextflow_version }}
+
+    - name: Install plugin
+      shell: bash
+      run: |
+        make install
+        echo "PLUGIN_VERSION=$(cat VERSION)" >> "$GITHUB_ENV"
+      env:
+        GRADLE_OPTS: '-Dorg.gradle.daemon=false'

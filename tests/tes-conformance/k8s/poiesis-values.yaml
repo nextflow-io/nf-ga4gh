@@ -1,0 +1,32 @@
+# Poiesis chart values for CI (see .github/workflows/tes.yml): images built
+# from the pinned Poiesis checkout and loaded into kind, auth off (every
+# request is the anonymous principal), the throwaway Postgres of
+# postgres.yaml, and small task volumes. `s3.endpoint` (MinIO's address on
+# the kind network) is set on the command line.
+image:
+  registry: docker.io
+  repository: library/poiesis
+  tag: ci
+  pullPolicy: Never
+
+migrations:
+  image:
+    registry: docker.io
+    repository: library/poiesis-migrations
+    tag: ci
+    pullPolicy: Never
+
+database:
+  existingSecret: poiesis-db
+
+s3:
+  region: us-east-1
+  existingSecret: poiesis-s3
+
+auth:
+  enabled: false
+
+taskpods:
+  persistence:
+    defaultSizeGi: 1
+    maxSizeGi: 2

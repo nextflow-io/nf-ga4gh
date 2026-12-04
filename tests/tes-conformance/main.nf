@@ -1,0 +1,82 @@
+/*
+ * TES conformance pipeline for the nf-ga4gh plugin.
+ *
+ * Runs a small, deterministic set of tasks against a real TES server and
+ * leaves behind a trace file (see nextflow.config) that `verify.py` checks
+ * against the TES server's own view of each task:
+ *
+ *   SUCCESS     exits 0; carries `resourceLabels` that must show up as TES tags
+ *   CONSUME     reads SUCCESS's output, proving outputs and inputs are staged
+ *   EXIT_CODE   exits with a specific non-zero code (42) that must be
+ *               reported back exactly, not collapsed to 1
+ *   RETRY       fails twice (exit 7) and succeeds on its third attempt, so
+ *               Nextflow must see three distinct TES tasks with the right
+ *               exit status for each
+ *
+ * Every task's TES task ID is recorded as `native_id` in the trace.
+ */
+
+process SUCCESS {
+    tag 'success'
+    resourceLabels nf_ga4gh_test: 'success', cost: 42
+
+    output:
+    path 'greeting.txt'
+
+    script:
+    """
+    echo 'hello from TES' > greeting.txt
+    """
+}
+
+process CONSUME {
+    tag 'consume'
+
+    input:
+    path greeting
+
+    output:
+    stdout
+
+    script:
+    """
+    grep -q 'hello from TES' ${greeting}
+    cat ${greeting}
+    """
+}
+
+process EXIT_CODE {
+    tag 'exit-code'
+    errorStrategy 'ignore'
+
+    script:
+    """
+    echo 'failing on purpose with exit code 42' >&2
+    exit 42
+    """
+}
+
+process RETRY {
+    tag 'retry'
+    errorStrategy { task.attempt < 3 ? 'retry' : 'terminate' }
+    maxRetries 2
+
+    output:
+    stdout
+
+    script:
+    """
+    if [ ${task.attempt} -lt 3 ]; then
+        echo 'attempt ${task.attempt}: failing on purpose with exit code 7' >&2
+        exit 7
+    fi
+    echo 'attempt ${task.attempt}: success'
+    """
+}
+
+workflow {
+    SUCCESS()
+    CONSUME(SUCCESS.out).view { "CONSUME: ${it.trim()}" }
+    EXIT_CODE()
+    RETRY().view { "RETRY: ${it.trim()}" }
+}
