@@ -8,6 +8,7 @@ name: TES Conformance Tests
 #   Funnel   -- single binary, local Docker worker, local work directory
 #   TESK     -- Kubernetes (kind) via its Helm chart, S3 (MinIO) work directory
 #   Poiesis  -- Kubernetes (kind) via its Helm chart, S3 (MinIO) work directory
+#               (built from a pinned commit, see the job)
 #
 # Server versions are pinned so a failure means a change in the plugin, not
 # in a server; bump them deliberately.
@@ -176,24 +177,35 @@ jobs:
   # ---------------------------------------------------------------------------
   # Poiesis
   # ---------------------------------------------------------------------------
+  # Built from a pinned commit of `main` rather than the v0.2.0 release:
+  # v0.2.0 mounts the task volume only at /transfer in executor containers,
+  # so inputs never appear at their TES `path` (e.g. /work/.command.run) and
+  # every task fails with exit code 127. `main` mounts each declared path.
+  # Move to the next release once it includes that fix.
   poiesis:
-    name: Poiesis v0.2.0
+    name: Poiesis main@c506d9d
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
         with:
           fetch-depth: 1
 
-      - name: Checkout Poiesis chart (v0.2.0)
+      - name: Checkout Poiesis
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
         with:
           repository: jaeaeich/poiesis
-          ref: fb8d7530f21f7df07d9573e14c0114ed3108aa71 # v0.2.0
+          ref: c506d9d04510accfc218056d8185fdd18b046963 # main, 2026-11-26
           path: .poiesis
           fetch-depth: 1
           persist-credentials: false
+
+      - name: Build Poiesis images
+        working-directory: .poiesis
+        run: |
+          docker build -f deployment/images/Dockerfile -t poiesis:ci .
+          docker build -f deployment/images/migrations.Dockerfile -t poiesis-migrations:ci .
 
       - name: Set up nf-ga4gh
         uses: ./.github/actions/setup-nf-ga4gh
@@ -210,6 +222,9 @@ jobs:
 
       - name: Start MinIO
         uses: ./.github/actions/start-minio
+
+      - name: Load Poiesis images into kind
+        run: kind load docker-image --name tes poiesis:ci poiesis-migrations:ci
 
       - name: Install Postgres
         run: |
@@ -246,6 +261,9 @@ jobs:
           kubectl -n poiesis get events --sort-by=.lastTimestamp | tail -50 || true
           kubectl -n poiesis logs deploy/poiesis-api --tail=200 || true
           kubectl -n poiesis logs deploy/poiesis-tctl --tail=200 || true
+          for pod in $(kubectl -n poiesis get pods -o name | grep '/task-'); do
+            echo "=== $pod"; kubectl -n poiesis logs "$pod" --all-containers --prefix --tail=50 || true
+          done
           docker logs minio --tail=100 || true
 
       - name: Upload results

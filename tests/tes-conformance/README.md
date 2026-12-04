@@ -11,7 +11,7 @@ request (`.github/workflows/tes.yml`):
 |---|---|---|---|
 | [Funnel](https://github.com/calypr/funnel) | v0.11.8 | binary, local Docker worker | local filesystem |
 | [TESK](https://github.com/elixir-cloud-aai/TESK) | chart v0.5.0 (tesk-api 2.1.0) | Helm on kind | S3 (MinIO) |
-| [Poiesis](https://github.com/jaeaeich/poiesis) | v0.2.0 | Helm on kind | S3 (MinIO) |
+| [Poiesis](https://github.com/jaeaeich/poiesis) | `main`@c506d9d (v0.2.0 has an input-mount bug, see `tes.yml`) | Helm on kind | S3 (MinIO) |
 
 ## What is checked
 
