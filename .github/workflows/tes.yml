@@ -1,0 +1,260 @@
+name: TES Conformance Tests
+
+# Runs the TES conformance pipeline (tests/tes-conformance) against real,
+# independently developed TES server implementations, and checks every
+# task's status, exit code, retries and tags against the server's own view
+# of the task (tests/tes-conformance/verify.py):
+#
+#   Funnel   -- single binary, local Docker worker, local work directory
+#   TESK     -- Kubernetes (kind) via its Helm chart, S3 (MinIO) work directory
+#   Poiesis  -- Kubernetes (kind) via its Helm chart, S3 (MinIO) work directory
+#
+# Server versions are pinned so a failure means a change in the plugin, not
+# in a server; bump them deliberately.
+
+on:
+  push:
+    branches:
+      - 'main'
+  pull_request:
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NXF_ANSI_LOG: 'false'
+  MINIO_IMAGE: cgr.dev/chainguard/minio@sha256:3d31f083d667321d205e35b7aa3cb924677b65428b52843d158a38c2a204070a
+  S3_BUCKET: nf-ga4gh-tes
+  S3_ENDPOINT: http://localhost:9000
+  AWS_ACCESS_KEY_ID: minioadmin
+  AWS_SECRET_ACCESS_KEY: minioadmin
+  AWS_DEFAULT_REGION: us-east-1
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Funnel
+  # ---------------------------------------------------------------------------
+  funnel:
+    name: Funnel v0.11.8
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FUNNEL_VERSION: v0.11.8
+      FUNNEL_SHA256: 93268cc598c0367937b4e879268430d23843fb5f42337dbf0d190ec74b8e602a
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Set up nf-ga4gh
+        uses: ./.github/actions/setup-nf-ga4gh
+
+      - name: Install Funnel
+        run: |
+          tarball="funnel-linux-amd64-${FUNNEL_VERSION}.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/calypr/funnel/releases/download/${FUNNEL_VERSION}/${tarball}"
+          echo "${FUNNEL_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" funnel
+          sudo install "$RUNNER_TEMP/funnel" /usr/local/bin/funnel
+          funnel version
+
+      - name: Start Funnel
+        run: |
+          nohup funnel server run > funnel.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8000/service-info && exit 0
+            sleep 1
+          done
+          echo "Funnel failed to start"; cat funnel.log; exit 1
+
+      - name: Run TES conformance tests
+        run: tests/tes-conformance/run.sh http://localhost:8000
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+        with:
+          name: tes-conformance-funnel
+          path: |
+            results/
+            .nextflow.log
+            funnel.log
+          include-hidden-files: true
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # TESK
+  # ---------------------------------------------------------------------------
+  tesk:
+    name: TESK v0.5.0 (tesk-api 2.1.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Checkout TESK chart (v0.5.0)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          repository: elixir-cloud-aai/TESK
+          ref: ef541781bb0c266963d3c3f82fb7911fa4c6f06a # v0.5.0
+          path: .tesk
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up nf-ga4gh
+        uses: ./.github/actions/setup-nf-ga4gh
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # ratchet:azure/setup-helm@v5.1.0
+        with:
+          version: v3.18.3
+
+      - name: Create kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # ratchet:helm/kind-action@v1.15.2
+        with:
+          cluster_name: tes
+
+      - name: Start MinIO
+        uses: ./.github/actions/start-minio
+
+      # TESK reads S3 settings from the AWS CLI `config`/`credentials` files
+      # in the chart's s3-config/ directory (`endpoint_url` is a TESK
+      # extension). Its filer pods reach MinIO by its IP on the kind network.
+      - name: Install TESK
+        run: |
+          cat > .tesk/charts/tesk/s3-config/config <<EOF
+          [default]
+          endpoint_url=http://${MINIO_KIND_IP}:9000
+          region=us-east-1
+          EOF
+          cat > .tesk/charts/tesk/s3-config/credentials <<EOF
+          [default]
+          aws_access_key_id=${AWS_ACCESS_KEY_ID}
+          aws_secret_access_key=${AWS_SECRET_ACCESS_KEY}
+          EOF
+          helm install tesk .tesk/charts/tesk --namespace tesk --create-namespace \
+            --set storage=s3 --wait --timeout 600s
+
+      - name: Port-forward TESK API
+        run: |
+          nohup kubectl -n tesk port-forward svc/tesk-api 8080:8080 > port-forward.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:8080/ga4gh/tes/v1/service-info && exit 0
+            sleep 2
+          done
+          echo "TESK API not reachable"; cat port-forward.log; exit 1
+
+      - name: Run TES conformance tests
+        run: tests/tes-conformance/run.sh http://localhost:8080/ga4gh/tes -c tests/tes-conformance/s3.config
+
+      - name: Cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n tesk get all,jobs,pvc -o wide || true
+          kubectl -n tesk get events --sort-by=.lastTimestamp | tail -50 || true
+          kubectl -n tesk logs deploy/tesk-api --tail=200 || true
+          docker logs minio --tail=100 || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+        with:
+          name: tes-conformance-tesk
+          path: |
+            results/
+            .nextflow.log
+          include-hidden-files: true
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Poiesis
+  # ---------------------------------------------------------------------------
+  poiesis:
+    name: Poiesis v0.2.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Checkout Poiesis chart (v0.2.0)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          repository: jaeaeich/poiesis
+          ref: fb8d7530f21f7df07d9573e14c0114ed3108aa71 # v0.2.0
+          path: .poiesis
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up nf-ga4gh
+        uses: ./.github/actions/setup-nf-ga4gh
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # ratchet:azure/setup-helm@v5.1.0
+        with:
+          version: v3.18.3
+
+      - name: Create kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # ratchet:helm/kind-action@v1.15.2
+        with:
+          cluster_name: tes
+
+      - name: Start MinIO
+        uses: ./.github/actions/start-minio
+
+      - name: Install Postgres
+        run: |
+          kubectl create namespace poiesis
+          kubectl -n poiesis apply -f tests/tes-conformance/k8s/postgres.yaml
+          kubectl -n poiesis rollout status deploy/postgres --timeout=180s
+          kubectl -n poiesis create secret generic poiesis-s3 \
+            --from-literal=AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID" \
+            --from-literal=AWS_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY"
+
+      - name: Install Poiesis
+        run: |
+          helm install poiesis .poiesis/deployment/helm/poiesis --namespace poiesis \
+            -f tests/tes-conformance/k8s/poiesis-values.yaml \
+            --set s3.endpoint="http://${MINIO_KIND_IP}:9000" \
+            --wait --timeout 600s
+
+      - name: Port-forward Poiesis API
+        run: |
+          nohup kubectl -n poiesis port-forward svc/poiesis-api 8000:8000 > port-forward.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:8000/ga4gh/tes/v1/service-info && exit 0
+            sleep 2
+          done
+          echo "Poiesis API not reachable"; cat port-forward.log; exit 1
+
+      - name: Run TES conformance tests
+        run: tests/tes-conformance/run.sh http://localhost:8000/ga4gh/tes -c tests/tes-conformance/s3.config
+
+      - name: Cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n poiesis get all,jobs,pvc -o wide || true
+          kubectl -n poiesis get events --sort-by=.lastTimestamp | tail -50 || true
+          kubectl -n poiesis logs deploy/poiesis-api --tail=200 || true
+          kubectl -n poiesis logs deploy/poiesis-tctl --tail=200 || true
+          docker logs minio --tail=100 || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+        with:
+          name: tes-conformance-poiesis
+          path: |
+            results/
+            .nextflow.log
+          include-hidden-files: true
+          retention-days: 7

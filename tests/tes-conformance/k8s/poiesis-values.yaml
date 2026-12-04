@@ -1,0 +1,26 @@
+# Poiesis chart values for CI (see .github/workflows/tes.yml): the
+# released 0.2.0 images pinned by digest, auth off (every request is the
+# anonymous principal), the throwaway Postgres of postgres.yaml, and small
+# task volumes. `s3.endpoint` (MinIO's address on the kind network) is
+# set on the command line.
+image:
+  tag: "0.2.0@sha256:7801d5167be7a116d70c9b174056e42839625872d24f9d7a8269738cccb0bd51"
+
+migrations:
+  image:
+    tag: "0.2.0@sha256:a2278e9af23ec114f672cba4581bcfd7d9486fef06fbada9bb4364c74d21b560"
+
+database:
+  existingSecret: poiesis-db
+
+s3:
+  region: us-east-1
+  existingSecret: poiesis-s3
+
+auth:
+  enabled: false
+
+taskpods:
+  persistence:
+    defaultSizeGi: 1
+    maxSizeGi: 2

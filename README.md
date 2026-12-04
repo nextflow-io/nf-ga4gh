@@ -107,6 +107,20 @@ tes {
 }
 ```
 
+## Tested against
+
+Every pull request runs the plugin against real GA4GH servers, not just mocks:
+
+| API | Server | What is verified | Workflow |
+|---|---|---|---|
+| TES | [Funnel](https://github.com/calypr/funnel) v0.11.8 | [TES conformance suite](tests/tes-conformance): exit codes, retries, tags, task IDs, file staging | [`tes.yml`](.github/workflows/tes.yml) |
+| TES | [TESK](https://github.com/elixir-cloud-aai/TESK) v0.5.0 (Kubernetes, S3 work dir) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
+| TES | [Poiesis](https://github.com/jaeaeich/poiesis) v0.2.0 (Kubernetes, S3 work dir) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
+| TES | Funnel | [nf-canary](https://github.com/seqeralabs/nf-canary) end-to-end pipeline | [`build.yml`](.github/workflows/build.yml) |
+| DRS | [Syfon](https://github.com/calypr/syfon) + MinIO | `drs://` resolution, metadata and reads through presigned S3 URLs | [`drs.yml`](.github/workflows/drs.yml) |
+
+See [`tests/tes-conformance`](tests/tes-conformance) to run the TES suite against your own server.
+
 ## TES Server
 
 You can deploy a local [Funnel](https://ohsu-comp-bio.github.io/funnel) server using the following commands:
