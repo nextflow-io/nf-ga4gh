@@ -217,8 +217,35 @@ class TesTaskHandler extends TaskHandler {
 
     protected TesBashBuilder newTesBashBuilder(TaskRun task, String remoteBinDir) {
         final builder = new TesBashBuilder(task, remoteBinDir)
-        builder.headerScript = "NXF_CHDIR=${Escape.path(WORK_DIR)}"
+        builder.headerScript = getHeaderScript()
         return builder
+    }
+
+    private String getHeaderScript() {
+        String result = "NXF_CHDIR=${Escape.path(WORK_DIR)}"
+        // the env file is only written when the task script succeeds, create it
+        // upfront because TES servers may reject tasks with missing outputs,
+        // which would hide the exit status of the script
+        if( hasEnvFile() )
+            result += "\ntouch ${WORK_DIR}/${TaskRun.CMD_ENV}"
+        return result
+    }
+
+    /**
+     * @return {@code true} if the task has `env` or `eval` outputs, which Nextflow
+     *      reads from the `.command.env` file
+     */
+    private boolean hasEnvFile() {
+        return task.getOutputEnvNames() || task.getOutputEvals()
+    }
+
+    /**
+     * @return {@code true} if the task wrapper collects the task metrics, which
+     *      Nextflow reads from the `.command.trace` file. The wrapper creates this
+     *      file before it runs the task script
+     */
+    private boolean hasTraceFile() {
+        return task.processor?.session?.statsEnabled
     }
 
     protected TesTask newTesTask() {
@@ -252,6 +279,10 @@ class TesTaskHandler extends TaskHandler {
         body.addOutputsItem(outItem(errorFile.name, 'FILE'))
         body.addOutputsItem(outItem(logFile.name, 'FILE'))
         body.addOutputsItem(outItem(exitFile.name, 'FILE'))
+        if( hasEnvFile() )
+            body.addOutputsItem(outItem(TaskRun.CMD_ENV, 'FILE'))
+        if( hasTraceFile() )
+            body.addOutputsItem(outItem(traceFile.name, 'FILE'))
 
         // set requested resources
         body.setResources(getResources(task.config))
