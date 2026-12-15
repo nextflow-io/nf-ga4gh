@@ -30,11 +30,52 @@ import java.nio.file.Paths
 import nextflow.processor.TaskConfig
 import nextflow.processor.TaskProcessor
 import nextflow.processor.TaskRun
+import nextflow.script.params.FileOutParam
 import spock.lang.Specification
 /**
  * @author Emilio Palumbo <emilio.palumbo@crg.eu>
  */
 class TesTaskHandlerTest extends Specification {
+
+    def 'should declare output globs as TES wildcards'() {
+        given:
+        def executor = Mock(TesExecutor)
+        def param = new FileOutParam(new Binding(), [])
+        param.bind(PATTERN)
+        param.glob = GLOB
+        def task = Mock(TaskRun) {
+            getInputFilesMap() >> [:]
+            getOutputsByType(_) >> [(param): null]
+        }
+        task.getName() >> 'tes-task'
+        task.getWorkDir() >> Paths.get('/some/dir')
+        task.getConfig() >> new TaskConfig()
+        task.getContainer() >> 'foo'
+        def handler = new TesTaskHandler(task, executor)
+
+        when:
+        def outputs = handler.newTesTask().getOutputs().findAll { !it.path.startsWith('/work/.') }
+
+        then:
+        outputs*.path == PATHS
+        outputs*.pathPrefix == PREFIXES
+        outputs*.url == URLS
+
+        where:
+        PATTERN        | GLOB  | PATHS                          | PREFIXES           | URLS
+        'a.txt'        | true  | ['/work/a.txt']                | [null]             | ['/some/dir/a.txt']
+        '*.txt'        | true  | ['/work/*.txt']                | ['/work']          | ['/some/dir']
+        '[ab].txt'     | true  | ['/work/[ab].txt']             | ['/work']          | ['/some/dir']
+        '[!ab].txt'    | true  | ['/work/[!ab].txt']            | ['/work']          | ['/some/dir']
+        '*.{bam,bai}'  | true  | ['/work/*.bam', '/work/*.bai'] | ['/work', '/work'] | ['/some/dir', '/some/dir']
+        '{a*,*b}'      | true  | ['/work/a*', '/work/*b']       | ['/work', '/work'] | ['/some/dir', '/some/dir']
+        '{x,y}.txt'    | true  | ['/work/x.txt', '/work/y.txt'] | [null, null]       | ['/some/dir/x.txt', '/some/dir/y.txt']
+        '{x,y*}.txt'   | true  | ['/work/x.txt', '/work/y*.txt']| [null, '/work']    | ['/some/dir/x.txt', '/some/dir']
+        '**.txt'       | true  | ['/work/**.txt']               | ['/work']          | ['/some/dir']
+        'a\\[1\\].txt' | true  | ['/work/a[1].txt']             | [null]             | ['/some/dir/a[1].txt']
+        '{x,y}.txt'    | false | ['/work/{x,y}.txt']            | [null]             | ['/some/dir/{x,y}.txt']
+        '[ab].txt'     | false | ['/work/[ab].txt']             | [null]             | ['/some/dir/[ab].txt']
+    }
 
     def 'should normalize canonical and legacy az urls to storage-account az format'() {
 

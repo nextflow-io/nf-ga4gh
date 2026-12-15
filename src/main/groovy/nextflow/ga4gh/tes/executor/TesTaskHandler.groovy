@@ -18,6 +18,7 @@ package nextflow.ga4gh.tes.executor
 
 import nextflow.ga4gh.tes.client.model.TesFileType
 import nextflow.ga4gh.tes.util.AzureBlobUrlNormalizer
+import nextflow.ga4gh.tes.util.GlobPattern
 import nextflow.processor.TaskBean
 
 import static nextflow.processor.TaskStatus.COMPLETED
@@ -30,6 +31,7 @@ import groovy.util.logging.Slf4j
 import nextflow.exception.ProcessUnrecoverableException
 import nextflow.ga4gh.tes.client.ApiException
 import nextflow.executor.BashWrapperBuilder
+import nextflow.file.FilePatternSplitter
 import nextflow.ga4gh.tes.client.api.TaskServiceApi
 import nextflow.ga4gh.tes.client.model.TesExecutor as TesExecutorModel
 import nextflow.ga4gh.tes.client.model.TesInput
@@ -261,7 +263,7 @@ class TesTaskHandler extends TaskHandler {
                 ? 'DIRECTORY'
                 : 'FILE'
             for( final pattern : param.getFilePatterns(task.context, task.workDir) )
-                body.addOutputsItem(outItem(pattern, type))
+                addOutputItems(body, pattern, type, param.glob)
         }
 
         body.setName(task.getName())
@@ -350,9 +352,26 @@ class TesTaskHandler extends TaskHandler {
         return result
     }
 
-    private TesOutput outItem( String fileName, String type = null ) {
+    /**
+     * Declare the TES outputs for a process output path: one for each
+     * alternative if it is a glob with brace groups, otherwise a single one
+     */
+    private void addOutputItems(TesTask body, String pattern, String type, boolean glob) {
+        if( !glob ) {
+            body.addOutputsItem(outItem(pattern, type))
+            return
+        }
+        if( pattern.contains('**') )
+            log.warn1("[TES] Output glob `$pattern` of process `${task.lazyName()}` uses `**`, which TES doesn't support -- files in subdirectories may be missing")
+        // brackets are wildcards unless Nextflow has escaped them, e.g. `a\[1\].txt`
+        final matching = FilePatternSplitter.isMatchingPattern(pattern)
+        for( final path : GlobPattern.toPosix(pattern) )
+            body.addOutputsItem(outItem(path, type, matching && path.contains('[')))
+    }
+
+    private TesOutput outItem( String fileName, String type = null, boolean wildcard = false ) {
         final result = new TesOutput()
-        if( fileName.contains('*') || fileName.contains('?') ) {
+        if( wildcard || fileName.contains('*') || fileName.contains('?') ) {
             result.path = "$WORK_DIR/$fileName"
             result.pathPrefix = WORK_DIR
             result.url = task.workDir.toUriString()
