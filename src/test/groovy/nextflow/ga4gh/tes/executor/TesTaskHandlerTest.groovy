@@ -16,6 +16,9 @@
 
 package nextflow.ga4gh.tes.executor
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.core.read.ListAppender
 import nextflow.ga4gh.tes.client.api.TaskServiceApi
 import nextflow.ga4gh.tes.client.model.TesCreateTaskResponse
 import nextflow.ga4gh.tes.client.model.TesExecutorLog
@@ -31,6 +34,7 @@ import nextflow.processor.TaskConfig
 import nextflow.processor.TaskProcessor
 import nextflow.processor.TaskRun
 import nextflow.script.params.FileOutParam
+import org.slf4j.LoggerFactory
 import spock.lang.Specification
 /**
  * @author Emilio Palumbo <emilio.palumbo@crg.eu>
@@ -73,8 +77,42 @@ class TesTaskHandlerTest extends Specification {
         '{x,y*}.txt'   | true  | ['/work/x.txt', '/work/y*.txt']| [null, '/work']    | ['/some/dir/x.txt', '/some/dir']
         '**.txt'       | true  | ['/work/**.txt']               | ['/work']          | ['/some/dir']
         'a\\[1\\].txt' | true  | ['/work/a[1].txt']             | [null]             | ['/some/dir/a[1].txt']
+        'a\\[1\\].{b,c}' | true | ['/work/a[1].b', '/work/a[1].c'] | [null, null]     | ['/some/dir/a[1].b', '/some/dir/a[1].c']
         '{x,y}.txt'    | false | ['/work/{x,y}.txt']            | [null]             | ['/some/dir/{x,y}.txt']
         '[ab].txt'     | false | ['/work/[ab].txt']             | [null]             | ['/some/dir/[ab].txt']
+    }
+
+    def 'should warn about output globs that cross directories'() {
+        given:
+        def appender = new ListAppender()
+        appender.start()
+        def logger = (Logger) LoggerFactory.getLogger(TesTaskHandler)
+        logger.addAppender(appender)
+        def param = new FileOutParam(new Binding(), [])
+        param.bind(PATTERN)
+        def task = Mock(TaskRun) {
+            getInputFilesMap() >> [:]
+            getOutputsByType(_) >> [(param): null]
+            lazyName() >> 'foo'
+        }
+        task.getName() >> 'tes-task'
+        task.getWorkDir() >> Paths.get('/some/dir')
+        task.getConfig() >> new TaskConfig()
+        task.getContainer() >> 'foo'
+
+        when:
+        new TesTaskHandler(task, Mock(TesExecutor)).newTesTask()
+
+        then:
+        appender.list.count { it.level == Level.WARN && it.formattedMessage.contains(PATTERN) } == COUNT
+
+        cleanup:
+        logger.detachAppender(appender)
+
+        where:
+        PATTERN     | COUNT
+        '**.log'    | 1
+        '*.log'     | 0
     }
 
     def 'should normalize canonical and legacy az urls to storage-account az format'() {

@@ -31,7 +31,6 @@ import groovy.util.logging.Slf4j
 import nextflow.exception.ProcessUnrecoverableException
 import nextflow.ga4gh.tes.client.ApiException
 import nextflow.executor.BashWrapperBuilder
-import nextflow.file.FilePatternSplitter
 import nextflow.ga4gh.tes.client.api.TaskServiceApi
 import nextflow.ga4gh.tes.client.model.TesExecutor as TesExecutorModel
 import nextflow.ga4gh.tes.client.model.TesInput
@@ -363,10 +362,8 @@ class TesTaskHandler extends TaskHandler {
         }
         if( pattern.contains('**') )
             log.warn1("[TES] Output glob `$pattern` of process `${task.lazyName()}` uses `**`, which TES doesn't support -- files in subdirectories may be missing")
-        // brackets are wildcards unless Nextflow has escaped them, e.g. `a\[1\].txt`
-        final matching = FilePatternSplitter.isMatchingPattern(pattern)
-        for( final path : GlobPattern.toPosix(pattern) )
-            body.addOutputsItem(outItem(path, type, matching && path.contains('[')))
+        for( final entry : GlobPattern.toPosix(pattern).entrySet() )
+            body.addOutputsItem(outItem(entry.key, type, entry.value))
     }
 
     private TesOutput outItem( String fileName, String type = null, boolean wildcard = false ) {

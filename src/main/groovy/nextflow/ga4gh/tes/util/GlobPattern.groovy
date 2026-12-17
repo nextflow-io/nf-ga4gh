@@ -38,23 +38,37 @@ class GlobPattern {
      * groups.
      *
      * @param glob A process output path, e.g. `*.{bam,bai}`
-     * @return The equivalent TES output paths, e.g. `*.bam` and `*.bai`
+     * @return The equivalent TES output paths, e.g. `*.bam` and `*.bai`, and
+     *      whether each of them is a wildcard or a plain file name
      */
-    static List<String> toPosix(String glob) {
-        if( !FilePatternSplitter.isMatchingPattern(glob) ) {
-            final name = FilePatternSplitter.GLOB.strip(glob)
-            if( !name.contains('*') && !name.contains('?') )
-                return [name]
-            // the file name itself looks like a wildcard
-            return [glob.findAll(TOKEN).collect { String it -> unescape(it) }.join('')]
-        }
+    static Map<String,Boolean> toPosix(String glob) {
+        final alternatives = FilePatternSplitter.isMatchingPattern(glob) ? expandBraces(glob) : [glob]
+        // not a valid glob, Nextflow reports the error when it collects the outputs
+        if( alternatives == null )
+            return [(glob): false]
 
+        final Map<String,Boolean> result = new LinkedHashMap<>()
+        for( final path : alternatives ) {
+            final tokens = path.findAll(TOKEN)
+            final name = tokens.collect { String it -> it.startsWith('\\') ? it.substring(1) : it }.join('')
+            // a file name with an asterisk or question mark looks like a wildcard to a TES server
+            final wildcard = name.contains('*') || name.contains('?') || tokens.any { String it -> it.length() > 1 && it.startsWith('[') }
+            result.put(wildcard ? tokens.collect { String it -> unescape(it) }.join('') : name, wildcard)
+        }
+        return result
+    }
+
+    /**
+     * @return The glob's alternatives, with escaped characters left as they are,
+     *      or {@code null} if a brace group is nested or never closed
+     */
+    private static List<String> expandBraces(String glob) {
         List<String> result = ['']
         List<String> group = null       // alternatives of the current brace group
         for( final token : glob.findAll(TOKEN) ) {
             if( token == '{' ) {
                 if( group != null )
-                    return [glob]       // not a valid glob, groups can't be nested
+                    return null
                 group = ['']
             }
             else if( token == ',' && group != null ) {
@@ -66,20 +80,18 @@ class GlobPattern {
                 group = null
             }
             else if( group != null ) {
-                group[-1] = group[-1] + unescape(token)
+                group[-1] = group[-1] + token
             }
             else {
-                result = result.collect { String head -> head + unescape(token) }
+                result = result.collect { String head -> head + token }
             }
         }
-        if( group != null )
-            return [glob]               // not a valid glob, the group is never closed
-        return result.findAll().unique()
+        return group == null ? result.findAll() : null
     }
 
     /**
-     * Not all TES servers support backslash escapes, but a bracket expression
-     * works with any of them.
+     * Write an escaped character as a bracket expression, because not all TES
+     * servers support backslash escapes.
      */
     private static String unescape(String token) {
         if( !token.startsWith('\\') )

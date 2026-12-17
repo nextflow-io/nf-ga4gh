@@ -22,7 +22,7 @@ class GlobPatternTest extends Specification {
 
     def 'should translate globs to POSIX wildcards'() {
         expect:
-        GlobPattern.toPosix(GLOB) == EXPECTED
+        GlobPattern.toPosix(GLOB).keySet() as List == EXPECTED
 
         where:
         GLOB                | EXPECTED
@@ -58,5 +58,23 @@ class GlobPatternTest extends Specification {
         '*\\{1,2\\}.txt'    | ['*{1,2}.txt']
         '*{a\\,b,c}.txt'    | ['*a,b.txt', '*c.txt']
         '*\\[1\\].txt'      | ['*[[]1].txt']
+        'a\\[1\\].{b,c*}'   | ['a[1].b', 'a[[]1].c*']
+        '{[a,b],c}.txt'     | ['[a,b].txt', 'c.txt']
+    }
+
+    def 'should tell wildcards from file names'() {
+        expect:
+        GlobPattern.toPosix(GLOB).values() as List == EXPECTED
+
+        where:
+        GLOB                | EXPECTED
+        'a.txt'             | [false]
+        'a\\[1\\].txt'      | [false]
+        'a\\*.txt'          | [true]
+        'a?.txt'            | [true]
+        '[ab].txt'          | [true]
+        '{x,y*}.txt'        | [false, true]
+        'a\\[1\\].{b,c}'    | [false, false]
+        '{a,b{c,d}}'        | [false]
     }
 }
