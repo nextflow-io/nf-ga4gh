@@ -76,6 +76,8 @@ def main():
         "retry":     [("FAILED", 7, "EXECUTOR_ERROR"),
                       ("FAILED", 7, "EXECUTOR_ERROR"),
                       ("COMPLETED", 0, "COMPLETE")],
+        "glob":       [("COMPLETED", 0, "COMPLETE")],
+        "glob-check": [("COMPLETED", 0, "COMPLETE")],
     }
     expected_tags = {
         "success": {"nf_ga4gh_suite": "tes-conformance", "nf_ga4gh_test": "success", "cost": "42"},
@@ -109,6 +111,15 @@ def main():
                   f"{label}: last executor log exit_code {server_exit} == Nextflow exit {exit_code}")
             if len(task.get("logs") or []) > 1:
                 print(f"  [INFO] {label}: server reports {len(task['logs'])} task logs (server-side retries)")
+            if tag == "glob":
+                # TES only allows POSIX wildcards, which require path_prefix
+                for out in task.get("outputs") or []:
+                    path = out.get("path", "")
+                    check("{" not in path and "}" not in path,
+                          f"{label}: output path {path!r} has no brace alternatives")
+                    if any(c in path for c in "*?["):
+                        check(bool(out.get("path_prefix")),
+                              f"{label}: wildcard output {path!r} has path_prefix")
             for key, value in expected_tags.get(tag, {}).items():
                 got = (task.get("tags") or {}).get(key)
                 check(got == value, f"{label}: TES tag {key}={got!r} == {value!r}")

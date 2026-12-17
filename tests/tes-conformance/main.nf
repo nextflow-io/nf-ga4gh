@@ -12,6 +12,11 @@
  *   RETRY       fails twice (exit 7) and succeeds on its third attempt, so
  *               Nextflow must see three distinct TES tasks with the right
  *               exit status for each
+ *   GLOB        declares outputs with `{a,b}` alternatives, which POSIX (and
+ *               so TES) lacks; the plugin sends one TES output per alternative.
+ *               (`[...]` is left out: Funnel v0.11.8 only expands `*`.)
+ *   GLOB_CHECK  reads GLOB's outputs and checks exactly the expected files
+ *               were collected
  *
  * Every task's TES task ID is recorded as `native_id` in the trace.
  */
@@ -74,9 +79,44 @@ process RETRY {
     """
 }
 
+process GLOB {
+    tag 'glob'
+
+    output:
+    path '*{1,2}.txt'
+    path '{x,y}.txt'
+
+    script:
+    """
+    touch a1.txt a2.txt x.txt y.txt
+    # files that must not match
+    touch a3.txt z.txt
+    """
+}
+
+process GLOB_CHECK {
+    tag 'glob-check'
+
+    input:
+    path braces
+    path alternatives
+
+    output:
+    stdout
+
+    script:
+    """
+    got="\$(ls ${braces} ${alternatives} | sort | tr '\\n' ' ')"
+    echo "collected: \$got"
+    [ "\$got" = 'a1.txt a2.txt x.txt y.txt ' ]
+    """
+}
+
 workflow {
     SUCCESS()
     CONSUME(SUCCESS.out).view { "CONSUME: ${it.trim()}" }
     EXIT_CODE()
     RETRY().view { "RETRY: ${it.trim()}" }
+    GLOB()
+    GLOB_CHECK(GLOB.out[0], GLOB.out[1]).view { "GLOB_CHECK: ${it.trim()}" }
 }

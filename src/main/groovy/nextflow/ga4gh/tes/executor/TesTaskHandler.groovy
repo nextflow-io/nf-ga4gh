@@ -260,8 +260,12 @@ class TesTaskHandler extends TaskHandler {
             final type = param.type == 'dir'
                 ? 'DIRECTORY'
                 : 'FILE'
-            for( final pattern : param.getFilePatterns(task.context, task.workDir) )
-                body.addOutputsItem(outItem(pattern, type))
+            for( final pattern : param.getFilePatterns(task.context, task.workDir) ) {
+                // TES only supports POSIX wildcards, so expand Nextflow's
+                // `{a,b}` alternatives into one TES output each
+                for( final expanded : expandBraces(pattern) )
+                    body.addOutputsItem(outItem(expanded, type))
+            }
         }
 
         body.setName(task.getName())
@@ -352,7 +356,9 @@ class TesTaskHandler extends TaskHandler {
 
     private TesOutput outItem( String fileName, String type = null ) {
         final result = new TesOutput()
-        if( fileName.contains('*') || fileName.contains('?') ) {
+        if( isWildcard(fileName) ) {
+            if( fileName.contains('**') )
+                log.warn "[TES] Output pattern `$fileName` uses `**`, which TES (POSIX) treats as `*`: it does not match across directories"
             result.path = "$WORK_DIR/$fileName"
             result.pathPrefix = WORK_DIR
             result.url = task.workDir.toUriString()
@@ -369,6 +375,86 @@ class TesTaskHandler extends TaskHandler {
 
         log.trace "[TES] Adding OUTPUT file: $result"
         return result
+    }
+
+    /**
+     * Whether a TES output path contains a POSIX wildcard (`*`, `?` or a
+     * `[...]` bracket expression), in which case TES requires `path_prefix`.
+     *
+     * See https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_13
+     */
+    static protected boolean isWildcard(String path) {
+        return path.contains('*') || path.contains('?') || path.contains('[')
+    }
+
+    /**
+     * Expand `{a,b}` alternatives in a Nextflow glob into the patterns they
+     * stand for, since TES only supports POSIX wildcards, which have no braces:
+     *
+     *   *{1,2}.txt    →  *1.txt, *2.txt
+     *   {a,b{c,d}}.x  →  a.x, bc.x, bd.x
+     *   {a,b}_{1,2}   →  a_1, a_2, b_1, b_2
+     *
+     * Braces and commas escaped with a backslash are kept as they are, and so
+     * is a pattern whose braces are unbalanced. Duplicates and empty patterns
+     * (e.g. from `{a,,b}`) are removed.
+     */
+    static protected List<String> expandBraces(String pattern) {
+        final result = new LinkedHashSet<String>()
+        expandBraces0(pattern, result)
+        result.remove('')
+        return new ArrayList<String>(result)
+    }
+
+    static private void expandBraces0(String pattern, Set<String> result) {
+        final open = findUnescaped(pattern, '{' as char, 0)
+        if( open < 0 ) {
+            result.add(pattern)
+            return
+        }
+
+        // find the matching `}` and the top-level commas in between
+        final commas = new ArrayList<Integer>()
+        int depth = 0
+        int close = -1
+        for( int i = open; i < pattern.length(); i++ ) {
+            final c = pattern.charAt(i)
+            if( c == '\\' as char ) {
+                i++
+                continue
+            }
+            if( c == '{' as char )
+                depth++
+            else if( c == '}' as char && --depth == 0 ) {
+                close = i
+                break
+            }
+            else if( c == ',' as char && depth == 1 )
+                commas.add(i)
+        }
+        if( close < 0 ) {
+            result.add(pattern)
+            return
+        }
+
+        final prefix = pattern.substring(0, open)
+        final suffix = pattern.substring(close + 1)
+        int start = open + 1
+        for( final end : commas + [close] ) {
+            expandBraces0(prefix + pattern.substring(start, end) + suffix, result)
+            start = end + 1
+        }
+    }
+
+    static private int findUnescaped(String str, char ch, int from) {
+        for( int i = from; i < str.length(); i++ ) {
+            final c = str.charAt(i)
+            if( c == '\\' as char )
+                i++
+            else if( c == ch )
+                return i
+        }
+        return -1
     }
 
     /**

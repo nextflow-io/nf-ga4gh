@@ -23,6 +23,7 @@ import nextflow.ga4gh.tes.client.model.TesState
 import nextflow.ga4gh.tes.client.model.TesTask
 import nextflow.ga4gh.tes.client.model.TesTaskLog
 import nextflow.processor.TaskStatus
+import nextflow.script.params.FileOutParam
 
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -217,6 +218,79 @@ class TesTaskHandlerTest extends Specification {
 
         then:
         trace.get('native_id') == 'tes-abc'
+    }
+
+    def 'should expand brace alternatives in output patterns'() {
+        expect:
+        TesTaskHandler.expandBraces(PATTERN) == EXPECTED
+
+        where:
+        PATTERN             | EXPECTED
+        'out.txt'           | ['out.txt']
+        '*.txt'             | ['*.txt']
+        '*{1,2}.txt'        | ['*1.txt', '*2.txt']
+        '{x,y}.txt'         | ['x.txt', 'y.txt']
+        '{a,b}_{1,2}'       | ['a_1', 'a_2', 'b_1', 'b_2']
+        '{a,b{c,d}}.x'      | ['a.x', 'bc.x', 'bd.x']
+        '{single}.txt'      | ['single.txt']
+        '{a,,b}'            | ['a', 'b']
+        'file{,.gz}'        | ['file', 'file.gz']
+        '{,}'               | []
+        '{a*,*b}'           | ['a*', '*b']
+        '{a,a}.txt'         | ['a.txt']
+        'dir/{x,y}/*.txt'   | ['dir/x/*.txt', 'dir/y/*.txt']
+        'out\\{a,b}.txt'    | ['out\\{a,b}.txt']
+        '{a\\,b,c}'         | ['a\\,b', 'c']
+        '{a,b'              | ['{a,b']
+        'a}b'               | ['a}b']
+    }
+
+    def 'should detect POSIX wildcards in output paths'() {
+        expect:
+        TesTaskHandler.isWildcard(PATH) == EXPECTED
+
+        where:
+        PATH          | EXPECTED
+        'out.txt'     | false
+        '*.txt'       | true
+        'file?.txt'   | true
+        '[ab].txt'    | true
+        '[!ab].txt'   | true
+        '**/*.txt'    | true
+    }
+
+    def 'should send TES outputs that use only POSIX wildcards'() {
+        given:
+        def executor = Mock(TesExecutor)
+        def param = Mock(FileOutParam) {
+            getType() >> 'file'
+            getFilePatterns(_, _) >> ['*{1,2}.txt', '{x,y}.txt', '[ab].txt', 'result.txt']
+        }
+        def task = Mock(TaskRun) {
+            getInputFilesMap() >> [:]
+            getOutputFilesNames() >> []
+            getOutputsByType(FileOutParam) >> [(param): null]
+        }
+        task.getName() >> 'tes-task'
+        task.getWorkDir() >> Paths.get('/data/work/ab/cdef')
+        task.getConfig() >> new TaskConfig()
+        task.getContainer() >> 'foo'
+        def handler = new TesTaskHandler(task, executor)
+
+        when:
+        def outputs = handler.newTesTask().getOutputs()
+            .findAll { !it.path.startsWith('/work/.command') && it.path != '/work/.exitcode' }
+
+        then:
+        outputs.collect { [it.path, it.pathPrefix, it.url] } == [
+            ['/work/*1.txt',     '/work', '/data/work/ab/cdef'],
+            ['/work/*2.txt',     '/work', '/data/work/ab/cdef'],
+            ['/work/x.txt',      null,    '/data/work/ab/cdef/x.txt'],
+            ['/work/y.txt',      null,    '/data/work/ab/cdef/y.txt'],
+            ['/work/[ab].txt',   '/work', '/data/work/ab/cdef'],
+            ['/work/result.txt', null,    '/data/work/ab/cdef/result.txt'],
+        ]
+        outputs.every { it.type.toString() == 'FILE' }
     }
 
     def 'should submit job' () {

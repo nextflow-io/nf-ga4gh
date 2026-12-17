@@ -21,6 +21,8 @@ request (`.github/workflows/tes.yml`):
 | `CONSUME` | reads `SUCCESS`'s output | outputs and inputs are staged between tasks |
 | `EXIT_CODE` | exits 42 (`errorStrategy 'ignore'`) | `EXECUTOR_ERROR`; Nextflow reports exactly 42, not a generic 1 |
 | `RETRY` | exits 7 twice, then 0 | three distinct TES tasks; Nextflow exit status and attempt number match each one |
+| `GLOB` | declares outputs `*{1,2}.txt` and `{x,y}.txt` | `COMPLETE`; no TES output path has braces, and every wildcard output has `path_prefix` |
+| `GLOB_CHECK` | reads `GLOB`'s outputs | exactly the matching files were collected, and no others |
 
 For every task attempt, the trace's `native_id` must be the TES task ID,
 and `GET /v1/tasks/{id}?view=FULL` must report the expected state with an
