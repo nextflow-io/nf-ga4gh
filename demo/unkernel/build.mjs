@@ -1,0 +1,137 @@
+// Builds the demo machine in unkernel and saves it as a snapshot.
+//
+//   node build.mjs [--assets DIR] [--out DIR] [--cpus N] [--memory MiB] [--ca FILE]
+//
+// The machine is Alpine Linux with a jlink'd Java runtime, Nextflow, the
+// nf-ga4gh plugin and Funnel (a TES server) running, warmed up by running
+// hello.nf twice. Run ./fetch-assets.sh first. --ca adds a certificate
+// authority for package downloads behind a TLS-inspecting proxy.
+//
+// Writes, in --out (default ./out):
+//   demo.snap.zst   the saved machine, zstd-compressed (what a page would serve)
+//   demo.json       how to restore it: cpus, memory, unkernel version, sizes
+import { createKernel, fetchDistro, directBackend, nodeFs, encodeSnapshot } from "unkernel";
+import { mkdir, readFile, writeFile, stat, copyFile, mkdtemp } from "node:fs/promises";
+import { zstdCompressSync, constants as zc } from "node:zlib";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const { values: args } = parseArgs({
+  options: {
+    assets: { type: "string", default: join(here, "assets") },
+    out: { type: "string", default: join(here, "out") },
+    cpus: { type: "string", default: "4" },
+    memory: { type: "string", default: "2048" },
+    ca: { type: "string" },
+  },
+});
+const cpus = Number(args.cpus);
+const memoryMiB = Number(args.memory);
+const assets = resolve(args.assets);
+const out = resolve(args.out);
+await mkdir(out, { recursive: true });
+const pluginVersion = (await readFile(join(assets, "nf-ga4gh.version"), "utf8")).trim();
+
+// Everything the guest needs, in one folder mounted at /host while building.
+const stage = await mkdtemp(join(tmpdir(), "nf-ga4gh-demo-"));
+for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel"]) await copyFile(join(assets, f), join(stage, f));
+for (const f of ["nextflow-slim", "nocontainer", "hello.nf", "tes.config", "funnel/funnel.yaml"])
+  await copyFile(join(here, f), join(stage, f.split("/").pop()));
+if (args.ca) await copyFile(resolve(args.ca), join(stage, "extra-ca.crt"));
+
+const secs = (t) => ((Date.now() - t) / 1000).toFixed(1) + " s";
+const t0 = Date.now();
+// The snapshot records the distro image by its SHA-256, so it restores from
+// any copy of the image: a file here, a URL in the browser.
+const distroPath = await fetchDistro("alpine");
+const distroSha256 = createHash("sha256").update(await readFile(distroPath)).digest("hex");
+const vm = await createKernel({
+  distro: { kind: "file", path: distroPath, readOnly: true, sha256: distroSha256 },
+  net: directBackend(),
+  memoryMiB,
+  cpus,
+  log: () => {},
+});
+const host = await vm.mount("/host", nodeFs(stage));
+
+// Visitors get the guest's default account, `user`; the setup runs as root.
+async function sh(name, script, user = "root") {
+  const t = Date.now();
+  const r = await vm.exec("sh", ["-ec", script], { user, timeout: 1_800_000 });
+  const lines = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").slice(-12).join("\n    ");
+  console.log(`[${name}] ${secs(t)}${lines ? "\n    " + lines : ""}`);
+  if (r.exitCode !== 0) throw new Error(`${name} failed with exit code ${r.exitCode}`);
+  return r;
+}
+
+await sh("packages", `
+[ -f /host/extra-ca.crt ] && cat /host/extra-ca.crt >> /etc/ssl/certs/ca-certificates.crt
+sed -n 's#/main$#/community#p' /etc/apk/repositories >> /etc/apk/repositories
+# bash runs Nextflow's task scripts; BusyBox has the rest, unshare and mount included
+apk add --no-cache bash >/dev/null
+# a Java runtime with only the modules Nextflow uses, and a CDS archive
+apk add --no-cache --virtual .build openjdk21-jdk openjdk21-jmods binutils >/dev/null
+/usr/lib/jvm/java-21-openjdk/bin/jlink \\
+  --add-modules java.base,java.compiler,java.desktop,java.logging,java.management,java.naming,java.net.http,java.prefs,java.scripting,java.security.jgss,java.security.sasl,java.sql,java.xml,jdk.charsets,jdk.crypto.ec,jdk.management,jdk.unsupported,jdk.zipfs \\
+  --strip-debug --no-man-pages --no-header-files --compress=zip-6 --generate-cds-archive \\
+  --output /opt/jre >/dev/null
+apk del .build >/dev/null
+rm -rf /var/cache/apk/* /usr/share/man /usr/share/doc
+du -sh /opt/jre`);
+
+await sh("install", `
+mkdir -p /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} /opt/demo
+cp /host/nextflow.jar /opt/nextflow/
+install -m 755 /host/nextflow-slim /usr/local/bin/nextflow
+install -m 755 /host/funnel /host/nocontainer /usr/local/bin/
+cp /host/funnel.yaml /opt/demo/
+cd /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} && unzip -q /host/nf-ga4gh.zip
+# the TES settings apply to every run, so \`nextflow run hello.nf\` is enough
+cp /host/tes.config /opt/nextflow/home/config
+# the visitor's account owns Nextflow's home and CDS archive, which runs update
+chown -R user:user /opt/nextflow
+install -o user -g user -m 644 /host/hello.nf /home/user/
+du -sh /opt/nextflow/nextflow.jar /usr/local/bin/funnel /opt/nextflow/home/plugins`);
+
+await sh("funnel", `
+cd /opt/demo && (setsid funnel server run --config /opt/demo/funnel.yaml > /var/log/funnel.log 2>&1 &)
+for i in $(seq 1 60); do wget -q -O /dev/null http://localhost:8000/service-info 2>/dev/null && echo "Funnel is up" && exit 0; sleep 1; done
+tail /var/log/funnel.log; exit 1`);
+
+// Warm up: the first run writes Nextflow's CDS archive, so a visitor's run is faster.
+const warmUp = `cd ~ && NXF_ANSI_LOG=false nextflow run hello.nf > /tmp/warm-up.log 2>&1 || { cat /tmp/warm-up.log; exit 1; }
+grep -q "Initialized TES executor" /tmp/warm-up.log && [ "$(grep -c "from a TES task" /tmp/warm-up.log)" = 2 ] || { cat /tmp/warm-up.log; exit 1; }
+grep -E "TES executor|from a TES task" /tmp/warm-up.log`;
+await sh("warm-up 1", warmUp, "user");
+await sh("warm-up 2", warmUp, "user");
+await sh("tidy", `
+cd /home/user && rm -rf work .nextflow .nextflow.log* /tmp/warm-up.log /tmp/funnel-work-dir/* /tmp/nc.log
+# start Funnel again on an empty database, so a visitor sees only their own tasks
+pkill -x funnel; sleep 1
+rm -f /opt/demo/funnel-work-dir/funnel.db
+cd /opt/demo && (setsid funnel server run --config /opt/demo/funnel.yaml > /var/log/funnel.log 2>&1 &)
+for i in $(seq 1 60); do wget -q -O - http://localhost:8000/v1/tasks 2>/dev/null && break; sleep 1; done
+sync && echo 3 > /proc/sys/vm/drop_caches
+free -m | sed -n 2p`);
+
+await host.unmount(); // the page has no host folder
+let t = Date.now();
+const raw = await new Promise((ok, fail) =>
+  vm.snapshot({ commit: (s) => ok(encodeSnapshot(s)) }).catch(fail));
+const zst = zstdCompressSync(raw, { params: { [zc.ZSTD_c_compressionLevel]: 19 } });
+await writeFile(join(out, "demo.snap.zst"), zst);
+const mib = (n) => +(n / 2 ** 20).toFixed(1);
+const unkernelVersion = JSON.parse(await readFile(join(here, "node_modules/unkernel/package.json"), "utf8")).version;
+const info = {
+  distro: "alpine", distroSha256, cpus, memoryMiB, unkernel: unkernelVersion, nfGa4gh: pluginVersion,
+  snapshotBytes: raw.length, snapshotMiB: mib(raw.length), zstdMiB: mib(zst.length),
+  builtAt: new Date().toISOString(),
+};
+await writeFile(join(out, "demo.json"), JSON.stringify(info, null, 2) + "\n");
+console.log(`[snapshot] ${secs(t)}: ${info.snapshotMiB} MiB, ${info.zstdMiB} MiB compressed`);
+console.log(`[done] ${secs(t0)}, in ${out}`);
+process.exit(0);

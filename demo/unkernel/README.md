@@ -1,0 +1,121 @@
+# nf-ga4gh in the browser (prototype)
+
+A demo of nf-ga4gh that runs entirely in a browser tab: a Linux machine in
+WebAssembly ([unkernel](https://github.com/pithings/unkernel)) with Nextflow,
+the nf-ga4gh plugin and [Funnel](https://github.com/ohsu-comp-bio/funnel)
+as the TES server. Nextflow sends each task to Funnel over the TES API, and
+Funnel runs it on the same machine. Nothing is sent over the network.
+
+The machine is built once, warmed up and saved as a snapshot. A page
+downloads the snapshot and restores it in a few seconds, so visitors don't
+wait for packages to install or Java to start for the first time.
+
+This is a prototype, so there are three things to know:
+- Tasks run directly on the machine, not in containers, so a process's
+  `container` setting is ignored.
+- The guest has no network.
+- The visitor works as the guest's ordinary account, `user`. Funnel runs
+  as root, because the Docker stand-in needs it.
+
+This branch is based on `fix/tes-ansi-deadlock`. On the emulated machine,
+about one run in four hung with Nextflow's ANSI progress display on (the
+default in a terminal). The cause was a lock-order deadlock between that
+display and nf-ga4gh's logging, which can also happen on ordinary machines.
+
+## Contents
+
+| File | What it is |
+| --- | --- |
+| `fetch-assets.sh` | Gathers the inputs into `assets/`: Nextflow's jar, the nf-ga4gh plugin (built from this checkout), and a slim Funnel for linux/arm64 |
+| `build.mjs` | Builds the machine in unkernel, warms it up and saves `out/demo.snap.zst` and `out/demo.json` |
+| `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`) |
+| `site.mjs` | Assembles the page into `out/site/` |
+| `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
+| `web/` | The page: a terminal on the machine and a live table of TES tasks |
+| `hello.nf`, `tes.config` | The demo workflow, and the TES settings in the machine's Nextflow config |
+| `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
+| `nocontainer` | A stand-in for `docker` that Funnel uses to run each task |
+| `funnel/funnel.yaml` | Funnel's config for the demo |
+| `funnel/funnel-slim.patch` | A patch to Funnel v0.11.8 that adds a `funnel_slim` build tag |
+
+## Building and trying it
+
+You need Node 24.20 or newer, curl, git, Go 1.26 or newer, and Java 17 or newer.
+
+```sh
+cd demo/unkernel
+npm ci
+./fetch-assets.sh               # about 2 minutes, the first time
+node build.mjs                  # about 6 minutes
+node run.mjs                    # restore and run hello.nf, about 40 seconds
+node site.mjs && node serve.mjs # then open http://localhost:8080/
+```
+
+Behind a proxy that intercepts TLS, give `build.mjs` the proxy's
+certificate authority so the machine can install packages:
+`node build.mjs --ca proxy-ca.pem`.
+
+`run.mjs` takes any command, for example
+`node run.mjs sh -c 'wget -qO- localhost:8000/v1/tasks'`.
+
+## How the machine is kept small
+
+Installed files live in the guest's memory, so they end up in the snapshot.
+The build trims each part of the machine:
+
+- **Java.** A runtime made with `jlink` holds only the 18 modules Nextflow
+  uses, plus a CDS archive. It is 83 MB, against about 200 MB for Alpine's
+  JRE.
+- **Nextflow.** `nextflow-slim` starts the jar directly. This drops the
+  38 MB launcher and the extra JVM that the launcher starts. It also exports
+  what the launcher would otherwise set (`NXF_PLUGINS_MODE=prod`,
+  `NXF_PLUGINS_DIR`); without those, Nextflow refuses to load plugins. It
+  adds a CDS archive, written by the warm-up runs, and runs Nextflow offline.
+- **Funnel.** The `funnel_slim` build tag from `funnel/funnel-slim.patch`
+  leaves out the cloud and HPC backends (AWS, Google Cloud, Kubernetes,
+  Slurm and the others), the external databases, and Kafka and Pub/Sub.
+  What remains is the local backend, BoltDB and Badger, and local, HTTP and
+  FTP storage. The binary is 23 MB, against 152 MB for the v0.11.8
+  release. Without the tag, Funnel builds and behaves as before. With the
+  slim Funnel, nf-ga4gh's TES conformance suite (`tests/tes-conformance`)
+  passes in full.
+- **System.** Only `bash` is added to Alpine, because Nextflow's task
+  scripts need it. BusyBox's `unshare` and `mount` are enough for
+  `nocontainer`.
+
+These are the measurements from 18 December 2026: 4 CPUs and 2 GiB of guest
+memory, on a 4-core cloud machine. The browser figures are from headless
+Chromium, with the page served locally.
+
+| | First image | This build |
+| --- | --- | --- |
+| Installed files (in guest memory) | 395 MB | 185 MB |
+| Snapshot, raw | 584 MiB | 347 MiB |
+| Snapshot, zstd -19 | 140 MiB | 100 MiB |
+| Snapshot, gzip (what the page downloads) | 177 MiB | 114 MiB |
+| Restore, in Node | 1.5 s | 1.2 s |
+| `nextflow run hello.nf` after a restore, in Node | 87 s | 40 s |
+| The same in the browser (three runs) | — | 44–48 s |
+
+The first image used Alpine's OpenJDK 21 JRE, the official Nextflow
+launcher, the Funnel v0.11.8 release binary, coreutils and util-linux.
+
+## Hosting the page
+
+The page is static, but the host must support three things:
+
+- **Cross-origin isolation.** A machine with several CPUs needs the
+  `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: require-corp` headers, as `serve.mjs` sends
+  them. GitHub Pages can't set headers. There, either use a service worker
+  that adds them (such as coi-serviceworker), or build with `--cpus 1`; one
+  CPU needs neither header but is slower.
+- **Range requests.** The Alpine image (4 MB) is read in pieces.
+- **The download size.** The snapshot is about 114 MiB, served gzipped
+  because browsers decompress gzip natively. Browsers can't decompress zstd
+  natively, so serving the 100 MiB zstd file would need a small JavaScript
+  decoder.
+
+A snapshot restores only with the same unkernel version, Alpine image, CPU
+count and memory size it was saved with. `demo.json` records them, so
+rebuild the snapshot after changing any of them.

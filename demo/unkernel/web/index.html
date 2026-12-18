@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nf-ga4gh in your browser</title>
+  <link rel="stylesheet" href="xterm/xterm.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>nf-ga4gh in your browser</h1>
+    <p>
+      A Linux machine running in WebAssembly, with
+      <a href="https://www.nextflow.io/">Nextflow</a>, the
+      <a href="https://github.com/nextflow-io/nf-ga4gh">nf-ga4gh</a> plugin and
+      <a href="https://github.com/ohsu-comp-bio/funnel">Funnel</a>, a
+      <a href="https://ga4gh.github.io/task-execution-schemas/">GA4GH TES</a> server.
+      Nextflow sends each task to Funnel over the TES API. Nothing leaves this tab.
+    </p>
+  </header>
+
+  <main>
+    <section id="status" aria-live="polite">
+      <p id="status-text">Checking your browser…</p>
+      <progress id="progress" max="1" value="0" hidden></progress>
+    </section>
+
+    <section id="machine" hidden>
+      <div class="toolbar">
+        <button id="run-hello" type="button">Run hello.nf</button>
+        <button id="show-hello" type="button">Show hello.nf</button>
+        <button id="list-tasks" type="button">List TES tasks</button>
+      </div>
+      <div class="panes">
+        <div id="terminal" aria-label="Terminal"></div>
+        <aside id="tasks" aria-labelledby="tasks-title">
+          <h2 id="tasks-title">TES tasks</h2>
+          <p class="hint">What Funnel reports at <code>GET /v1/tasks</code>, refreshed every 2 seconds.</p>
+          <table>
+            <thead><tr><th scope="col">Task</th><th scope="col">Name</th><th scope="col">State</th></tr></thead>
+            <tbody id="tasks-body"><tr><td colspan="3">No tasks yet</td></tr></tbody>
+          </table>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      Runs on <a href="https://github.com/pithings/unkernel">unkernel</a>.
+      The machine is a saved snapshot: built by <code>demo/unkernel/build.mjs</code> in the
+      nf-ga4gh repository, it restores in a few seconds once downloaded.
+    </p>
+  </footer>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
