@@ -77,6 +77,12 @@ class TesExecutor extends Executor implements ExtensionPoint {
         log.info "Initialized TES executor > endpoint: ${getEndpoint()} -- timeout: ${client.apiClient.getConnectTimeout() / 1000}s"
     }
 
+    /*
+     * Nextflow's progress display calls this while it holds its own lock, so
+     * it must not log: logging takes the log appender's lock, and a thread
+     * that logs at INFO holds that lock while it waits for the display's. The
+     * two threads would then deadlock (seen with the ANSI log on a slow machine).
+     */
     protected String getDisplayName() {
         return "$name [${getEndpoint()}]"
     }
@@ -113,10 +119,9 @@ class TesExecutor extends Executor implements ExtensionPoint {
         }
     }
     
+    // No logging here: getDisplayName() calls it (see there). register() logs the endpoint.
     protected String getEndpoint() {
-        final String result = session.config.navigate('tes.endpoint', 'http://localhost:8000') as String
-        log.debug "[TES] endpoint=$result"
-        return result
+        return session.config.navigate('tes.endpoint', 'http://localhost:8000') as String
     }
 
     protected Map<String, Authentication> getAuthentications() {

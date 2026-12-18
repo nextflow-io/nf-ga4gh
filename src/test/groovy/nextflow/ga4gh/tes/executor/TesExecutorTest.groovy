@@ -16,10 +16,14 @@
 
 package nextflow.ga4gh.tes.executor
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import nextflow.Session
 import nextflow.ga4gh.tes.client.auth.ApiKeyAuth
 import nextflow.ga4gh.tes.client.auth.HttpBasicAuth
 import nextflow.ga4gh.tes.client.auth.OAuth
+import org.slf4j.LoggerFactory
 import spock.lang.Specification
 
 /**
@@ -42,6 +46,27 @@ class TesExecutorTest extends Specification {
         result == 'http://foo.com'
     }
 
+
+    def 'should get the display name without logging' () {
+        // Nextflow's ANSI progress display calls getDisplayName() while it holds
+        // its own lock; logging there can deadlock with a thread that logs at INFO.
+        given:
+        def logger = LoggerFactory.getLogger(TesExecutor) as Logger
+        def events = new ListAppender<ILoggingEvent>()
+        events.start()
+        logger.addAppender(events)
+        def exec = new TesExecutor(session: new Session([tes: [endpoint: 'http://foo.com']]), name: 'tes')
+
+        when:
+        def result = exec.getDisplayName()
+
+        then:
+        result == 'tes [http://foo.com]'
+        events.list.isEmpty()
+
+        cleanup:
+        logger.detachAppender(events)
+    }
 
      def 'should resolve endpoint from config when env not set'() {
         given:
