@@ -29,7 +29,7 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `fetch-assets.sh` | Gathers the inputs into `assets/`: Nextflow's jar, the nf-ga4gh plugin (built from this checkout), and a slim Funnel for linux/arm64 |
 | `build.mjs` | Builds the machine in unkernel, warms it up and saves `out/demo.snap.zst` and `out/demo.json` |
 | `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`) |
-| `site.mjs` | Assembles the page into `out/site/` |
+| `site.mjs` | Assembles the page into `out/site/`, with the snapshot in 40 MB parts |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and a live table of TES tasks |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES settings in the machine's Nextflow config |
@@ -123,7 +123,9 @@ The page is static, but the host must support three things:
   | The same in the browser | 44–48 s | 76 s |
 - **Range requests.** The Alpine image (4 MB) is read in pieces.
 - **The download size.** The snapshot is about 114 MiB, served gzipped
-  because browsers decompress gzip natively. Browsers can't decompress zstd
+  because browsers decompress gzip natively. `site.mjs` splits it into
+  parts of at most 40 MB, because GitHub refuses files over 100 MB, and the
+  page joins them back up. Browsers can't decompress zstd
   natively, so serving the 100 MiB zstd file would need a small JavaScript
   decoder.
 

@@ -1,6 +1,6 @@
 // Assembles the browser demo into out/site: the page, unkernel, xterm.js,
 // the Alpine image and the saved machine (gzipped, which browsers can
-// decompress natively). Run build.mjs first.
+// decompress natively, in parts). Run build.mjs first.
 //
 //   node site.mjs [--out DIR]
 import { fetchDistro } from "unkernel";
@@ -27,6 +27,15 @@ await cp(join(mods, "@xterm/addon-fit/lib/addon-fit.mjs"), join(site, "xterm/add
 const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
 await cp(await fetchDistro(info.distro), join(site, `${info.distro}.erofs`));
 const raw = zstdDecompressSync(await readFile(join(out, "demo.snap.zst")));
-await writeFile(join(site, "demo.snap.gz"), gzipSync(raw, { level: zc.Z_BEST_COMPRESSION }));
-await cp(join(out, "demo.json"), join(site, "demo.json"));
+// In parts of at most 40 MB: GitHub refuses files over 100 MB, so a single
+// file could not be put on GitHub Pages. The page joins them back up.
+const gz = gzipSync(raw, { level: zc.Z_BEST_COMPRESSION });
+const partSize = 40 * 2 ** 20;
+const snapshotParts = [];
+for (let at = 0, i = 0; at < gz.length; at += partSize, i++) {
+  const name = `demo.snap.gz.${String(i).padStart(3, "0")}`;
+  await writeFile(join(site, name), gz.subarray(at, at + partSize));
+  snapshotParts.push(name);
+}
+await writeFile(join(site, "demo.json"), JSON.stringify({ ...info, snapshotParts, gzipBytes: gz.length }, null, 2) + "\n");
 console.log(`site in ${site}`);

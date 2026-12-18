@@ -18,24 +18,30 @@ function progress(fraction) {
 
 const mib = (n) => (n / 2 ** 20).toFixed(0);
 
-// Download a gzipped file, showing progress, and return it uncompressed.
-async function download(url, label, size) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status} ${res.statusText}`);
-  const total = Number(res.headers.get("content-length")) || 0;
+// Download the parts of a gzipped file in order, showing progress, and
+// return it uncompressed.
+async function download(parts, label, { gzipBytes, snapshotBytes }) {
   let got = 0;
-  const counted = res.body.pipeThrough(new TransformStream({
-    transform(chunk, controller) {
-      got += chunk.byteLength;
-      if (total) {
-        progress(got / total);
-        status(`${label}: ${mib(got)} of ${mib(total)} MiB`);
+  const joined = new ReadableStream({
+    async start(controller) {
+      for (const part of parts) {
+        const res = await fetch(part);
+        if (!res.ok) throw new Error(`${part}: ${res.status} ${res.statusText}`);
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          got += value.byteLength;
+          progress(got / gzipBytes);
+          status(`${label}: ${mib(got)} of ${mib(gzipBytes)} MiB`);
+          controller.enqueue(value);
+        }
       }
-      controller.enqueue(chunk);
+      controller.close();
     },
-  }));
-  const reader = counted.pipeThrough(new DecompressionStream("gzip")).getReader();
-  const out = new Uint8Array(size);
+  });
+  const reader = joined.pipeThrough(new DecompressionStream("gzip")).getReader();
+  const out = new Uint8Array(snapshotBytes);
   let at = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -86,7 +92,7 @@ async function main() {
   }
 
   const t0 = performance.now();
-  const bytes = await download("demo.snap.gz", "Downloading the machine", info.snapshotBytes);
+  const bytes = await download(info.snapshotParts, "Downloading the machine", info);
   status("Starting the machine…");
   progress(null);
   const vm = await createKernel({
