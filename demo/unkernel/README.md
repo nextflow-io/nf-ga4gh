@@ -51,6 +51,9 @@ node run.mjs                    # restore and run hello.nf, about 40 seconds
 node site.mjs && node serve.mjs # then open http://localhost:8080/
 ```
 
+`build.mjs`, `run.mjs` and `site.mjs` take `--out DIR`, so variants can sit
+side by side, for example `node build.mjs --cpus 1 --out out-1cpu`.
+
 Behind a proxy that intercepts TLS, give `build.mjs` the proxy's
 certificate authority so the machine can install packages:
 `node build.mjs --ca proxy-ca.pem`.
@@ -104,12 +107,20 @@ launcher, the Funnel v0.11.8 release binary, coreutils and util-linux.
 
 The page is static, but the host must support three things:
 
-- **Cross-origin isolation.** A machine with several CPUs needs the
+- **Cross-origin isolation, for several CPUs.** A machine with several
+  CPUs runs them in Web Workers. That needs the
   `Cross-Origin-Opener-Policy: same-origin` and
   `Cross-Origin-Embedder-Policy: require-corp` headers, as `serve.mjs` sends
   them. GitHub Pages can't set headers. There, either use a service worker
-  that adds them (such as coi-serviceworker), or build with `--cpus 1`; one
-  CPU needs neither header but is slower.
+  that adds them (such as coi-serviceworker), or build with `--cpus 1`. A
+  one-CPU machine needs neither header, because the page then runs the
+  kernel on its own thread, but it is slower:
+
+  | | 4 CPUs, isolated | 1 CPU, no headers (`serve.mjs --plain`) |
+  | --- | --- | --- |
+  | Snapshot, zstd -19 | 100 MiB | 95 MiB |
+  | `nextflow run hello.nf` in Node | 40 s | 69 s |
+  | The same in the browser | 44–48 s | 76 s |
 - **Range requests.** The Alpine image (4 MB) is read in pieces.
 - **The download size.** The snapshot is about 114 MiB, served gzipped
   because browsers decompress gzip natively. Browsers can't decompress zstd

@@ -2,7 +2,10 @@
 // cross-origin isolation (COOP and COEP, for the machine's several CPUs) and
 // range requests (unkernel reads the Alpine image in pieces).
 //
-//   node serve.mjs [--port 8080] [--dir out/site]
+//   node serve.mjs [--port 8080] [--dir out/site] [--plain]
+//
+// --plain leaves out the cross-origin isolation headers, as GitHub Pages
+// does: enough for a machine built with --cpus 1.
 import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
@@ -12,7 +15,11 @@ import { parseArgs } from "node:util";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values: args } = parseArgs({
-  options: { port: { type: "string", default: "8080" }, dir: { type: "string", default: join(here, "out/site") } },
+  options: {
+    port: { type: "string", default: "8080" },
+    dir: { type: "string", default: join(here, "out/site") },
+    plain: { type: "boolean", default: false },
+  },
 });
 const root = resolve(args.dir);
 const types = {
@@ -33,9 +40,11 @@ createServer(async (req, res) => {
   if (!st) return res.writeHead(404).end("not found");
   const headers = {
     "Content-Type": types[extname(file)] ?? "application/octet-stream",
-    "Cross-Origin-Opener-Policy": "same-origin",
-    "Cross-Origin-Embedder-Policy": "require-corp",
-    "Cross-Origin-Resource-Policy": "same-origin",
+    ...(args.plain ? {} : {
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    }),
     "Accept-Ranges": "bytes",
     "Cache-Control": "no-cache",
   };

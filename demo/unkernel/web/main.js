@@ -101,7 +101,9 @@ async function main() {
     cpus: info.cpus,
     restore: decodeSnapshot(bytes),
     net: offline,
-    worker: true, // the kernel's CPUs run in Web Workers
+    // Several CPUs run in Web Workers, which needs a cross-origin isolated
+    // page. Without isolation (one CPU), the kernel runs on this thread.
+    worker: crossOriginIsolated,
     transferRestore: true,
     log: () => {},
   });
