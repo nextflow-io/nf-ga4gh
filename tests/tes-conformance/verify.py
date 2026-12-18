@@ -76,6 +76,7 @@ def main():
         "retry":     [("FAILED", 7, "EXECUTOR_ERROR"),
                       ("FAILED", 7, "EXECUTOR_ERROR"),
                       ("COMPLETED", 0, "COMPLETE")],
+        "brace":     [("COMPLETED", 0, "COMPLETE")],
     }
     expected_tags = {
         "success": {"nf_ga4gh_suite": "tes-conformance", "nf_ga4gh_test": "success", "cost": "42"},

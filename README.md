@@ -107,6 +107,14 @@ tes {
 }
 ```
 
+### Output globs
+
+TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin sends them as they are, and declares one TES output for each alternative of a brace group, for example `*.bam` and `*.bai` for `*.{bam,bai}`. Three things can differ from other executors:
+
+- `**` isn't supported by TES. The plugin sends it unchanged and logs a warning: how many directory levels it matches depends on the server, so files in subdirectories may be missing.
+- Some servers only support part of the wildcards. Funnel v0.11.8 only expands paths that contain `*`, so it takes `[ab].txt` and `a?.txt` for file names, and it doesn't support `[!ab]`.
+- Nextflow only needs one alternative of a brace group to match. An alternative without wildcards, such as `x.txt` in `{x,y}.txt`, is declared as a file, and some servers fail the task if that file is missing.
+
 ## Tested against
 
 Every pull request runs the plugin against real GA4GH servers, not just mocks:
