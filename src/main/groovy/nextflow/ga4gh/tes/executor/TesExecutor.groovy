@@ -29,6 +29,9 @@ import nextflow.ga4gh.tes.client.auth.ApiKeyAuth
 import nextflow.ga4gh.tes.client.auth.Authentication
 import nextflow.ga4gh.tes.client.auth.HttpBasicAuth
 import nextflow.ga4gh.tes.client.auth.OAuth
+import nextflow.ga4gh.tes.client.model.TesCreateTaskResponse
+import nextflow.ga4gh.tes.client.model.TesExecutor as TesExecutorModel
+import nextflow.ga4gh.tes.client.model.TesTask
 import nextflow.processor.TaskHandler
 import nextflow.processor.TaskMonitor
 import nextflow.processor.TaskPollingMonitor
@@ -75,6 +78,38 @@ class TesExecutor extends Executor implements ExtensionPoint {
             client.apiClient.setWriteTimeout(timeout * 1000)
         }
         log.info "Initialized TES executor > endpoint: ${getEndpoint()} -- timeout: ${client.apiClient.getConnectTimeout() / 1000}s"
+        warmUpClient()
+    }
+
+    /**
+     * Gets the TES client ready in the background, while Nextflow prepares
+     * the first tasks. The client's first request otherwise pays, on the task
+     * submission path, for setting up OkHttp (its default TLS socket factory
+     * and trust store, even for an http endpoint), the URL parser's IDN
+     * tables and Gson's adapters for the TES model. A GET /service-info does
+     * most of that, and leaves a pooled connection open for the first
+     * submission. Failures are ignored: the first submission reports any real
+     * problem.
+     *
+     * @return The thread doing it, for tests to wait on
+     */
+    protected Thread warmUpClient() {
+        final api = client
+        final thread = new Thread({ ->
+            try {
+                final json = api.apiClient.JSON
+                json.serialize(new TesTask(executors: [new TesExecutorModel(command: ['true'])]))
+                json.deserialize('{"id":"warm-up"}', TesCreateTaskResponse)
+                // the request only: Gson can't parse the generated TesServiceInfo model
+                api.getServiceInfoCall(null, null).execute().body().close()
+            }
+            catch( Throwable e ) {
+                log.debug "[TES] Client warm-up failed, ignored: ${e.message ?: e.class.name}"
+            }
+        } as Runnable, 'TES client warm-up')
+        thread.daemon = true
+        thread.start()
+        return thread
     }
 
     protected String getDisplayName() {
