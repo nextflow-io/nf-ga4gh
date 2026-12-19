@@ -6,9 +6,22 @@
   <title>nf-ga4gh in your browser</title>
   <link rel="stylesheet" href="xterm/xterm.css">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // the theme before the first paint: ?theme=…, else the last one picked
+    document.documentElement.dataset.theme =
+      new URLSearchParams(location.search).get("theme") || localStorage.getItem("theme") || "default";
+  </script>
 </head>
 <body>
   <header>
+    <label class="theme">Theme
+      <select id="theme">
+        <option value="default">Default</option>
+        <option value="seqera">Seqera</option>
+        <option value="nextflow">Nextflow</option>
+        <option value="nfcore">nf-core</option>
+      </select>
+    </label>
     <h1>nf-ga4gh in your browser</h1>
     <p>
       A Linux machine running in WebAssembly, with

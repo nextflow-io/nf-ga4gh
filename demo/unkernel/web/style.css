@@ -4,40 +4,97 @@
   --fg: #1f2328;
   --muted: #59636e;
   --line: #d1d9e0;
-  --accent: #0b6e4f;
+  --accent: #0b6e4f;    /* filled buttons, focus rings */
+  --accent-fg: #fff;    /* text on --accent */
+  --link: var(--accent); /* links and accent-coloured text */
+  --heading: var(--fg);
   --term: #1e1e1e;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --term-fg: #e6e8eb;
+  --radius: 6px;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --heading-font: var(--font);
+  font-family: var(--font);
   line-height: 1.5;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #16181b; --fg: #e6e8eb; --muted: #9aa4af; --line: #2f353c; --accent: #4cc38a; }
+  :root[data-theme="default"], :root:not([data-theme]) {
+    --bg: #16181b; --fg: #e6e8eb; --muted: #9aa4af; --line: #2f353c; --accent: #4cc38a; --accent-fg: #0b1f16;
+  }
 }
+
+/* Themes after the Seqera, Nextflow and nf-core sites: their colours and
+   shapes, no logos, and no web fonts (the page loads nothing from elsewhere),
+   so their typefaces show only where they are installed. */
+:root[data-theme="seqera"] {
+  color-scheme: light;
+  --bg: #fff; --fg: #160f26; --muted: #545555; --line: #e3e3e6;
+  --accent: #0dc09d; --accent-fg: #160f26; --link: #087f68;
+  --term: #160f26; --term-fg: #f7f7f7; --radius: 4px;
+  --font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --heading-font: Degular, Inter, system-ui, sans-serif;
+}
+:root[data-theme="nextflow"] {
+  color-scheme: light;
+  --bg: #fff; --fg: #160f26; --muted: #4f4b5c; --line: #e1e4e8;
+  --accent: #0cae8e; --accent-fg: #160f26; --link: #087f68;
+  --term: #2b2538; --term-fg: #f6f8fa; --radius: 2px;
+  --font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --heading-font: Degular, Inter, system-ui, sans-serif;
+}
+:root[data-theme="nfcore"] {
+  color-scheme: light;
+  --bg: #fefefe; --fg: #212529; --muted: #6c757d; --line: #dee2e6;
+  --accent: #24af63; --accent-fg: #fff; --link: #1a7f48; --heading: #22ae63;
+  --term: #212529; --term-fg: #f8f9fa; --radius: 6px;
+  --font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --heading-font: "Maven Pro", Inter, system-ui, sans-serif;
+}
+/* Nextflow's faint grid behind the page */
+:root[data-theme="nextflow"] body {
+  background-image:
+    linear-gradient(to right, rgb(12 174 142 / .07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(12 174 142 / .07) 1px, transparent 1px);
+  background-size: 160px 160px;
+}
+/* Seqera's dark secondary buttons */
+:root[data-theme="seqera"] .toolbar button:not(:first-child) { background: var(--fg); border-color: var(--fg); color: #fff; }
+
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 1200px; padding: 1.5rem; background: var(--bg); color: var(--fg); }
 h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+h1, h2 { font-family: var(--heading-font); color: var(--heading); }
 h2 { margin: 0; font-size: 1rem; }
 header p, footer p, .hint { color: var(--muted); max-width: 70ch; }
-a { color: var(--accent); }
+a { color: var(--link); }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
 #status { margin: 1rem 0; }
 #status.error #status-text { color: #c62828; }
 progress { width: min(100%, 32rem); height: .75rem; }
 .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 button {
-  font: inherit; padding: .4rem .9rem; border-radius: 6px; cursor: pointer;
+  font: inherit; padding: .4rem .9rem; border-radius: var(--radius); cursor: pointer;
   border: 1px solid var(--line); background: transparent; color: var(--fg);
 }
-button:first-child { background: var(--accent); border-color: var(--accent); color: #fff; }
+.toolbar button:first-child { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 button:disabled { opacity: .5; cursor: progress; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .panes { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1rem; }
 @media (max-width: 900px) { .panes { grid-template-columns: 1fr; } }
-#terminal { height: 28rem; padding: .5rem; border-radius: 8px; background: var(--term); }
-#tasks { border: 1px solid var(--line); border-radius: 8px; padding: .75rem; overflow: auto; max-height: 28rem; }
+#terminal { height: 28rem; padding: .5rem; border-radius: var(--radius); background: var(--term); }
+#tasks { border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem; overflow: auto; max-height: 28rem; }
 #tasks .hint { font-size: .85rem; margin: .25rem 0 .5rem; }
 table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 th, td { text-align: left; padding: .3rem .25rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
-.state-COMPLETE { color: var(--accent); }
+.state-COMPLETE { color: var(--link); }
 .state-EXECUTOR_ERROR, .state-SYSTEM_ERROR { color: #c62828; }
 footer { margin-top: 2rem; font-size: .9rem; }
+
+/* The theme picker */
+header { position: relative; }
+.theme { position: absolute; top: 0; right: 0; font-size: .85rem; color: var(--muted); }
+.theme select {
+  font: inherit; margin-left: .35rem; padding: .2rem .4rem; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+}
+@media (max-width: 640px) { .theme { position: static; margin-bottom: .5rem; } }

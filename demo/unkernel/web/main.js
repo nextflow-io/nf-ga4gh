@@ -100,7 +100,27 @@ function showTasks(tasks) {
   }
 }
 
+// The theme picker: the page's colours, and the terminal's to match.
+function terminalTheme() {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name) => css.getPropertyValue(name).trim();
+  return { background: v("--term"), foreground: v("--term-fg"), cursor: v("--term-fg") };
+}
+
+function setUpThemes() {
+  const picker = $("theme");
+  const known = [...picker.options].map((o) => o.value);
+  if (!known.includes(document.documentElement.dataset.theme)) document.documentElement.dataset.theme = "default";
+  picker.value = document.documentElement.dataset.theme;
+  picker.onchange = () => {
+    document.documentElement.dataset.theme = picker.value;
+    localStorage.setItem("theme", picker.value);
+    if (window.demo) window.demo.term.options.theme = terminalTheme();
+  };
+}
+
 async function main() {
+  setUpThemes();
   const support = await checkSupport().catch(() => null);
   if (support && support.ok === false) {
     status(`This browser can't run the demo: ${support.reasons?.join("; ") ?? "missing features"}. ` +
@@ -141,7 +161,7 @@ async function main() {
   status(`Ready in ${seconds} s. Funnel is already running; try “Run hello.nf”.`);
   $("machine").hidden = false;
 
-  const term = new Terminal({ fontSize: 13, cursorBlink: true, convertEol: false });
+  const term = new Terminal({ fontSize: 13, cursorBlink: true, convertEol: false, theme: terminalTheme() });
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open($("terminal"));
