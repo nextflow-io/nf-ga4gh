@@ -129,6 +129,9 @@ manager.
   runs with `jansi.passthrough`.
 - **Ctrl-C.** The client asks the server to abort the session, which kills
   the run's tasks as Nextflow does on its own.
+- **Other commands.** `info`, `-version`, `-v`, `help`, `config`, `log`
+  and `list` go to the warm JVM too: 0.2–1.4 s, against 12 s or more in a
+  JVM of their own.
 - **Fallback.** Runs started in another folder, any other command, a second
   run while one is in progress, and `NXF_WARM=false` all start a JVM as
   before.

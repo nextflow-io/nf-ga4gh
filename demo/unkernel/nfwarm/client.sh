@@ -1,8 +1,10 @@
-# Sends this `nextflow run` to the warm JVM (see nfwarm/Server.java) when it
-# is up, idle and started in this directory. Sourced by `nextflow`; returns
-# to it, for a normal start, when the warm JVM can't take the run.
+# Sends this `nextflow run`, or one of a few read-only commands, to the warm
+# JVM (see nfwarm/Server.java) when it is up, idle and started in this
+# directory. Sourced by `nextflow`; returns to it, for a normal start, when
+# the warm JVM can't take the command.
 W=/tmp/nfwarm
-if [ "$1" = run ] && [ "${NXF_WARM:-true}" = true ] && [ -p $W/req ] \
+case "$1" in run|info|-version|-v|help|config|log|list) nfwarm_command=true ;; esac
+if [ -n "$nfwarm_command" ] && [ "${NXF_WARM:-true}" = true ] && [ -p $W/req ] \
    && [ "$PWD" = "$(cat $W/cwd 2>/dev/null)" ] \
    && kill -0 "$(cat $W/pid 2>/dev/null)" 2>/dev/null && mkdir $W/lock 2>/dev/null; then
   D=$(mktemp -d /tmp/nfwarm-run.XXXXXX) || { rmdir $W/lock; exit 1; }
