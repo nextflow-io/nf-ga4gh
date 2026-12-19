@@ -5,6 +5,7 @@
 //   node run.mjs nextflow run hello.nf
 //   node run.mjs sh -c 'wget -qO- localhost:8000/v1/tasks'
 import { createKernel, fetchDistro, decodeSnapshot, directBackend } from "unkernel";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { zstdDecompressSync } from "node:zlib";
 import { join, resolve, dirname } from "node:path";
@@ -17,6 +18,10 @@ let outArg = join(here, "out");
 if (argv[0] === "--out") [outArg, argv] = [argv[1], argv.slice(2)];
 const out = resolve(outArg);
 const command = argv.length ? argv : ["nextflow", "run", "hello.nf"];
+if (!existsSync(join(out, "demo.json")) || !existsSync(join(out, "demo.snap.zst"))) {
+  console.error(`No snapshot in ${out}. Run node build.mjs first (with the same --out).`);
+  process.exit(1);
+}
 const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
 
 const secs = (t) => ((Date.now() - t) / 1000).toFixed(1) + " s";

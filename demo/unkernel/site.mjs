@@ -4,6 +4,7 @@
 //
 //   node site.mjs [--out DIR]
 import { fetchDistro } from "unkernel";
+import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { zstdCompressSync, zstdDecompressSync, constants as zc } from "node:zlib";
 import { dirname, join, resolve } from "node:path";
@@ -16,6 +17,10 @@ const out = resolve(args.out);
 const site = join(out, "site");
 const mods = join(here, "node_modules");
 
+if (!existsSync(join(out, "demo.json")) || !existsSync(join(out, "demo.snap.zst"))) {
+  console.error(`No snapshot in ${out}. Run node build.mjs first (with the same --out).`);
+  process.exit(1);
+}
 await rm(site, { recursive: true, force: true });
 await mkdir(join(site, "xterm"), { recursive: true });
 await cp(join(here, "web"), site, { recursive: true });
@@ -24,6 +29,12 @@ await cp(join(mods, "@xterm/xterm/lib/xterm.mjs"), join(site, "xterm/xterm.mjs")
 await cp(join(mods, "@xterm/xterm/css/xterm.css"), join(site, "xterm/xterm.css"));
 await cp(join(mods, "@xterm/addon-fit/lib/addon-fit.mjs"), join(site, "xterm/addon-fit.mjs"));
 await cp(join(mods, "fzstd/esm/index.mjs"), join(site, "fzstd.mjs"));
+// Cross-origin isolation, for the machine's several CPUs, on hosts that read
+// a _headers file (Netlify, Cloudflare Pages); serve.mjs sends the same
+await writeFile(join(site, "_headers"), `/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+`);
 
 const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
 await cp(await fetchDistro(info.distro), join(site, `${info.distro}.erofs`));

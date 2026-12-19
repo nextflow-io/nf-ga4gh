@@ -5,4 +5,5 @@ process SAY {
   script: "echo hello ${x} from a TES task in unkernel"
 }
 
-workflow { SAY(Channel.of('wasm', 'linux')).view() }
+// trim: each task's output ends in a newline, and view() adds its own
+workflow { SAY(Channel.of('wasm', 'linux')).map { it.trim() }.view() }

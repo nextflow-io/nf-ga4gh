@@ -43,16 +43,24 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 
 ## Building and trying it
 
-You need Node 24.20 or newer, curl, git, Go 1.26 or newer, and Java 17 or newer.
+You need Node 24.20 or newer, curl, git, Go 1.26 or newer, and Java 17 or
+newer to run Gradle. The plugin itself compiles with a Java 21 toolchain:
+Gradle looks for an installed JDK 21 (on macOS, `brew install --cask
+temurin@21`) and fails with "Cannot find a Java installation … matching
+{languageVersion=21}" when there is none.
 
 ```sh
 cd demo/unkernel
-npm ci
-./fetch-assets.sh               # about 2 minutes, the first time
-node build.mjs                  # about 9 minutes
-node run.mjs                    # restore and run hello.nf, about 6 seconds
-node site.mjs && node serve.mjs # then open http://localhost:8080/
+npm ci &&
+./fetch-assets.sh &&  # about 2 minutes, the first time
+node build.mjs &&     # about 9 minutes
+node run.mjs &&       # restore and run hello.nf, a few seconds
+node site.mjs &&      # assemble the page in out/site, a minute or two
+node serve.mjs        # then open http://localhost:8080/
 ```
+
+Each step needs the one before it, so stop at the first that fails: an
+error from `fetch-assets.sh` (such as Gradle's) is the one to fix.
 
 `build.mjs`, `run.mjs` and `site.mjs` take `--out DIR`, so variants can sit
 side by side, for example `node build.mjs --cpus 1 --out out-1cpu`.
@@ -234,13 +242,16 @@ tables was that coarser check.
 
 ## Hosting the page
 
-The page is static, but the host must support three things:
+The page is static: `out/site` can go on any static host, with no server of
+its own. Everything runs in the visitor's tab. The host must support three
+things:
 
 - **Cross-origin isolation, for several CPUs.** A machine with several
   CPUs runs them in Web Workers. That needs the
   `Cross-Origin-Opener-Policy: same-origin` and
   `Cross-Origin-Embedder-Policy: require-corp` headers, as `serve.mjs` sends
-  them. GitHub Pages can't set headers. There, either use a service worker
+  them. `site.mjs` writes them to `out/site/_headers` too, which Netlify and
+  Cloudflare Pages read. GitHub Pages can't set headers. There, either use a service worker
   that adds them (such as coi-serviceworker), or build with `--cpus 1`. A
   one-CPU machine needs neither header, because the page then runs the
   kernel on its own thread, but it is slower:
@@ -254,7 +265,8 @@ The page is static, but the host must support three things:
 - **The download size.** The snapshot is about 89 MiB, in zstd-compressed
   parts of about 11 MB or less (GitHub refuses files over 100 MB). Serve the
   `.zst` files as they are, without a `Content-Encoding` header: the page
-  decompresses them itself.
+  decompresses them itself. Each visit downloads all of it, so mind the
+  host's bandwidth allowance: 1,000 visits are about 90 GB.
 
 A snapshot restores only with the same unkernel version, Alpine image, CPU
 count and memory size it was saved with. `demo.json` records them, so

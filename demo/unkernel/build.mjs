@@ -12,6 +12,7 @@
 //   demo.json       how to restore it: cpus, memory, unkernel version, sizes
 import { createKernel, fetchDistro, directBackend, nodeFs, encodeSnapshot } from "unkernel";
 import { mkdir, readFile, writeFile, stat, copyFile, mkdtemp } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { zstdCompressSync, constants as zc } from "node:zlib";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -33,6 +34,11 @@ const cpus = Number(args.cpus);
 const memoryMiB = Number(args.memory);
 const assets = resolve(args.assets);
 const out = resolve(args.out);
+const missing = ["nextflow.jar", "nf-ga4gh.zip", "nf-ga4gh.version", "funnel"].filter((f) => !existsSync(join(assets, f)));
+if (missing.length) {
+  console.error(`Missing from ${assets}: ${missing.join(", ")}. Run ./fetch-assets.sh first (and check that it finished).`);
+  process.exit(1);
+}
 await mkdir(out, { recursive: true });
 const pluginVersion = (await readFile(join(assets, "nf-ga4gh.version"), "utf8")).trim();
 
