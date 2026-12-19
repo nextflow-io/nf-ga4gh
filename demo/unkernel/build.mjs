@@ -39,7 +39,8 @@ const pluginVersion = (await readFile(join(assets, "nf-ga4gh.version"), "utf8"))
 // Everything the guest needs, in one folder mounted at /host while building.
 const stage = await mkdtemp(join(tmpdir(), "nf-ga4gh-demo-"));
 for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel"]) await copyFile(join(assets, f), join(stage, f));
-for (const f of ["nextflow-slim", "nocontainer", "hello.nf", "tes.config", "funnel/funnel.yaml"])
+for (const f of ["nextflow-slim", "nocontainer", "hello.nf", "tes.config", "funnel/funnel.yaml",
+  "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server"])
   await copyFile(join(here, f), join(stage, f.split("/").pop()));
 if (args.ca) await copyFile(resolve(args.ca), join(stage, "extra-ca.crt"));
 
@@ -79,6 +80,11 @@ apk add --no-cache --virtual .build openjdk21-jdk openjdk21-jmods binutils >/dev
   --add-modules java.base,java.compiler,java.desktop,java.logging,java.management,java.naming,java.net.http,java.prefs,java.scripting,java.security.jgss,java.security.sasl,java.sql,java.xml,jdk.charsets,jdk.crypto.ec,jdk.management,jdk.unsupported,jdk.zipfs \\
   --strip-debug --no-man-pages --no-header-files --compress=zip-6 --generate-cds-archive \\
   --output /opt/jre >/dev/null
+# the warm-JVM server, against the Nextflow jar it runs with
+mkdir -p /opt/nextflow /tmp/nfwarm-src/nfwarm && cp /host/Server.java /tmp/nfwarm-src/nfwarm/
+/usr/lib/jvm/java-21-openjdk/bin/javac --release 21 -proc:none -nowarn -cp /host/nextflow.jar -d /tmp/nfwarm-src/classes /tmp/nfwarm-src/nfwarm/Server.java
+/usr/lib/jvm/java-21-openjdk/bin/jar cf /opt/nextflow/nfwarm.jar -C /tmp/nfwarm-src/classes .
+rm -rf /tmp/nfwarm-src
 apk del .build >/dev/null
 rm -rf /var/cache/apk/* /usr/share/man /usr/share/doc
 du -sh /opt/jre`);
@@ -87,7 +93,8 @@ await sh("install", `
 mkdir -p /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} /opt/demo
 cp /host/nextflow.jar /opt/nextflow/
 install -m 755 /host/nextflow-slim /usr/local/bin/nextflow
-install -m 755 /host/funnel /host/nocontainer /usr/local/bin/
+install -m 755 /host/funnel /host/nocontainer /host/nfwarm-server /usr/local/bin/
+cp /host/client.sh /opt/nextflow/nfwarm-client.sh
 cp /host/funnel.yaml /opt/demo/
 cd /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} && unzip -q /host/nf-ga4gh.zip
 # the TES settings apply to every run, so \`nextflow run hello.nf\` is enough
@@ -108,6 +115,13 @@ grep -q "Initialized TES executor" /tmp/warm-up.log && [ "$(grep -c "from a TES 
 grep -E "TES executor|from a TES task" /tmp/warm-up.log`;
 await sh("warm-up 1", warmUp, "user");
 await sh("warm-up 2", warmUp, "user");
+
+// A Nextflow JVM, kept warm in the snapshot: it runs hello.nf twice in-process,
+// then serves the visitor's `nextflow run` in their home (see nfwarm/).
+await sh("warm JVM", `cd ~ && (setsid nfwarm-server run hello.nf > /tmp/nfwarm.log 2>&1 < /dev/null &)
+for i in $(seq 1 600); do grep -q "^.nfwarm. ready" /tmp/nfwarm.log 2>/dev/null && break; sleep 1; done
+cat /tmp/nfwarm.log | grep "^.nfwarm"; grep -q "^.nfwarm. ready" /tmp/nfwarm.log
+grep -c "from a TES task" /tmp/nfwarm.log`, "user");
 await sh("tidy", `
 cd /home/user && rm -rf work .nextflow .nextflow.log* /tmp/warm-up.log /tmp/funnel-work-dir/* /tmp/nc.log
 # start Funnel again on an empty database, so a visitor sees only their own tasks
@@ -115,6 +129,7 @@ pkill -x funnel; sleep 1
 rm -f /opt/demo/funnel-work-dir/funnel.db
 cd /opt/demo && (setsid funnel server run --config /opt/demo/funnel.yaml > /var/log/funnel.log 2>&1 &)
 for i in $(seq 1 60); do wget -q -O - http://localhost:8000/v1/tasks 2>/dev/null && break; sleep 1; done
+rm -f /tmp/nfwarm.log
 sync && echo 3 > /proc/sys/vm/drop_caches
 free -m | sed -n 2p`);
 

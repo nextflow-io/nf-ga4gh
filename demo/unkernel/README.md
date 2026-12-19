@@ -8,7 +8,9 @@ Funnel runs it on the same machine. Nothing is sent over the network.
 
 The machine is built once, warmed up and saved as a snapshot. A page
 downloads the snapshot and restores it in a few seconds, so visitors don't
-wait for packages to install or Java to start for the first time.
+wait for packages to install or Java to start. The snapshot even holds a
+running, warmed-up Nextflow JVM, so `nextflow run hello.nf` takes about 8 s
+instead of 45 s (see "Keeping Nextflow warm" below).
 
 This is a prototype, so there are three things to know:
 - Tasks run directly on the machine, not in containers, so a process's
@@ -34,6 +36,7 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `web/` | The page: a terminal on the machine and a live table of TES tasks |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES settings in the machine's Nextflow config |
 | `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
+| `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |
 | `nocontainer` | A stand-in for `docker` that Funnel uses to run each task |
 | `funnel/funnel.yaml` | Funnel's config for the demo |
 | `funnel/funnel-slim.patch` | A patch to Funnel v0.11.8 that adds a `funnel_slim` build tag |
@@ -102,6 +105,43 @@ Chromium, with the page served locally.
 
 The first image used Alpine's OpenJDK 21 JRE, the official Nextflow
 launcher, the Funnel v0.11.8 release binary, coreutils and util-linux.
+
+## Keeping Nextflow warm
+
+The snapshot saves the machine's whole memory, so a JVM that is running when
+it is taken comes back warm: its classes loaded and its hot code compiled.
+In a cold run in the emulator, 94% of the CPU goes to the JVM warming up:
+Groovy's bootstrap, compiling the config files and the script, and the JIT
+compiler. Funnel and the task itself take about 2%.
+
+So the build starts `nfwarm-server` in the visitor's home after the cold
+warm-ups. It runs hello.nf twice in-process, then waits on a fifo. A
+`nextflow run` started in the home folder hands the server its arguments and
+environment, and two fifos for its output. The server runs Nextflow's
+`Launcher` in-process and returns the exit status. Nextflow can run
+repeatedly in one JVM: each run sets up its own session, logger and plugin
+manager, and loads the plugin afresh.
+
+- **Terminal output.** The ANSI progress display works: the client sets
+  `NXF_ANSI_LOG` and the width when its output is a terminal, and the server
+  runs with `jansi.passthrough`.
+- **Ctrl-C.** The client asks the server to abort the session, which kills
+  the run's tasks as Nextflow does on its own.
+- **Fallback.** Runs started in another folder, any other command, a second
+  run while one is in progress, and `NXF_WARM=false` all start a JVM as
+  before.
+- **Caveats.** The JVM's working directory can't change, which is why runs
+  elsewhere start cold. Every visitor's first run gets the same run name,
+  because the random generator is in the snapshot too.
+
+| | Cold JVM | Warm JVM |
+| --- | --- | --- |
+| Snapshot, raw | 347 MiB | 509 MiB |
+| Snapshot, zstd -19 | 100 MiB | 133 MiB |
+| Snapshot, gzip (what the page downloads) | 114 MiB | 157 MiB |
+| Restore, in Node | 1.2 s | 1.9 s |
+| `nextflow run hello.nf`, in Node | 41.8 s | 8.5 s, then 6.3–7.4 s |
+| The same in the browser | 44–48 s | 8.1 s, then 7.1 s |
 
 ## Hosting the page
 
