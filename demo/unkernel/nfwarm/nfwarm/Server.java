@@ -64,7 +64,8 @@ public class Server {
             System.out.printf("[nfwarm] warm-up %d: exit %d, %.1fs%n", i + 1, rc, (System.nanoTime() - t) / 1e9);
             if (rc != 0) System.exit(1);
         }
-        System.gc();
+        if (Boolean.parseBoolean(System.getProperty("nfwarm.scrub", "true"))) scrubHeap();
+        else System.gc();
         Files.writeString(DIR.resolve("cwd"), System.getProperty("user.dir") + "\n");
         Files.writeString(DIR.resolve("pid"), ProcessHandle.current().pid() + "\n");
         System.out.println("[nfwarm] ready");
@@ -77,6 +78,32 @@ public class Server {
             }
         }
     }
+
+    // The snapshot keeps every page of memory the JVM has touched, dead objects
+    // included, which compress badly. So before it is taken: collect with the
+    // heap's free-ratio limits lowered for a moment, which gives the old
+    // generation's free space back to the kernel, then refill the young
+    // generation, the rest of the heap, with zeroed arrays.
+    static void scrubHeap() {
+        var vm = java.lang.management.ManagementFactory.getPlatformMXBean(
+            com.sun.management.HotSpotDiagnosticMXBean.class);
+        String min = vm.getVMOption("MinHeapFreeRatio").getValue();
+        String max = vm.getVMOption("MaxHeapFreeRatio").getValue();
+        vm.setVMOption("MinHeapFreeRatio", "0");
+        vm.setVMOption("MaxHeapFreeRatio", "0");
+        System.gc();
+        vm.setVMOption("MaxHeapFreeRatio", max);
+        vm.setVMOption("MinHeapFreeRatio", min);
+        long young = 0;
+        for (var pool : java.lang.management.ManagementFactory.getMemoryPoolMXBeans()) {
+            if (pool.getType() == java.lang.management.MemoryType.HEAP && !pool.getName().contains("Tenured"))
+                young += pool.getUsage().getCommitted();
+        }
+        for (long n = 0; n < 2 * young; n += 64 * 1024) SINK = new byte[64 * 1024 - 16];
+        SINK = null;
+    }
+
+    static volatile byte[] SINK;
 
     static int run(String[] args) {
         try {

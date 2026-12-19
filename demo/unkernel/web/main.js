@@ -18,38 +18,62 @@ function progress(fraction) {
 
 const mib = (n) => (n / 2 ** 20).toFixed(0);
 
-// Download the parts of a gzipped file in order, showing progress, and
-// return it uncompressed.
-async function download(parts, label, { gzipBytes, snapshotBytes }) {
-  let got = 0;
-  const joined = new ReadableStream({
-    async start(controller) {
-      for (const part of parts) {
-        const res = await fetch(part);
-        if (!res.ok) throw new Error(`${part}: ${res.status} ${res.statusText}`);
-        const reader = res.body.getReader();
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          got += value.byteLength;
-          progress(got / gzipBytes);
-          status(`${label}: ${mib(got)} of ${mib(gzipBytes)} MiB`);
-          controller.enqueue(value);
-        }
-      }
-      controller.close();
-    },
-  });
-  const reader = joined.pipeThrough(new DecompressionStream("gzip")).getReader();
+// Download the snapshot's parts, a few at a time, and decompress each one in a
+// worker as soon as it arrives. Returns the snapshot, uncompressed.
+async function download(parts, label, { snapshotBytes, compressedBytes }) {
   const out = new Uint8Array(snapshotBytes);
-  let at = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    out.set(value, at);
-    at += value.byteLength;
+  const workers = Array.from({ length: Math.min(4, navigator.hardwareConcurrency || 1) },
+    () => new Worker(new URL("unzstd.js", import.meta.url), { type: "module" }));
+  let got = 0;
+  let next = 0;
+  const show = () => {
+    progress(got / compressedBytes);
+    status(`${label}: ${mib(got)} of ${mib(compressedBytes)} MiB`);
+  };
+  const fetchPart = async (part) => {
+    const res = await fetch(part.file);
+    if (!res.ok) throw new Error(`${part.file}: ${res.status} ${res.statusText}`);
+    const bytes = new Uint8Array(part.size);
+    let at = 0;
+    for (const reader = res.body.getReader(); ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes.set(value, at);
+      at += value.byteLength;
+      got += value.byteLength;
+      show();
+    }
+    if (at !== part.size) throw new Error(`${part.file}: got ${at} of ${part.size} bytes`);
+    return bytes;
+  };
+  // Each worker decompresses one part at a time, in the order they arrive.
+  const queues = workers.map(() => Promise.resolve());
+  let turn = 0;
+  const unzstd = (part, bytes) => {
+    const i = turn++ % workers.length;
+    const worker = workers[i];
+    queues[i] = queues[i].then(() => new Promise((resolve, reject) => {
+      worker.onmessage = ({ data }) => (data.error ? reject(new Error(`${part.file}: ${data.error}`)) : resolve(data.out));
+      worker.onerror = (e) => reject(new Error(`${part.file}: ${e.message}`));
+      worker.postMessage({ bytes, size: part.bytes }, [bytes.buffer]);
+    })).then((data) => out.set(data, part.offset));
+    return queues[i];
+  };
+  // Four parts download at once; each is decompressed while the next ones download.
+  const lane = async () => {
+    const decoded = [];
+    while (next < parts.length) {
+      const part = parts[next++];
+      decoded.push(unzstd(part, await fetchPart(part)));
+    }
+    await Promise.all(decoded);
+  };
+  try {
+    await Promise.all([lane(), lane(), lane(), lane()]);
+  } finally {
+    workers.forEach((w) => w.terminate());
   }
-  return out.subarray(0, at);
+  return out;
 }
 
 // The machine was saved with a network device, so a restore needs one. This

@@ -31,7 +31,7 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `fetch-assets.sh` | Gathers the inputs into `assets/`: Nextflow's jar, the nf-ga4gh plugin (built from this checkout), and a slim Funnel for linux/arm64 |
 | `build.mjs` | Builds the machine in unkernel, warms it up and saves `out/demo.snap.zst` and `out/demo.json` |
 | `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`) |
-| `site.mjs` | Assembles the page into `out/site/`, with the snapshot in 40 MB parts |
+| `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and a live table of TES tasks |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES settings in the machine's Nextflow config |
@@ -71,12 +71,14 @@ The build trims each part of the machine:
 
 - **Java.** A runtime made with `jlink` holds only the 18 modules Nextflow
   uses, plus a CDS archive. It is 83 MB, against about 200 MB for Alpine's
-  JRE.
+  JRE. Its class files are stored uncompressed (see below), and the CDS
+  archive for heaps over 32 GB is left out.
 - **Nextflow.** `nextflow-slim` starts the jar directly. This drops the
   38 MB launcher and the extra JVM that the launcher starts. It also exports
   what the launcher would otherwise set (`NXF_PLUGINS_MODE=prod`,
   `NXF_PLUGINS_DIR`); without those, Nextflow refuses to load plugins. It
-  adds a CDS archive, written by the warm-up runs, and runs Nextflow offline.
+  runs Nextflow offline, with a CDS archive that its first run writes. The
+  jar is stored uncompressed (see below).
 - **Funnel.** The `funnel_slim` build tag from `funnel/funnel-slim.patch`
   leaves out the cloud and HPC backends (AWS, Google Cloud, Kubernetes,
   Slurm and the others), the external databases, and Kafka and Pub/Sub.
@@ -136,7 +138,9 @@ manager, and loads the plugin afresh.
 - **Memory.** The server uses the serial collector with a small young
   generation, about 25 MB less than G1. Most of what remains (about 160 MB)
   is the warm state itself: 53 MB of live heap, mostly Groovy's caches, plus
-  class metadata and compiled code.
+  class metadata and compiled code. Before the snapshot, the server collects
+  and then fills the young generation with fresh, zeroed arrays, so the dead
+  objects there don't end up in the snapshot.
 - **Caveats.** The JVM's working directory can't change, which is why runs
   elsewhere start cold. Every visitor's first run gets the same run name,
   because the random generator is in the snapshot too.
@@ -165,6 +169,41 @@ falls from 1.1–1.3 s to 0.53–0.66 s, and a whole run takes 4.1–5.9 s in No
 and 6.0–7.1 s in the browser. A cold run takes 38.5 s, and the page
 downloads 152 MiB. The one-CPU figures further down were measured before the warm JVM.
 
+## Shrinking the download
+
+The snapshot is compressed as a whole, so files that are already compressed
+cost the most. The build now:
+
+- stores Nextflow's jar and the Java runtime's class files uncompressed:
+  zstd does far better on class files than on what zip has already deflated
+  (the jar goes from 33 MiB to 18 MiB of download, the runtime's classes from
+  26 MiB to 13 MiB). They take 82 MB more of the guest's memory.
+- leaves out the CDS archives that the warm JVM doesn't use: Nextflow's
+  (written by the warm-up runs, it served only runs without the warm JVM)
+  and the Java runtime's archive for heaps over 32 GB. 10 MiB.
+- zeroes the warm JVM's young generation before the snapshot. 3 MiB.
+
+And the page downloads zstd, not gzip. Browsers can't decompress zstd
+themselves, so the page brings fzstd (24 KB of JavaScript). `site.mjs`
+compresses the snapshot in 48 MiB pieces, each a file of its own; the page
+downloads four at a time and decompresses each in a Web Worker as soon as it
+arrives, so decompressing overlaps the download. (fzstd's streaming decoder
+was three times slower, and so was giving it an output buffer.)
+
+Measured on 19 December 2026, as above; "page ready" is headless Chromium
+with its network throttled to 100 Mbit/s and 20 ms latency.
+
+| | Before | Now |
+| --- | --- | --- |
+| Snapshot, raw | 488 MiB | 538 MiB |
+| Snapshot, zstd -19 | 129 MiB | 89 MiB |
+| What the page downloads | 152 MiB (gzip) | 89 MiB (zstd) |
+| Page ready, at 100 Mbit/s | 17.3 s | 11.0 s |
+| Page ready, served locally | 2 s | 3 s |
+| `nextflow run hello.nf`, in Node | 4.1–5.9 s | 3.9–7.3 s |
+| The same in the browser | 6.0–7.1 s | 6.1–8.1 s |
+| `NXF_WARM=false nextflow run hello.nf` | 38.5 s | 58 s the first time (it writes the CDS archive), then 36 s |
+
 ## Hosting the page
 
 The page is static, but the host must support three things:
@@ -184,12 +223,10 @@ The page is static, but the host must support three things:
   | `nextflow run hello.nf` in Node | 40 s | 69 s |
   | The same in the browser | 44–48 s | 76 s |
 - **Range requests.** The Alpine image (4 MB) is read in pieces.
-- **The download size.** The snapshot is about 114 MiB, served gzipped
-  because browsers decompress gzip natively. `site.mjs` splits it into
-  parts of at most 40 MB, because GitHub refuses files over 100 MB, and the
-  page joins them back up. Browsers can't decompress zstd
-  natively, so serving the 100 MiB zstd file would need a small JavaScript
-  decoder.
+- **The download size.** The snapshot is about 89 MiB, in zstd-compressed
+  parts of about 11 MB or less (GitHub refuses files over 100 MB). Serve the
+  `.zst` files as they are, without a `Content-Encoding` header: the page
+  decompresses them itself.
 
 A snapshot restores only with the same unkernel version, Alpine image, CPU
 count and memory size it was saved with. `demo.json` records them, so

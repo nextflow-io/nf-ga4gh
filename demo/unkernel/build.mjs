@@ -74,24 +74,32 @@ await sh("packages", `
 sed -n 's#/main$#/community#p' /etc/apk/repositories >> /etc/apk/repositories
 # bash runs Nextflow's task scripts; BusyBox has the rest, unshare and mount included
 apk add --no-cache bash >/dev/null
-# a Java runtime with only the modules Nextflow uses, and a CDS archive
+# a Java runtime with only the modules Nextflow uses, and a CDS archive.
+# Its classes, like Nextflow's, are stored uncompressed: the snapshot is
+# compressed as a whole, and zstd does far better on class files than on
+# what zip has already deflated (26 MiB of the page's download down to 13).
 apk add --no-cache --virtual .build openjdk21-jdk openjdk21-jmods binutils >/dev/null
 /usr/lib/jvm/java-21-openjdk/bin/jlink \\
   --add-modules java.base,java.compiler,java.desktop,java.logging,java.management,java.naming,java.net.http,java.prefs,java.scripting,java.security.jgss,java.security.sasl,java.sql,java.xml,jdk.charsets,jdk.crypto.ec,jdk.management,jdk.unsupported,jdk.zipfs \\
-  --strip-debug --no-man-pages --no-header-files --compress=zip-6 --generate-cds-archive \\
+  --strip-debug --no-man-pages --no-header-files --generate-cds-archive \\
   --output /opt/jre >/dev/null
+# only for heaps over 32 GB
+rm /opt/jre/lib/server/classes_nocoops.jsa
+# Nextflow's jar, stored (33 MiB of download down to 18)
+mkdir -p /opt/nextflow /tmp/nfjar && cd /tmp/nfjar && /usr/lib/jvm/java-21-openjdk/bin/jar xf /host/nextflow.jar
+/usr/lib/jvm/java-21-openjdk/bin/jar --create --no-compress --no-manifest --file /opt/nextflow/nextflow.jar -C /tmp/nfjar .
+cd / && rm -rf /tmp/nfjar
 # the warm-JVM server, against the Nextflow jar it runs with
-mkdir -p /opt/nextflow /tmp/nfwarm-src/nfwarm && cp /host/Server.java /tmp/nfwarm-src/nfwarm/
-/usr/lib/jvm/java-21-openjdk/bin/javac --release 21 -proc:none -nowarn -cp /host/nextflow.jar -d /tmp/nfwarm-src/classes /tmp/nfwarm-src/nfwarm/Server.java
+mkdir -p /tmp/nfwarm-src/nfwarm && cp /host/Server.java /tmp/nfwarm-src/nfwarm/
+/usr/lib/jvm/java-21-openjdk/bin/javac --release 21 -proc:none -nowarn -cp /opt/nextflow/nextflow.jar -d /tmp/nfwarm-src/classes /tmp/nfwarm-src/nfwarm/Server.java
 /usr/lib/jvm/java-21-openjdk/bin/jar cf /opt/nextflow/nfwarm.jar -C /tmp/nfwarm-src/classes .
 rm -rf /tmp/nfwarm-src
 apk del .build >/dev/null
 rm -rf /var/cache/apk/* /usr/share/man /usr/share/doc
-du -sh /opt/jre`);
+du -sh /opt/jre /opt/nextflow/nextflow.jar`);
 
 await sh("install", `
 mkdir -p /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} /opt/demo
-cp /host/nextflow.jar /opt/nextflow/
 install -m 755 /host/nextflow-slim /usr/local/bin/nextflow
 install -m 755 /host/funnel /host/nocontainer /host/nfwarm-server /usr/local/bin/
 cp /host/client.sh /opt/nextflow/nfwarm-client.sh
@@ -102,14 +110,14 @@ cp /host/tes.config /opt/nextflow/home/config
 # the visitor's account owns Nextflow's home and CDS archive, which runs update
 chown -R user:user /opt/nextflow
 install -o user -g user -m 644 /host/hello.nf /home/user/
-du -sh /opt/nextflow/nextflow.jar /usr/local/bin/funnel /opt/nextflow/home/plugins`);
+du -sh /usr/local/bin/funnel /opt/nextflow/home/plugins`);
 
 await sh("funnel", `
 cd /opt/demo && (setsid funnel server run --config /opt/demo/funnel.yaml > /var/log/funnel.log 2>&1 &)
 for i in $(seq 1 60); do wget -q -O /dev/null http://localhost:8000/service-info 2>/dev/null && echo "Funnel is up" && exit 0; sleep 1; done
 tail /var/log/funnel.log; exit 1`);
 
-// Warm up: the first run writes Nextflow's CDS archive, so a visitor's run is faster.
+// Warm up: two runs check the machine end to end.
 const warmUp = `cd ~ && NXF_ANSI_LOG=false nextflow run hello.nf > /tmp/warm-up.log 2>&1 || { cat /tmp/warm-up.log; exit 1; }
 grep -q "Initialized TES executor" /tmp/warm-up.log && [ "$(grep -c "from a TES task" /tmp/warm-up.log)" = 2 ] || { cat /tmp/warm-up.log; exit 1; }
 grep -E "TES executor|from a TES task" /tmp/warm-up.log`;
@@ -124,6 +132,9 @@ cat /tmp/nfwarm.log | grep "^.nfwarm"; grep -q "^.nfwarm. ready" /tmp/nfwarm.log
 grep -c "from a TES task" /tmp/nfwarm.log`, "user");
 await sh("tidy", `
 cd /home/user && rm -rf work .nextflow .nextflow.log* /tmp/warm-up.log /tmp/funnel-work-dir/* /tmp/nc.log
+# the warm-up runs' CDS archive: 10 MiB of download for a run without the
+# warm JVM, which rebuilds it on its first run
+rm -f /opt/nextflow/nf.jsa
 # start Funnel again on an empty database, so a visitor sees only their own tasks
 pkill -x funnel; sleep 1
 rm -f /opt/demo/funnel-work-dir/funnel.db
