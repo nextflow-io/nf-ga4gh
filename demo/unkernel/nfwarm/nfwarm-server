@@ -11,6 +11,6 @@ mkdir -p /tmp/nfwarm && rm -f /tmp/nfwarm/req /tmp/nfwarm/pid && mkfifo /tmp/nfw
 # The serial collector, a small young generation and tight free-heap ratios
 # keep the JVM's memory, and so the snapshot, about 25 MB smaller than G1.
 exec /opt/jre/bin/java -XX:TieredStopAtLevel=1 -Djava.awt.headless=true -Dfile.encoding=UTF-8 \
-  -XX:+UseSerialGC -Xmn24m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:-ShrinkHeapInSteps \
+  -XX:+UseSerialGC -Xmn24m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 \
   -Djansi.passthrough=true $NXF_OPTS \
   -cp /opt/nextflow/nextflow.jar:/opt/nextflow/nfwarm.jar nfwarm.Server "$@"

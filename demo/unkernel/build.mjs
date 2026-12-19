@@ -124,14 +124,17 @@ grep -E "TES executor|from a TES task" /tmp/warm-up.log`;
 await sh("warm-up 1", warmUp, "user");
 await sh("warm-up 2", warmUp, "user");
 
-// A Nextflow JVM, kept warm in the snapshot: it runs hello.nf twice in-process,
+// A Nextflow JVM, kept warm in the snapshot: it runs hello.nf four times in-process,
 // then serves the visitor's `nextflow run` in their home (see nfwarm/).
 await sh("warm JVM", `cd ~ && (setsid nfwarm-server run hello.nf > /tmp/nfwarm.log 2>&1 < /dev/null &)
 for i in $(seq 1 600); do grep -q "^.nfwarm. ready" /tmp/nfwarm.log 2>/dev/null && break; sleep 1; done
 cat /tmp/nfwarm.log | grep "^.nfwarm"; grep -q "^.nfwarm. ready" /tmp/nfwarm.log
 grep -c "from a TES task" /tmp/nfwarm.log`, "user");
 await sh("tidy", `
-cd /home/user && rm -rf work .nextflow .nextflow.log* /tmp/warm-up.log /tmp/funnel-work-dir/* /tmp/nc.log
+cd /home/user && rm -rf work .nextflow.log* /tmp/warm-up.log /tmp/funnel-work-dir/* /tmp/nc.log
+# Nextflow's history and cache, but not plr/: the warm JVM's plugin manager
+# keeps using the folder it set up there
+find .nextflow -mindepth 1 -maxdepth 1 ! -name plr -exec rm -rf {} +
 # the warm-up runs' CDS archive: 10 MiB of download for a run without the
 # warm JVM, which rebuilds it on its first run
 rm -f /opt/nextflow/nf.jsa

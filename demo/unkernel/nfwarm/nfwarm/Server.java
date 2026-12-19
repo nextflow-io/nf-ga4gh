@@ -57,7 +57,8 @@ public class Server {
         System.setOut(new PrintStream(OUT, true, StandardCharsets.UTF_8));
         System.setErr(new PrintStream(ERR, true, StandardCharsets.UTF_8));
         nextflow.util.LoggerHelper.bootstrapLogger();
-        int rounds = Integer.getInteger("nfwarm.rounds", 2);
+        if (Boolean.parseBoolean(System.getProperty("nfwarm.keepPlugins", "true"))) keepPlugins();
+        int rounds = Integer.getInteger("nfwarm.rounds", 4);
         for (int i = 0; i < rounds; i++) {
             long t = System.nanoTime();
             int rc = run(warmUp);
@@ -79,21 +80,35 @@ public class Server {
         }
     }
 
+    // Nextflow sets up its plugin system at the start of each run and stops it at
+    // the end, so each run loads the plugin's classes afresh, in a new class
+    // loader, and runs them cold: about 2 s of a warm run. Keep it instead:
+    // set up once, never stopped. A started plugin's start is a no-op, and
+    // executors are new objects for each run.
+    static void keepPlugins() throws Exception {
+        nextflow.plugin.Plugins.getManager(); // initializes the class, and so INSTANCE, first
+        var field = nextflow.plugin.Plugins.class.getDeclaredField("INSTANCE");
+        var theUnsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        theUnsafe.setAccessible(true);
+        var unsafe = (sun.misc.Unsafe) theUnsafe.get(null);
+        unsafe.putObject(unsafe.staticFieldBase(field), unsafe.staticFieldOffset(field), new KeptPlugins());
+    }
+
+    static class KeptPlugins extends nextflow.plugin.PluginsFacade {
+        @Override
+        public synchronized void init(boolean embedded) {
+            if (getManager() == null) super.init(embedded);
+        }
+
+        @Override
+        public synchronized void stop() { }
+    }
+
     // The snapshot keeps every page of memory the JVM has touched, dead objects
-    // included, which compress badly. So before it is taken: collect with the
-    // heap's free-ratio limits lowered for a moment, which gives the old
-    // generation's free space back to the kernel, then refill the young
-    // generation, the rest of the heap, with zeroed arrays.
+    // included, which compress badly. So before it is taken: collect, then
+    // refill the young generation with zeroed arrays. 3 MiB less to download.
     static void scrubHeap() {
-        var vm = java.lang.management.ManagementFactory.getPlatformMXBean(
-            com.sun.management.HotSpotDiagnosticMXBean.class);
-        String min = vm.getVMOption("MinHeapFreeRatio").getValue();
-        String max = vm.getVMOption("MaxHeapFreeRatio").getValue();
-        vm.setVMOption("MinHeapFreeRatio", "0");
-        vm.setVMOption("MaxHeapFreeRatio", "0");
         System.gc();
-        vm.setVMOption("MaxHeapFreeRatio", max);
-        vm.setVMOption("MinHeapFreeRatio", min);
         long young = 0;
         for (var pool : java.lang.management.ManagementFactory.getMemoryPoolMXBeans()) {
             if (pool.getType() == java.lang.management.MemoryType.HEAP && !pool.getName().contains("Tenured"))

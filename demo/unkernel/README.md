@@ -117,12 +117,12 @@ Groovy's bootstrap, compiling the config files and the script, and the JIT
 compiler. Funnel and the task itself take about 2%.
 
 So the build starts `nfwarm-server` in the visitor's home after the cold
-warm-ups. It runs hello.nf twice in-process, then waits on a fifo. A
+warm-ups. It runs hello.nf four times in-process, then waits on a fifo. A
 `nextflow run` started in the home folder hands the server its arguments and
 environment, and two fifos for its output. The server runs Nextflow's
 `Launcher` in-process and returns the exit status. Nextflow can run
 repeatedly in one JVM: each run sets up its own session, logger and plugin
-manager, and loads the plugin afresh.
+manager.
 
 - **Terminal output.** The ANSI progress display works: the client sets
   `NXF_ANSI_LOG` and the width when its output is a terminal, and the server
@@ -132,6 +132,13 @@ manager, and loads the plugin afresh.
 - **Fallback.** Runs started in another folder, any other command, a second
   run while one is in progress, and `NXF_WARM=false` all start a JVM as
   before.
+- **Plugins.** Left to itself, Nextflow sets up its plugin system at the
+  start of each run and stops it at the end, so each run would load
+  nf-ga4gh's classes afresh, in a new class loader, and run them cold. The
+  server swaps Nextflow's plugin facade for one that is set up once and never
+  stopped (starting a started plugin does nothing, and executors are new
+  objects in each run). The build's tidy-up keeps `.nextflow/plr/`, where
+  that plugin manager links the plugin.
 - **Signals.** Each Nextflow run installs INT and TERM handlers for its own
   session, and they outlive it. The server puts its own back after each run,
   so it still stops on TERM.
@@ -203,6 +210,24 @@ with its network throttled to 100 Mbit/s and 20 ms latency.
 | `nextflow run hello.nf`, in Node | 4.1–5.9 s | 3.9–7.3 s |
 | The same in the browser | 6.0–7.1 s | 6.1–8.1 s |
 | `NXF_WARM=false nextflow run hello.nf` | 38.5 s | 58 s the first time (it writes the CDS archive), then 36 s |
+
+## Keeping the plugin loaded
+
+With the plugin system kept across runs (see "Plugins" above) and four
+warm-up runs instead of two, so the JIT compiler has seen the plugin's code
+more often:
+
+| | Before | Now |
+| --- | --- | --- |
+| Snapshot, zstd -19 (what the page downloads) | 89 MiB | 88 MiB |
+| `nextflow run hello.nf`, in Node | 3.9–7.3 s | 3.9 s, then 2.7–4.1 s |
+| Launch to Funnel creating both tasks | 0.49–0.73 s | 0.32–0.50 s |
+| The same run in the browser | 6.1–8.1 s | 4.8 s, 3.9 s, then 3.1 s |
+| `NXF_WARM=false nextflow run hello.nf` | 58 s | 61 s |
+
+The browser figures are from a page test that now checks every 100 ms rather
+than every second; part of the gap between Node and the browser in earlier
+tables was that coarser check.
 
 ## Hosting the page
 
