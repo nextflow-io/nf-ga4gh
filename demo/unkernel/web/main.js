@@ -146,7 +146,7 @@ async function main() {
     } catch {
       // Funnel is busy or restarting; try again on the next tick.
     }
-    setTimeout(poll, 2000);
+    setTimeout(poll, 1000);
   };
   poll();
   window.demo = { vm, pty, term };

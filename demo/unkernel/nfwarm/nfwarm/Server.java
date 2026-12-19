@@ -41,7 +41,19 @@ public class Server {
         @Override public void flush() throws IOException { to.flush(); }
     }
 
+    // Each run installs INT and TERM handlers that abort its session, and they
+    // stay after it ends; the server puts its own back, so TERM still stops it.
+    static final Map<String, sun.misc.SignalHandler> SIGNALS = new HashMap<>();
+
     public static void main(String[] warmUp) throws Exception {
+        for (String name : new String[] {"INT", "TERM"}) {
+            try {
+                sun.misc.Signal sig = new sun.misc.Signal(name);
+                sun.misc.SignalHandler h = sun.misc.Signal.handle(sig, sun.misc.SignalHandler.SIG_DFL);
+                sun.misc.Signal.handle(sig, h);
+                SIGNALS.put(name, h);
+            } catch (IllegalArgumentException ignored) { }
+        }
         System.setOut(new PrintStream(OUT, true, StandardCharsets.UTF_8));
         System.setErr(new PrintStream(ERR, true, StandardCharsets.UTF_8));
         nextflow.util.LoggerHelper.bootstrapLogger();
@@ -78,6 +90,9 @@ public class Server {
         } finally {
             // a run that fails early leaves its plugins started, and the next would refuse to start
             try { nextflow.plugin.Plugins.stop(); } catch (Throwable ignored) { }
+            SIGNALS.forEach((name, h) -> {
+                try { sun.misc.Signal.handle(new sun.misc.Signal(name), h); } catch (IllegalArgumentException ignored) { }
+            });
         }
     }
 

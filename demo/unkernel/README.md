@@ -9,7 +9,7 @@ Funnel runs it on the same machine. Nothing is sent over the network.
 The machine is built once, warmed up and saved as a snapshot. A page
 downloads the snapshot and restores it in a few seconds, so visitors don't
 wait for packages to install or Java to start. The snapshot even holds a
-running, warmed-up Nextflow JVM, so `nextflow run hello.nf` takes about 8 s
+running, warmed-up Nextflow JVM, so `nextflow run hello.nf` takes about 6 s
 instead of 45 s (see "Keeping Nextflow warm" below).
 
 This is a prototype, so there are three things to know:
@@ -49,8 +49,8 @@ You need Node 24.20 or newer, curl, git, Go 1.26 or newer, and Java 17 or newer.
 cd demo/unkernel
 npm ci
 ./fetch-assets.sh               # about 2 minutes, the first time
-node build.mjs                  # about 6 minutes
-node run.mjs                    # restore and run hello.nf, about 40 seconds
+node build.mjs                  # about 9 minutes
+node run.mjs                    # restore and run hello.nf, about 6 seconds
 node site.mjs && node serve.mjs # then open http://localhost:8080/
 ```
 
@@ -130,18 +130,33 @@ manager, and loads the plugin afresh.
 - **Fallback.** Runs started in another folder, any other command, a second
   run while one is in progress, and `NXF_WARM=false` all start a JVM as
   before.
+- **Signals.** Each Nextflow run installs INT and TERM handlers for its own
+  session, and they outlive it. The server puts its own back after each run,
+  so it still stops on TERM.
+- **Memory.** The server uses the serial collector with a small young
+  generation, about 25 MB less than G1. Most of what remains (about 160 MB)
+  is the warm state itself: 53 MB of live heap, mostly Groovy's caches, plus
+  class metadata and compiled code.
 - **Caveats.** The JVM's working directory can't change, which is why runs
   elsewhere start cold. Every visitor's first run gets the same run name,
   because the random generator is in the snapshot too.
 
-| | Cold JVM | Warm JVM |
-| --- | --- | --- |
-| Snapshot, raw | 347 MiB | 509 MiB |
-| Snapshot, zstd -19 | 100 MiB | 133 MiB |
-| Snapshot, gzip (what the page downloads) | 114 MiB | 157 MiB |
-| Restore, in Node | 1.2 s | 1.9 s |
-| `nextflow run hello.nf`, in Node | 41.8 s | 8.5 s, then 6.3–7.4 s |
-| The same in the browser | 44–48 s | 8.1 s, then 7.1 s |
+`tes.config` also polls Funnel every 250 ms rather than every second, which
+saves about 0.7 s a run, and the page refreshes its task table every second.
+
+Measured on 19 December 2026, on the same machine as below:
+
+| | Cold JVM | Warm JVM | Warm JVM, serial GC, 250 ms polls |
+| --- | --- | --- | --- |
+| Snapshot, raw | 347 MiB | 509 MiB | 494 MiB |
+| Snapshot, zstd -19 | 100 MiB | 133 MiB | 130 MiB |
+| Snapshot, gzip (what the page downloads) | 114 MiB | 157 MiB | 153 MiB |
+| Restore, in Node | 1.2 s | 1.9 s | 1.9 s |
+| `nextflow run hello.nf`, in Node | 41.8 s | 8.5 s, then 6.3–7.4 s | 5.1–6.5 s |
+| The same in the browser | 44–48 s | 8.1 s, then 7.1 s | 6.1–7.1 s |
+
+`NXF_WARM=false nextflow run hello.nf` in the tuned build takes 42.8 s, as
+before. The one-CPU figures further down were measured before the warm JVM.
 
 ## Hosting the page
 

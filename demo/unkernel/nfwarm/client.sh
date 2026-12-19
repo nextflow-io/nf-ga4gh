@@ -5,7 +5,7 @@ W=/tmp/nfwarm
 if [ "$1" = run ] && [ "${NXF_WARM:-true}" = true ] && [ -p $W/req ] \
    && [ "$PWD" = "$(cat $W/cwd 2>/dev/null)" ] \
    && kill -0 "$(cat $W/pid 2>/dev/null)" 2>/dev/null && mkdir $W/lock 2>/dev/null; then
-  D=$(mktemp -d /tmp/nfwarm-run.XXXXXX)
+  D=$(mktemp -d /tmp/nfwarm-run.XXXXXX) || { rmdir $W/lock; exit 1; }
   mkfifo $D/out $D/err $D/ctl
   printf '%s\0' "$@" > $D/args
   # the warm JVM has no terminal, so say what a terminal would have told it
@@ -24,6 +24,6 @@ if [ "$1" = run ] && [ "${NXF_WARM:-true}" = true ] && [ -p $W/req ] \
   echo "$D" > $W/req
   while kill -0 $o 2>/dev/null || kill -0 $e 2>/dev/null; do wait; done
   rc=$(cat $D/rc 2>/dev/null || echo 1)
-  rm -rf $D
+  rm -rf "${D:?}"
   exit $rc
 fi
