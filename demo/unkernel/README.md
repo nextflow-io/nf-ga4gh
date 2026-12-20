@@ -9,8 +9,10 @@ Funnel runs it on the same machine. Nothing is sent over the network.
 The machine is built once, warmed up and saved as a snapshot. A page
 downloads the snapshot and restores it in a few seconds, so visitors don't
 wait for packages to install or Java to start. The snapshot even holds a
-running, warmed-up Nextflow JVM, so `nextflow run hello.nf` takes about 6 s
+running, warmed-up Nextflow JVM, so `nextflow run hello.nf` takes 3–4 s
 instead of 45 s (see "Keeping Nextflow warm" below).
+
+![How the demo fits together: the page runs unkernel.wasm; in it, the terminal hands nextflow run to a warm Nextflow JVM with nf-ga4gh, which submits tasks to Funnel over the TES API; Funnel runs them with nocontainer; all of it restored from a snapshot](architecture.svg)
 
 This is a prototype, so there are three things to know:
 - Tasks run directly on the machine, not in containers, so a process's
@@ -32,6 +34,7 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `build.mjs` | Builds the machine in unkernel, warms it up and saves `out/demo.snap.zst` and `out/demo.json` |
 | `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`) |
 | `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
+| `architecture.py` | Draws `architecture.svg`, the diagram above (`python3 architecture.py > architecture.svg`) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and a live table of TES tasks |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES settings in the machine's Nextflow config |
