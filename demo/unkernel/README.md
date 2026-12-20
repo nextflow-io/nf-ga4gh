@@ -77,6 +77,9 @@ downloads, the terminal is greyed out under the progress. Then:
   soon as the machine has started. Esc or a click outside it closes it.
 - Commands from the buttons and the guide are typed only at the shell's
   prompt: one clicked while another runs waits for it to finish.
+- `exit` or Ctrl-D starts a new shell in the same terminal; the machine,
+  Funnel and the files stay as they are. If shells keep ending as they
+  start, the page stops and waits for Enter.
 - The A− and A+ buttons change the terminal's text size, from 15 px to
   start with (10 to 28; `?font=18` sets it from the URL).
 - The sun and moon button switches between the dark theme (the default) and

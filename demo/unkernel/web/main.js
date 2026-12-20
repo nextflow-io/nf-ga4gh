@@ -417,7 +417,6 @@ async function main() {
   });
   machineStarted(vm);
 
-  const pty = await vm.spawn(undefined, undefined, { cols: term.cols, rows: term.rows });
   // The buttons and the About dialog's commands type into the shell, but only
   // at its prompt: the shell drops what arrives just before its prompt, as it
   // takes the terminal back. So watch the output for the prompt ("~ ⇒ ").
@@ -425,25 +424,71 @@ async function main() {
   const prompt = new Promise((resolve) => (prompted = resolve));
   let atPrompt = false;
   let queued = null;
-  const decoder = new TextDecoder();
   const plain = (text) => text.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b./g, "");
-  pty.output.pipeTo(new WritableStream({
-    write: (chunk) => {
-      term.write(chunk);
-      const text = plain(decoder.decode(chunk, { stream: true }));
-      if (text) atPrompt = /⇒ $/.test(text);
-      if (atPrompt) {
-        prompted();
-        if (queued) {
-          const line = queued;
-          queued = null;
-          setTimeout(() => type(line), 50);
+
+  // One shell at a time in the terminal. When it ends (`exit` or Ctrl-D),
+  // a new one starts in its place: the machine, Funnel and the files stay
+  // as they are. Shells that keep ending at once stop the loop.
+  let pty = null;
+  let quickExits = 0;
+  async function startShell() {
+    const started = performance.now();
+    const shell = await vm.spawn(undefined, undefined, { cols: term.cols, rows: term.rows });
+    pty = shell;
+    atPrompt = false;
+    const decoder = new TextDecoder();
+    shell.output.pipeTo(new WritableStream({
+      write: (chunk) => {
+        term.write(chunk);
+        const text = plain(decoder.decode(chunk, { stream: true }));
+        if (text) atPrompt = /⇒ $/.test(text);
+        if (atPrompt) {
+          prompted();
+          if (queued) {
+            const line = queued;
+            queued = null;
+            setTimeout(() => type(line), 50);
+          }
         }
-      }
-    },
-  }));
-  term.onData((data) => pty.write(data));
-  term.onResize(({ cols, rows }) => pty.resize(cols, rows));
+      },
+    })).catch(() => {});
+    shell.ended.then(
+      (end) => shellEnded(end, performance.now() - started),
+      (err) => shellEnded({ type: "lost", err }, performance.now() - started),
+    );
+  }
+  function shellEnded(end, lifetime) {
+    if (pty === null) return;
+    pty = null;
+    atPrompt = false;
+    const dim = (text) => term.write(`\r\n\x1b[2m${text}\x1b[0m\r\n`);
+    if (end.type === "lost") {
+      // The connection or the machine is gone: a new shell would fail too.
+      dim("The shell lost its connection to the machine. Reload the page to start again.");
+      return;
+    }
+    quickExits = lifetime < 2000 ? quickExits + 1 : 0;
+    if (quickExits >= 3) {
+      dim("The shell keeps ending as it starts. Press Enter to try again.");
+      const once = term.onData((data) => {
+        if (data !== "\r") return;
+        once.dispose();
+        quickExits = 0;
+        startShell().catch(shellFailed);
+      });
+      return;
+    }
+    const how = end.type === "exit" ? `exited (${end.code})` : `ended by signal ${end.signal}`;
+    dim(`The shell ${how}. Starting a new one…`);
+    startShell().catch(shellFailed);
+  }
+  function shellFailed(err) {
+    console.error(err);
+    term.write(`\r\n\x1b[31mCould not start a new shell: ${err.message ?? err}. Reload the page to start again.\x1b[0m\r\n`);
+  }
+  term.onData((data) => pty?.write(data));
+  term.onResize(({ cols, rows }) => pty?.resize(cols, rows));
+  await startShell();
 
   await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))]);
 
@@ -466,7 +511,7 @@ async function main() {
       return;
     }
     atPrompt = false;
-    pty.write(line + "\r");
+    pty?.write(line + "\r");
   }
   runCommand = type;
   if (pending) type(pending);
@@ -474,7 +519,7 @@ async function main() {
   $("show-hello").onclick = () => type("cat hello.nf");
   $("list-tasks").onclick = () => type("curl -s 'localhost:8000/v1/tasks?view=MINIMAL' | jq");
   $("stop").onclick = () => {
-    pty.write("\x03"); // Ctrl-C
+    pty?.write("\x03"); // Ctrl-C
     term.focus();
   };
 
@@ -504,7 +549,7 @@ async function main() {
     setTimeout(poll, 1000);
   };
   poll();
-  window.demo = { vm, pty, term };
+  window.demo = { vm, term, get pty() { return pty; } };
 }
 
 main().catch((err) => {
