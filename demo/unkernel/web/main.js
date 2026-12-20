@@ -9,6 +9,7 @@ const $ = (id) => document.getElementById(id);
 function status(text, { error = false } = {}) {
   $("status-text").textContent = text;
   $("status").classList.toggle("error", error);
+  $("about-status").textContent = text; // the About dialog may be over it
 }
 
 function progress(fraction) {
@@ -198,9 +199,42 @@ function setUpPanel() {
 }
 
 // "About this demo", and a short message at the bottom of the terminal.
+// Opens on load unless "Don't show this when the page opens" was ticked.
+// Esc closes it (the browser does that for a modal dialog), as do the × and
+// a click outside it. Its commands run in the terminal: at once if the
+// machine is up, else as soon as it is.
+let runCommand = null; // set once the terminal takes commands
+let pending = null;
+
+function run(command) {
+  if (runCommand) runCommand(command);
+  else {
+    pending = command;
+    toast(`“${command}” will run as soon as the machine has started.`, 4);
+  }
+}
+
 function setUpAbout() {
-  $("about-open").onclick = () => $("about").showModal();
-  $("about").addEventListener("close", () => term?.focus());
+  const about = $("about");
+  const skip = $("about-skip");
+  $("about-open").onclick = () => about.showModal();
+  about.addEventListener("close", () => term?.focus());
+  // the dialog element is only its backdrop and frame: its content is in .dialog-body
+  about.addEventListener("click", (e) => {
+    if (e.target === about) about.close();
+  });
+  for (const link of about.querySelectorAll("button.cmd")) {
+    link.addEventListener("click", () => {
+      about.close();
+      run(link.dataset.cmd);
+    });
+  }
+  skip.checked = localStorage.getItem("about") === "skip";
+  skip.onchange = () => {
+    if (skip.checked) localStorage.setItem("about", "skip");
+    else localStorage.removeItem("about");
+  };
+  if (!skip.checked) about.showModal();
 }
 
 function toast(text, seconds = 6) {
@@ -351,10 +385,30 @@ async function main() {
   machineStarted(vm);
 
   const pty = await vm.spawn(undefined, undefined, { cols: term.cols, rows: term.rows });
-  // the shell's first output is its prompt: until then, typed text can be lost
+  // The buttons and the About dialog's commands type into the shell, but only
+  // at its prompt: the shell drops what arrives just before its prompt, as it
+  // takes the terminal back. So watch the output for the prompt ("~ ⇒ ").
   let prompted;
   const prompt = new Promise((resolve) => (prompted = resolve));
-  pty.output.pipeTo(new WritableStream({ write: (chunk) => { term.write(chunk); prompted(); } }));
+  let atPrompt = false;
+  let queued = null;
+  const decoder = new TextDecoder();
+  const plain = (text) => text.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b./g, "");
+  pty.output.pipeTo(new WritableStream({
+    write: (chunk) => {
+      term.write(chunk);
+      const text = plain(decoder.decode(chunk, { stream: true }));
+      if (text) atPrompt = /⇒ $/.test(text);
+      if (atPrompt) {
+        prompted();
+        if (queued) {
+          const line = queued;
+          queued = null;
+          setTimeout(() => type(line), 50);
+        }
+      }
+    },
+  }));
   term.onData((data) => pty.write(data));
   term.onResize(({ cols, rows }) => pty.resize(cols, rows));
 
@@ -367,13 +421,22 @@ async function main() {
   term.options.disableStdin = false;
   term.options.cursorBlink = true;
   for (const id of ["run-hello", "show-hello", "list-tasks", "stop"]) $(id).disabled = false;
-  toast(`Ready in ${seconds} s. Funnel is already running; try “Run hello.nf”.`);
+  if (!pending) toast(`Ready in ${seconds} s. Funnel is already running; try “Run hello.nf”.`);
+  $("about-status").textContent = `The machine is ready (${seconds} s).`;
   term.focus();
 
-  const type = (line) => {
-    pty.write(line + "\r");
+  function type(line) {
     term.focus();
-  };
+    if (!atPrompt) {
+      queued = line;
+      toast(`“${line}” will run when the current command finishes.`, 4);
+      return;
+    }
+    atPrompt = false;
+    pty.write(line + "\r");
+  }
+  runCommand = type;
+  if (pending) type(pending);
   $("run-hello").onclick = () => type("nextflow run hello.nf");
   $("show-hello").onclick = () => type("cat hello.nf");
   $("list-tasks").onclick = () => type("curl -s 'localhost:8000/v1/tasks?view=MINIMAL' | jq");

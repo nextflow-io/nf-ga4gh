@@ -82,34 +82,47 @@
     </aside>
   </main>
 
+  <!-- shown on load (unless turned off); closes with Esc, the ×, or a click outside it -->
   <dialog id="about" aria-labelledby="about-title">
-    <form method="dialog" class="dialog-close">
-      <button class="icon-button" aria-label="Close" title="Close">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
-    </form>
-    <h2 id="about-title">nf-ga4gh in your browser</h2>
-    <p>
-      A Linux machine running in WebAssembly, with
-      <a href="https://www.nextflow.io/" target="_blank" rel="noopener">Nextflow</a>, the
-      <a href="https://github.com/nextflow-io/nf-ga4gh" target="_blank" rel="noopener">nf-ga4gh</a> plugin and
-      <a href="https://github.com/ohsu-comp-bio/funnel" target="_blank" rel="noopener">Funnel</a>, a
-      <a href="https://ga4gh.github.io/task-execution-schemas/" target="_blank" rel="noopener">GA4GH TES</a> server.
-      Nextflow sends each task to Funnel over the TES API. Nothing leaves this tab.
-    </p>
-    <h3>Things to try</h3>
-    <ul>
-      <li><code>nextflow run hello.nf</code>, then click a task in the dashboard for its details.</li>
-      <li><code>curl -s localhost:8000/v1/tasks | jq</code>: the TES API by hand.</li>
-      <li><code>tmux</code>, then <kbd>Ctrl-b</kbd> <kbd>%</kbd> to split the terminal,
-        and <kbd>Ctrl-b</kbd> and an arrow key to move between panes.</li>
-      <li><code>vi hello.nf</code> to change the pipeline.</li>
-    </ul>
-    <p class="hint">
-      Runs on <a href="https://github.com/pithings/unkernel" target="_blank" rel="noopener">unkernel</a>.
-      The machine is a saved snapshot: built by <code>demo/unkernel/build.mjs</code> in the
-      nf-ga4gh repository, it restores in a few seconds once downloaded. Icons from
-      <a href="https://tabler.io/icons" target="_blank" rel="noopener">Tabler</a>.
-    </p>
+    <div class="dialog-body">
+      <form method="dialog" class="dialog-close">
+        <button class="icon-button" aria-label="Close" title="Close (Esc)">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      </form>
+      <h2 id="about-title">nf-ga4gh in your browser</h2>
+      <p>
+        A Linux machine running in WebAssembly, with
+        <a href="https://www.nextflow.io/" target="_blank" rel="noopener">Nextflow</a>, the
+        <a href="https://github.com/nextflow-io/nf-ga4gh" target="_blank" rel="noopener">nf-ga4gh</a> plugin and
+        <a href="https://github.com/ohsu-comp-bio/funnel" target="_blank" rel="noopener">Funnel</a>, a
+        <a href="https://ga4gh.github.io/task-execution-schemas/" target="_blank" rel="noopener">GA4GH TES</a> server.
+        Nextflow sends each task to Funnel over the TES API. Nothing leaves this tab.
+      </p>
+      <h3>Things to try</h3>
+      <p class="hint">Click a command to run it in the terminal.</p>
+      <ul class="try">
+        <li><button type="button" class="cmd" data-cmd="nextflow run hello.nf"><code>nextflow run hello.nf</code></button>,
+          then click a task in the dashboard for its details.</li>
+        <li><button type="button" class="cmd" data-cmd="curl -s localhost:8000/v1/tasks | jq"><code>curl -s localhost:8000/v1/tasks | jq</code></button>:
+          the TES API by hand.</li>
+        <li><button type="button" class="cmd" data-cmd="tmux"><code>tmux</code></button>, then
+          <kbd>Ctrl-b</kbd> <kbd>%</kbd> to split the terminal, and <kbd>Ctrl-b</kbd> and an arrow key to
+          move between panes.</li>
+        <li><button type="button" class="cmd" data-cmd="vi hello.nf"><code>vi hello.nf</code></button>
+          to change the pipeline (<kbd>Esc</kbd> <code>:wq</code> to save and quit).</li>
+      </ul>
+      <p id="about-status" class="hint" aria-live="polite"></p>
+      <p class="hint">
+        Runs on <a href="https://github.com/pithings/unkernel" target="_blank" rel="noopener">unkernel</a>.
+        The machine is a saved snapshot: built by <code>demo/unkernel/build.mjs</code> in the
+        nf-ga4gh repository, it restores in a few seconds once downloaded. Icons from
+        <a href="https://tabler.io/icons" target="_blank" rel="noopener">Tabler</a>.
+      </p>
+      <div class="dialog-foot">
+        <label><input type="checkbox" id="about-skip"> Don't show this when the page opens</label>
+        <span class="hint">The <svg class="icon" aria-label="info"><use href="icons.svg#info-circle"/></svg> button opens it again.</span>
+      </div>
+    </div>
   </dialog>
 
   <script type="module" src="main.js"></script>

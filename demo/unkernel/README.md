@@ -71,7 +71,12 @@ downloads, the terminal is greyed out under the progress. Then:
 
 - **Run hello.nf**, **Show hello.nf** and **List TES tasks** type a command
   into the terminal; **Stop** sends Ctrl-C.
-- The info button opens a short guide to the demo and things to try.
+- A short guide to the demo opens with the page (unless "Don't show this
+  when the page opens" is ticked), and the info button opens it again. Its
+  commands are links: a click closes it and runs the command, at once or as
+  soon as the machine has started. Esc or a click outside it closes it.
+- Commands from the buttons and the guide are typed only at the shell's
+  prompt: one clicked while another runs waits for it to finish.
 - The sun and moon button switches between the dark theme (the default) and
   a light one after the Seqera site: its colours and shapes, but no logos and
   no web fonts. `?theme=light` (or `dark`) picks one from the URL.

@@ -144,16 +144,34 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
   :root[data-panel="hidden"] .panes { grid-template-rows: 1fr; }
 }
 
-/* About this demo */
+/* About this demo: a click on the backdrop (the dialog element outside
+   .dialog-body) closes it */
 dialog {
-  max-width: min(36rem, calc(100vw - 2rem)); padding: 1.5rem 1.75rem; border: 1px solid var(--line);
+  max-width: min(38rem, calc(100vw - 2rem)); padding: 0; border: 1px solid var(--line);
   border-radius: calc(var(--radius) * 2); background: var(--bg); color: var(--fg); box-shadow: 0 16px 48px rgb(0 0 0 / .4);
 }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
+.dialog-body { position: relative; padding: 1.5rem 1.75rem 1.25rem; }
 dialog h2 { margin: 0 2rem .75rem 0; font: 600 1.25rem var(--heading-font); }
-dialog h3 { margin: 1.25rem 0 .25rem; font-size: 1rem; }
+dialog h3 { margin: 1.25rem 0 .1rem; font-size: 1rem; }
+dialog h3 + .hint { margin: 0 0 .4rem; font-size: .85rem; }
 dialog ul { margin: 0; padding-left: 1.2rem; }
-dialog li { margin: .3rem 0; }
-dialog .hint { font-size: .85rem; margin-bottom: 0; }
+dialog li { margin: .35rem 0; }
+dialog .hint { font-size: .85rem; }
 .dialog-close { position: absolute; top: .75rem; right: .75rem; margin: 0; }
 .dialog-close .icon-button { border-color: transparent; }
+/* the commands: links that run themselves in the terminal */
+button.cmd {
+  display: inline; padding: 0; border: 0; background: none; color: var(--link); font: inherit;
+  cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+}
+button.cmd code { color: inherit; }
+button.cmd:hover { text-decoration-thickness: 2px; }
+#about-status:empty { display: none; }
+.dialog-foot {
+  display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; justify-content: space-between;
+  margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--line); font-size: .85rem;
+}
+.dialog-foot label { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
+.dialog-foot .hint { display: inline-flex; align-items: center; gap: .25rem; }
+.dialog-foot input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
