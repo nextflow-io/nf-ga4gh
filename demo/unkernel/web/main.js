@@ -124,6 +124,41 @@ function setUpThemes() {
   };
 }
 
+// Funnel's web dashboard in a frame, through sw.js: the worker passes the
+// dashboard's requests here, and this page fetches them from Funnel in the VM.
+// Returns the frame, or null where there are no service workers (Firefox in a
+// private window, for one) or the page is not at the root of its site, and the
+// table stays instead.
+async function showDashboard(vm) {
+  // the dashboard asks for /static/… and /v1/…: the page must be at the root
+  if (!("serviceWorker" in navigator) || new URL("sw.js", location.href).pathname !== "/sw.js") return null;
+  navigator.serviceWorker.addEventListener("message", async (event) => {
+    if (event.data?.type !== "funnel-fetch") return;
+    const { path, method, headers, body } = event.data;
+    const port = event.ports[0];
+    try {
+      const res = await vm.fetch("http://localhost:8000" + path, { method, headers, body });
+      const bytes = await res.arrayBuffer();
+      port.postMessage({ status: res.status, headers: [...res.headers], body: bytes }, [bytes]);
+    } catch (err) {
+      port.postMessage({ error: String(err?.message ?? err) });
+    }
+  });
+  try {
+    await navigator.serviceWorker.register("sw.js");
+    const late = new Promise((_, fail) => setTimeout(() => fail(new Error("the service worker did not start")), 5000));
+    await Promise.race([navigator.serviceWorker.ready, late]);
+  } catch (err) {
+    console.warn("No Funnel dashboard:", err);
+    return null;
+  }
+  const frame = $("dashboard");
+  frame.src = "/tasks";
+  $("dashboard-box").hidden = false;
+  $("tasks-table").hidden = true;
+  return frame;
+}
+
 async function main() {
   setUpThemes();
   const support = await checkSupport().catch(() => null);
@@ -187,11 +222,26 @@ async function main() {
   $("show-hello").onclick = () => type("cat hello.nf");
   $("list-tasks").onclick = () => type("wget -qO- 'localhost:8000/v1/tasks?view=MINIMAL'; echo");
 
-  // The TES side: what Funnel reports for each task Nextflow sent it.
+  // The TES side: Funnel's dashboard, or a table of what it reports where the
+  // dashboard can't be shown.
+  const dashboard = await showDashboard(vm);
+  let seen = "";
+  let reloaded = 0;
   const poll = async () => {
     try {
       const res = await vm.fetch("http://localhost:8000/v1/tasks?view=BASIC");
-      if (res.ok) showTasks((await res.json()).tasks ?? []);
+      if (res.ok) {
+        const tasks = (await res.json()).tasks ?? [];
+        showTasks(tasks);
+        // the dashboard doesn't refresh itself: reload it when a task changes,
+        // at most every 2 seconds
+        const now = tasks.map((t) => `${t.id}:${t.state}`).join();
+        if (dashboard && now !== seen && Date.now() - reloaded > 2000) {
+          seen = now;
+          reloaded = Date.now();
+          dashboard.contentWindow?.location.reload();
+        }
+      }
     } catch {
       // Funnel is busy or restarting; try again on the next tick.
     }

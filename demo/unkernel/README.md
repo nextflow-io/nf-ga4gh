@@ -36,7 +36,7 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
 | `architecture.py` | Draws `architecture.svg`, the diagram above (`python3 architecture.py > architecture.svg`) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
-| `web/` | The page: a terminal on the machine and a live table of TES tasks |
+| `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES settings in the machine's Nextflow config |
 | `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
 | `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |
@@ -69,6 +69,16 @@ The page is dark by default, with a button (top right) to switch to a light
 theme after the Seqera site: its colours and shapes, but no logos and no web
 fonts. `?theme=light` (or `dark`) picks one from the URL, and the page
 remembers the last one picked.
+
+Beside the terminal is Funnel's own web dashboard, served by Funnel in the
+machine: the tasks Nextflow sent it, and each task's details and logs. A
+service worker, `web/sw.js`, answers the dashboard's paths (`/tasks`,
+`/static/`, `/v1/`) by asking the page to fetch them from Funnel with
+`vm.fetch`, so the dashboard still loads nothing from elsewhere: the worker
+drops its Google Fonts links. The page reloads the dashboard when a task
+changes state, since the dashboard does not refresh itself. Where service
+workers are not available (Firefox in a private window, for one), or the page
+is not at the root of its site, a table of `GET /v1/tasks` stands in.
 
 `build.mjs`, `run.mjs` and `site.mjs` take `--out DIR`, so variants can sit
 side by side, for example `node build.mjs --cpus 1 --out out-1cpu`.
@@ -254,13 +264,18 @@ The page is static: `out/site` can go on any static host, with no server of
 its own. Everything runs in the visitor's tab. The host must support three
 things:
 
+- **The root of its origin, for the dashboard.** Funnel's dashboard asks for
+  `/static/…` and `/v1/…`, so the page must be at `/`, as on its own domain
+  or subdomain, not under a path such as GitHub Pages' `user.github.io/repo/`.
+  Elsewhere the table of tasks stands in for it.
 - **Cross-origin isolation, for several CPUs.** A machine with several
   CPUs runs them in Web Workers. That needs the
   `Cross-Origin-Opener-Policy: same-origin` and
   `Cross-Origin-Embedder-Policy: require-corp` headers, as `serve.mjs` sends
   them. `site.mjs` writes them to `out/site/_headers` too, which Netlify and
-  Cloudflare Pages read. GitHub Pages can't set headers. There, either use a service worker
-  that adds them (such as coi-serviceworker), or build with `--cpus 1`. A
+  Cloudflare Pages read. GitHub Pages can't set headers. There, either have
+  `web/sw.js` add them (a site has one service worker, so coi-serviceworker
+  would replace the dashboard's), or build with `--cpus 1`. A
   one-CPU machine needs neither header, because the page then runs the
   kernel on its own thread, but it is slower:
 

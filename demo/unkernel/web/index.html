@@ -42,12 +42,15 @@
       <div class="panes">
         <div id="terminal" aria-label="Terminal"></div>
         <aside id="tasks" aria-labelledby="tasks-title">
-          <h2 id="tasks-title">TES tasks</h2>
-          <p class="hint">What Funnel reports at <code>GET /v1/tasks</code>, refreshed every second.</p>
-          <table>
-            <thead><tr><th scope="col">Task</th><th scope="col">Name</th><th scope="col">State</th></tr></thead>
-            <tbody id="tasks-body"><tr><td colspan="3">No tasks yet</td></tr></tbody>
-          </table>
+          <h2 id="tasks-title">Funnel dashboard</h2>
+          <p class="hint">Funnel's own web dashboard, from Funnel in the VM. Click a task for its details and logs.</p>
+          <div id="dashboard-box" hidden><iframe id="dashboard" title="Funnel dashboard"></iframe></div>
+          <div id="tasks-table">
+            <table>
+              <thead><tr><th scope="col">Task</th><th scope="col">Name</th><th scope="col">State</th></tr></thead>
+              <tbody id="tasks-body"><tr><td colspan="3">No tasks yet</td></tr></tbody>
+            </table>
+          </div>
         </aside>
       </div>
     </section>
