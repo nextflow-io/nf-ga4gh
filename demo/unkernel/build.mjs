@@ -144,12 +144,12 @@ await sh("warm-up DRS", `cd ~ && NXF_ANSI_LOG=false nextflow run drs.nf > /tmp/w
 grep -q "^gc_rich.*100.0%" drs/results/sequences.gc.tsv || { cat /tmp/warm-up.log drs/results/*; exit 1; }
 grep "published as" /tmp/warm-up.log`, "user");
 
-// A Nextflow JVM, kept warm in the snapshot: it runs hello.nf four times in-process,
+// A Nextflow JVM, kept warm in the snapshot: it runs hello.nf and drs.nf four times in-process,
 // then serves the visitor's `nextflow run` in their home (see nfwarm/).
-await sh("warm JVM", `cd ~ && (setsid nfwarm-server run hello.nf > /tmp/nfwarm.log 2>&1 < /dev/null &)
+await sh("warm JVM", `cd ~ && (setsid nfwarm-server run hello.nf --and run drs.nf > /tmp/nfwarm.log 2>&1 < /dev/null &)
 for i in $(seq 1 600); do grep -q "^.nfwarm. ready" /tmp/nfwarm.log 2>/dev/null && break; sleep 1; done
 cat /tmp/nfwarm.log | grep "^.nfwarm"; grep -q "^.nfwarm. ready" /tmp/nfwarm.log
-grep -c "from a TES task" /tmp/nfwarm.log`, "user");
+grep -c "from a TES task" /tmp/nfwarm.log; grep -c "published as" /tmp/nfwarm.log`, "user");
 await sh("tidy", `
 cd /home/user && rm -rf work .nextflow.log* /tmp/warm-up.log /tmp/funnel-work-dir/* /tmp/nc.log drs/results/*
 # Nextflow's history and cache, but not plr/: the warm JVM's plugin manager

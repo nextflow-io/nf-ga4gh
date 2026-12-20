@@ -43,12 +43,12 @@ add("  <!-- Browser tab -->")
 card(40, 20, 720, 104, 14)
 text(400.0, 48, "YOUR BROWSER TAB", "tag blue", "middle")
 text(400.0, 72, "The demo page", "title", "middle")
-pills(86, ["xterm.js terminal", "TES task table", "snapshot decoded in Web Workers", "themes"], 40, 760)
+pills(86, ["xterm.js terminal", "TES tasks and DRS objects", "snapshot decoded in Web Workers", "themes"], 40, 760)
 
 # ---- unkernel module
 add("")
 add("  <!-- unkernel.wasm: Linux and an aarch64 CPU in WebAssembly -->")
-MY, MH = 164, 338
+MY, MH = 164, 408
 add(f'  <rect class="module" x="40" y="{MY}" width="720" height="{MH}" rx="16"/>')
 text(64, MY + 34, "unkernel.wasm", "title mono", None, ' font-size="16"')
 text(736, MY + 34, "Alpine Linux on an emulated aarch64 CPU", "sub", "end")
@@ -83,8 +83,17 @@ wire(f"M{cols[1]+CW+2},{wy} L{cols[2]-4},{wy}")
 text((cols[1] + CW + cols[2]) / 2, wy - 8, "TES", "small", "middle")
 text((cols[1] + CW + cols[2]) / 2, wy + 16, ":8000", "small", "middle")
 
+# the DRS server, under the JVM that reads from it
+DY = CY + CH + 26
+jx = cols[1] + CW / 2
+wire(f"M{jx},{CY+CH+2} L{jx},{DY-4}")
+text(jx + 8, DY - 9, "drs:// :5000", "small", None)
+add(f'  <rect class="card" x="{cols[1]}" y="{DY}" width="{CW}" height="44" rx="10"/>')
+text(cols[1] + 16, DY + 27, "DRS", "tag blue")
+text(cols[1] + 52, DY + 27, "drs-lite, ~/drs", "small mono")
+
 # tasks row under Funnel... across the module bottom
-TY = CY + CH + 26
+TY = DY + 44 + 16
 fx = cols[2] + CW / 2
 wire(f"M{fx},{CY+CH+2} L{fx},{TY-4}")
 add(f'  <rect class="card" x="{cols[1]}" y="{TY}" width="{cols[2]+CW-cols[1]}" height="44" rx="10"/>')
@@ -110,7 +119,7 @@ wire_label(400, (MY + MH + SY) / 2, "restored from")
 card(40, SY, 720, 100, 14)
 text(400.0, SY + 28, "SNAPSHOT", "tag blue", "middle")
 text(400.0, SY + 52, "demo.snap.zst: the whole machine, already running", "title", "middle", ' font-size="15"')
-pills(SY + 64, ["about 90 MiB", "restores in about 2 s", "Funnel and the JVM running", "nothing leaves the tab"], 40, 760)
+pills(SY + 64, ["about 96 MiB", "restores in about 2 s", "servers and JVM running", "nothing leaves the tab"], 40, 760)
 
 H = SY + 100 + 20
 
@@ -130,7 +139,7 @@ dot(f"M{cols[1]},{TY+22} L{cols[0]+CW},{TY+22}", 0.5, 0.6, 0.72)
 
 head = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="title desc">
   <title id="title">How the nf-ga4gh browser demo fits together</title>
-  <desc id="desc">The demo page runs unkernel.wasm, Linux on an emulated aarch64 CPU in WebAssembly, restored from a snapshot of about 90 MiB in which a Nextflow JVM with the nf-ga4gh plugin and the Funnel TES server are already running. Typing nextflow run in the page's terminal hands the run to the warm JVM over fifos; nf-ga4gh submits each task to Funnel over the TES API on port 8000; Funnel runs the tasks with nocontainer, and their output returns to the terminal. The page's task table reads Funnel's GET /v1/tasks. Nothing leaves the browser tab.</desc>
+  <desc id="desc">The demo page runs unkernel.wasm, Linux on an emulated aarch64 CPU in WebAssembly, restored from a snapshot of about 96 MiB in which a Nextflow JVM with the nf-ga4gh plugin, the Funnel TES server and the drs-lite DRS server are already running. Typing nextflow run in the page's terminal hands the run to the warm JVM over fifos; nf-ga4gh submits each task to Funnel over the TES API on port 8000; Funnel runs the tasks with nocontainer, and their output returns to the terminal. For drs:// inputs, nf-ga4gh asks drs-lite on port 5000, which serves the files under ~/drs as DRS objects. The page's panel shows Funnel's tasks and drs-lite's objects. Nothing leaves the browser tab.</desc>
   <style>
     svg {{ --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }}
     @media (prefers-color-scheme: dark) {{ svg {{ --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }} }}

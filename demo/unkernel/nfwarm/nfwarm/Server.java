@@ -58,12 +58,23 @@ public class Server {
         System.setErr(new PrintStream(ERR, true, StandardCharsets.UTF_8));
         nextflow.util.LoggerHelper.bootstrapLogger();
         if (Boolean.parseBoolean(System.getProperty("nfwarm.keepPlugins", "true"))) keepPlugins();
+        // the warm-up commands, separated by "--and" (run hello.nf --and run drs.nf):
+        // each round runs each of them, so what each one loads is warm too
+        List<String[]> commands = new ArrayList<>();
+        List<String> current = new ArrayList<>();
+        for (String arg : warmUp) {
+            if (arg.equals("--and")) { commands.add(current.toArray(new String[0])); current.clear(); }
+            else current.add(arg);
+        }
+        commands.add(current.toArray(new String[0]));
         int rounds = Integer.getInteger("nfwarm.rounds", 4);
         for (int i = 0; i < rounds; i++) {
-            long t = System.nanoTime();
-            int rc = run(warmUp);
-            System.out.printf("[nfwarm] warm-up %d: exit %d, %.1fs%n", i + 1, rc, (System.nanoTime() - t) / 1e9);
-            if (rc != 0) System.exit(1);
+            for (String[] command : commands) {
+                long t = System.nanoTime();
+                int rc = run(command);
+                System.out.printf("[nfwarm] warm-up %d, %s: exit %d, %.1fs%n", i + 1, String.join(" ", command), rc, (System.nanoTime() - t) / 1e9);
+                if (rc != 0) System.exit(1);
+            }
         }
         if (Boolean.parseBoolean(System.getProperty("nfwarm.scrub", "true"))) scrubHeap();
         else System.gc();

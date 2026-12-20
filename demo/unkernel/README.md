@@ -215,7 +215,10 @@ Groovy's bootstrap, compiling the config files and the script, and the JIT
 compiler. Funnel and the task itself take about 2%.
 
 So the build starts `nfwarm-server` in the visitor's home after the cold
-warm-ups. It runs hello.nf four times in-process, then waits on a fifo. A
+warm-ups. It runs hello.nf and drs.nf four times each in-process (the
+commands are given as `run hello.nf --and run drs.nf`), then waits on a fifo.
+Warming drs.nf too loads the DRS classes: its first run takes about 5.5 s
+instead of 9, for 2.1 MiB more download. A
 `nextflow run` started in the home folder hands the server its arguments and
 environment, and two fifos for its output. The server runs Nextflow's
 `Launcher` in-process and returns the exit status. Nextflow can run
@@ -360,7 +363,7 @@ things:
   | `nextflow run hello.nf` in Node | 40 s | 69 s |
   | The same in the browser | 44–48 s | 76 s |
 - **Range requests.** The Alpine image (4 MB) is read in pieces.
-- **The download size.** The snapshot is about 94 MiB, in zstd-compressed
+- **The download size.** The snapshot is about 96 MiB, in zstd-compressed
   parts of about 11 MB or less (GitHub refuses files over 100 MB). Serve the
   `.zst` files as they are, without a `Content-Encoding` header: the page
   decompresses them itself. Each visit downloads all of it, so mind the
