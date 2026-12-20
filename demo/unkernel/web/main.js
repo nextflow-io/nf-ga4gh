@@ -224,9 +224,39 @@ function toast(text, seconds = 6) {
 let machineStarted;
 const machine = new Promise((resolve) => (machineStarted = resolve));
 
-async function setUpDashboard() {
+// The service worker (sw.js): cross-origin isolation where the host doesn't
+// send the headers for it, and the dashboard's requests. Resolves to whether
+// it is running.
+async function startWorker() {
+  if (!("serviceWorker" in navigator)) return false;
+  try {
+    await navigator.serviceWorker.register("sw.js");
+    const late = new Promise((_, fail) => setTimeout(() => fail(new Error("the service worker did not start")), 5000));
+    await Promise.race([navigator.serviceWorker.ready, late]);
+    return true;
+  } catch (err) {
+    console.warn("No service worker:", err);
+    return false;
+  }
+}
+
+// Reloads the page once, the first time the worker runs, if the page isn't
+// cross-origin isolated yet: the worker adds the headers from then on.
+// Returns true if the page is reloading.
+function reloadForIsolation(worker) {
+  if (crossOriginIsolated) {
+    sessionStorage.removeItem("isolationReload");
+    return false;
+  }
+  if (!worker || sessionStorage.getItem("isolationReload")) return false;
+  sessionStorage.setItem("isolationReload", "1");
+  location.reload();
+  return true;
+}
+
+async function setUpDashboard(worker) {
   // the dashboard asks for /static/… and /v1/…: the page must be at the root
-  if (!("serviceWorker" in navigator) || new URL("sw.js", location.href).pathname !== "/sw.js") return false;
+  if (!(await worker) || new URL("sw.js", location.href).pathname !== "/sw.js") return false;
   navigator.serviceWorker.addEventListener("message", async (event) => {
     if (event.data?.type !== "funnel-fetch") return;
     const { path, method, headers, body } = event.data;
@@ -240,15 +270,7 @@ async function setUpDashboard() {
       port.postMessage({ error: String(err?.message ?? err) });
     }
   });
-  try {
-    await navigator.serviceWorker.register("sw.js");
-    const late = new Promise((_, fail) => setTimeout(() => fail(new Error("the service worker did not start")), 5000));
-    await Promise.race([navigator.serviceWorker.ready, late]);
-    return true;
-  } catch (err) {
-    console.warn("No Funnel dashboard:", err);
-    return false;
-  }
+  return true;
 }
 
 // Returns the dashboard's frame, or null where the table stands in.
@@ -269,7 +291,8 @@ async function main() {
   setUpThemes();
   setUpPanel();
   setUpAbout();
-  const dashboardReady = setUpDashboard();
+  const worker = startWorker();
+  const dashboardReady = setUpDashboard(worker);
 
   // The terminal shows at once, greyed out, with the download's progress over it.
   term = new Terminal({ fontSize: 13, cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme() });
@@ -293,9 +316,13 @@ async function main() {
   }
 
   const info = await (await fetch("demo.json")).json();
+  if (info.cpus > 1 && reloadForIsolation(await worker)) {
+    status("Setting up the page…");
+    return;
+  }
   if (info.cpus > 1 && !crossOriginIsolated) {
-    status("This page needs to be served cross-origin isolated (COOP and COEP headers) " +
-      `for the machine's ${info.cpus} CPUs.`, { error: true });
+    status(`The machine's ${info.cpus} CPUs need this page to be cross-origin isolated: serve it with ` +
+      "the COOP and COEP headers, or allow its service worker (some browsers block them in private windows).", { error: true });
     return;
   }
 
@@ -324,9 +351,14 @@ async function main() {
   machineStarted(vm);
 
   const pty = await vm.spawn(undefined, undefined, { cols: term.cols, rows: term.rows });
-  pty.output.pipeTo(new WritableStream({ write: (chunk) => term.write(chunk) }));
+  // the shell's first output is its prompt: until then, typed text can be lost
+  let prompted;
+  const prompt = new Promise((resolve) => (prompted = resolve));
+  pty.output.pipeTo(new WritableStream({ write: (chunk) => { term.write(chunk); prompted(); } }));
   term.onData((data) => pty.write(data));
   term.onResize(({ cols, rows }) => pty.resize(cols, rows));
+
+  await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))]);
 
   // The machine is up: the terminal comes to life.
   const seconds = ((performance.now() - t0) / 1000).toFixed(0);

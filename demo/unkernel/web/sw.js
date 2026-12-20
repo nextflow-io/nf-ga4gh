@@ -1,21 +1,42 @@
-// The Funnel dashboard, served from Funnel in the VM.
+// The demo's service worker. It does two things.
 //
-// Funnel serves its web dashboard at the root of its own server: the page at
-// /tasks, its script under /static/, the TES API under /v1/. This worker
-// answers those paths on the demo's site by asking the demo page, which runs
-// the VM, to fetch them from Funnel (vm.fetch). Every other path goes to the
-// site as usual. It works only where the site is at the root of its origin.
+// Cross-origin isolation: the machine's several CPUs need the page to be
+// cross-origin isolated, which takes two response headers (COOP and COEP).
+// Hosts that can't set headers, such as GitHub Pages, don't send them, so
+// this worker adds them to the site's pages, workers and scripts, as
+// coi-serviceworker does. The page reloads once, the first time, to get them.
+//
+// The Funnel dashboard, served from Funnel in the VM. Funnel serves its web
+// dashboard at the root of its own server: the page at /tasks, its script
+// under /static/, the TES API under /v1/. This worker answers those paths on
+// the demo's site by asking the demo page, which runs the VM, to fetch them
+// from Funnel (vm.fetch). It works only where the site is at the root of its
+// origin.
 const FUNNEL = /^\/(tasks|nodes|service-info|v1\/|static\/|login\/token$|favicon\.ico$|manifest\.json$)/;
+const ISOLATE = new Set(["document", "iframe", "worker", "sharedworker", "script", "style"]);
 const kept = new Map(); // the dashboard's script and styles, fetched once
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", (event) => {
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin || !FUNNEL.test(url.pathname)) return;
-  event.respondWith(forward(event.request, url));
+  const { request } = event;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (FUNNEL.test(url.pathname)) event.respondWith(forward(request, url));
+  else if (request.mode === "navigate" || ISOLATE.has(request.destination)) event.respondWith(isolate(request));
+  // everything else (the machine's parts, the Alpine image) goes to the site as usual
 });
+
+async function isolate(request) {
+  const res = await fetch(request);
+  if (res.type === "opaque" || res.status === 0) return res;
+  const headers = new Headers(res.headers);
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Cross-Origin-Embedder-Policy", "require-corp");
+  headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
 
 // The demo page: a window on this site that is not the dashboard itself.
 async function demoPage() {
