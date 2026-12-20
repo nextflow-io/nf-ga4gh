@@ -293,13 +293,16 @@ things:
   `Cross-Origin-Opener-Policy: same-origin` and
   `Cross-Origin-Embedder-Policy: require-corp` headers, as `serve.mjs` sends
   them. `site.mjs` writes them to `out/site/_headers` too, which Netlify and
-  Cloudflare Pages read. GitHub Pages can't set headers. There, either have
-  `web/sw.js` add them (a site has one service worker, so coi-serviceworker
-  would replace the dashboard's), or build with `--cpus 1`. A
-  one-CPU machine needs neither header, because the page then runs the
-  kernel on its own thread, but it is slower:
+  Cloudflare Pages read. Where the host can't set headers, as on GitHub
+  Pages, the page's service worker (`web/sw.js`) adds them, as
+  coi-serviceworker does: the page reloads itself once, on the first visit.
+  `node serve.mjs --plain` serves the site without the headers, to try that.
+  Only browsers that block service workers (some private windows) then
+  can't run it. A one-CPU machine (`node build.mjs --cpus 1`) needs neither
+  header, because the page then runs the kernel on its own thread, but it is
+  slower (measured before the warm JVM):
 
-  | | 4 CPUs, isolated | 1 CPU, no headers (`serve.mjs --plain`) |
+  | | 4 CPUs, isolated | 1 CPU, no headers |
   | --- | --- | --- |
   | Snapshot, zstd -19 | 100 MiB | 95 MiB |
   | `nextflow run hello.nf` in Node | 40 s | 69 s |
@@ -310,6 +313,22 @@ things:
   `.zst` files as they are, without a `Content-Encoding` header: the page
   decompresses them itself. Each visit downloads all of it, so mind the
   host's bandwidth allowance: 1,000 visits are about 90 GB.
+
+### On GitHub Pages
+
+`.github/workflows/demo.yml` builds the demo on every pull request that
+changes it, and on pushes to `main` publishes it on GitHub Pages. It takes
+about 20 minutes: it gathers the assets, builds the machine, checks that
+`hello.nf` runs, and assembles the site. To turn publishing on, set
+**Settings → Pages → Source** to **GitHub Actions**. It can also be run by
+hand from the Actions tab.
+
+The site is then at `https://nextflow-io.github.io/nf-ga4gh/`. Under that
+path, the table of tasks stands in for Funnel's dashboard (see above). A
+custom domain, set in the same settings with a CNAME record at its DNS
+provider, serves the page at the root of its origin, dashboard included.
+GitHub Pages has a soft bandwidth limit of 100 GB a month, about 1,000
+visits; past that, a host such as Cloudflare Pages suits it better.
 
 A snapshot restores only with the same unkernel version, Alpine image, CPU
 count and memory size it was saved with. `demo.json` records them, so
