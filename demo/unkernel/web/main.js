@@ -100,7 +100,7 @@ function showTasks(tasks) {
   }
 }
 
-// The theme picker: the page's colours, and the terminal's to match.
+// The light and dark toggle: the page's colours, and the terminal's to match.
 function terminalTheme() {
   const css = getComputedStyle(document.documentElement);
   const v = (name) => css.getPropertyValue(name).trim();
@@ -108,13 +108,18 @@ function terminalTheme() {
 }
 
 function setUpThemes() {
-  const picker = $("theme");
-  const known = [...picker.options].map((o) => o.value);
-  if (!known.includes(document.documentElement.dataset.theme)) document.documentElement.dataset.theme = "default";
-  picker.value = document.documentElement.dataset.theme;
-  picker.onchange = () => {
-    document.documentElement.dataset.theme = picker.value;
-    localStorage.setItem("theme", picker.value);
+  const toggle = $("theme");
+  const show = () => {
+    const light = document.documentElement.dataset.theme === "light";
+    toggle.textContent = light ? "Dark theme" : "Light theme";
+    toggle.setAttribute("aria-pressed", String(light));
+  };
+  show();
+  toggle.onclick = () => {
+    const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("theme", theme);
+    show();
     if (window.demo) window.demo.term.options.theme = terminalTheme();
   };
 }

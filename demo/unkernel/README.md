@@ -65,11 +65,10 @@ node serve.mjs        # then open http://localhost:8080/
 Each step needs the one before it, so stop at the first that fails: an
 error from `fetch-assets.sh` (such as Gradle's) is the one to fix.
 
-The page has a theme picker (top right): Default, which follows the
-system's light or dark mode, and themes after the Seqera, Nextflow and
-nf-core sites, using their colours and shapes but no logos and no web
-fonts. `?theme=seqera` (or `nextflow`, `nfcore`) picks one from the URL, and
-the page remembers the last one picked.
+The page is dark by default, with a button (top right) to switch to a light
+theme after the Seqera site: its colours and shapes, but no logos and no web
+fonts. `?theme=light` (or `dark`) picks one from the URL, and the page
+remembers the last one picked.
 
 `build.mjs`, `run.mjs` and `site.mjs` take `--out DIR`, so variants can sit
 side by side, for example `node build.mjs --cpus 1 --out out-1cpu`.

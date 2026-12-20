@@ -1,11 +1,12 @@
 :root {
-  color-scheme: light dark;
-  --bg: #fbfbfa;
-  --fg: #1f2328;
-  --muted: #59636e;
-  --line: #d1d9e0;
-  --accent: #0b6e4f;    /* filled buttons, focus rings */
-  --accent-fg: #fff;    /* text on --accent */
+  /* Dark, the default */
+  color-scheme: dark;
+  --bg: #16181b;
+  --fg: #e6e8eb;
+  --muted: #9aa4af;
+  --line: #2f353c;
+  --accent: #4cc38a;    /* filled buttons, focus rings */
+  --accent-fg: #0b1f16; /* text on --accent */
   --link: var(--accent); /* links and accent-coloured text */
   --heading: var(--fg);
   --term: #1e1e1e;
@@ -16,16 +17,11 @@
   font-family: var(--font);
   line-height: 1.5;
 }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="default"], :root:not([data-theme]) {
-    --bg: #16181b; --fg: #e6e8eb; --muted: #9aa4af; --line: #2f353c; --accent: #4cc38a; --accent-fg: #0b1f16;
-  }
-}
 
-/* Themes after the Seqera, Nextflow and nf-core sites: their colours and
-   shapes, no logos, and no web fonts (the page loads nothing from elsewhere),
-   so their typefaces show only where they are installed. */
-:root[data-theme="seqera"] {
+/* Light, after the Seqera site: its colours and shapes, no logos, and no web
+   fonts (the page loads nothing from elsewhere), so its typefaces show only
+   where they are installed. */
+:root[data-theme="light"] {
   color-scheme: light;
   --bg: #fff; --fg: #160f26; --muted: #545555; --line: #e3e3e6;
   --accent: #0dc09d; --accent-fg: #160f26; --link: #087f68;
@@ -33,31 +29,8 @@
   --font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --heading-font: Degular, Inter, system-ui, sans-serif;
 }
-:root[data-theme="nextflow"] {
-  color-scheme: light;
-  --bg: #fff; --fg: #160f26; --muted: #4f4b5c; --line: #e1e4e8;
-  --accent: #0cae8e; --accent-fg: #160f26; --link: #087f68;
-  --term: #2b2538; --term-fg: #f6f8fa; --radius: 2px;
-  --font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --heading-font: Degular, Inter, system-ui, sans-serif;
-}
-:root[data-theme="nfcore"] {
-  color-scheme: light;
-  --bg: #fefefe; --fg: #212529; --muted: #6c757d; --line: #dee2e6;
-  --accent: #24af63; --accent-fg: #fff; --link: #1a7f48; --heading: #22ae63;
-  --term: #212529; --term-fg: #f8f9fa; --radius: 6px;
-  --font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --heading-font: "Maven Pro", Inter, system-ui, sans-serif;
-}
-/* Nextflow's faint grid behind the page */
-:root[data-theme="nextflow"] body {
-  background-image:
-    linear-gradient(to right, rgb(12 174 142 / .07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(12 174 142 / .07) 1px, transparent 1px);
-  background-size: 160px 160px;
-}
 /* Seqera's dark secondary buttons */
-:root[data-theme="seqera"] .toolbar button:not(:first-child) { background: var(--fg); border-color: var(--fg); color: #fff; }
+:root[data-theme="light"] .toolbar button:not(:first-child) { background: var(--fg); border-color: var(--fg); color: #fff; }
 
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 1200px; padding: 1.5rem; background: var(--bg); color: var(--fg); }
@@ -90,11 +63,7 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 .state-EXECUTOR_ERROR, .state-SYSTEM_ERROR { color: #c62828; }
 footer { margin-top: 2rem; font-size: .9rem; }
 
-/* The theme picker */
+/* The light and dark toggle */
 header { position: relative; }
-.theme { position: absolute; top: 0; right: 0; font-size: .85rem; color: var(--muted); }
-.theme select {
-  font: inherit; margin-left: .35rem; padding: .2rem .4rem; border-radius: var(--radius);
-  border: 1px solid var(--line); background: var(--bg); color: var(--fg);
-}
-@media (max-width: 640px) { .theme { position: static; margin-bottom: .5rem; } }
+#theme { position: absolute; top: 0; right: 0; font-size: .85rem; padding: .25rem .7rem; }
+@media (max-width: 640px) { #theme { position: static; margin-bottom: .5rem; } }

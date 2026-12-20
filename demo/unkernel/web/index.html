@@ -7,21 +7,15 @@
   <link rel="stylesheet" href="xterm/xterm.css">
   <link rel="stylesheet" href="style.css">
   <script>
-    // the theme before the first paint: ?theme=…, else the last one picked
+    // the theme before the first paint: ?theme=light or dark, else the last one
+    // picked, else dark
     document.documentElement.dataset.theme =
-      new URLSearchParams(location.search).get("theme") || localStorage.getItem("theme") || "default";
+      (new URLSearchParams(location.search).get("theme") || localStorage.getItem("theme")) === "light" ? "light" : "dark";
   </script>
 </head>
 <body>
   <header>
-    <label class="theme">Theme
-      <select id="theme">
-        <option value="default">Default</option>
-        <option value="seqera">Seqera</option>
-        <option value="nextflow">Nextflow</option>
-        <option value="nfcore">nf-core</option>
-      </select>
-    </label>
+    <button id="theme" type="button" aria-pressed="false">Light theme</button>
     <h1>nf-ga4gh in your browser</h1>
     <p>
       A Linux machine running in WebAssembly, with
