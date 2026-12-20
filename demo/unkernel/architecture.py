@@ -26,6 +26,13 @@ def pills(y, items, x0, x1, h=26, gap=8, cls="small"):
         text(f"{x + w/2:.1f}", y + 17, s, cls, "middle")
         x += w + gap
 
+def wire_label(x, y, s):
+    # an opaque pill over the middle of a wire, drawn after it: SVG paints in
+    # document order, so the wire seems to pass behind the label
+    w = len(s) * 6.5 + 22
+    add(f'  <rect class="pill" x="{x - w/2:.1f}" y="{y - 11}" width="{w:.1f}" height="22" rx="11"/>')
+    text(f"{x:.1f}", y + 4, s, "small", "middle")
+
 def wire(d, label=None, lx=None, ly=None, anchor="start"):
     add(f'  <path class="wire" d="{d}" marker-end="url(#arrow)"/>')
     if label:
@@ -71,10 +78,10 @@ for i, s in enumerate(["slim build", "local backend, BoltDB", "runs each task wi
 # wires between cards
 wy = CY + 64
 wire(f"M{cols[0]+CW+2},{wy} L{cols[1]-4},{wy}")
-text((cols[0] + CW + cols[1]) / 2, wy - 8, "fifo", "small mono", "middle")
+text((cols[0] + CW + cols[1]) / 2, wy - 8, "fifo", "small", "middle")
 wire(f"M{cols[1]+CW+2},{wy} L{cols[2]-4},{wy}")
-text((cols[1] + CW + cols[2]) / 2, wy - 8, "TES", "small mono", "middle")
-text((cols[1] + CW + cols[2]) / 2, wy + 16, ":8000", "small mono", "middle")
+text((cols[1] + CW + cols[2]) / 2, wy - 8, "TES", "small", "middle")
+text((cols[1] + CW + cols[2]) / 2, wy + 16, ":8000", "small", "middle")
 
 # tasks row under Funnel... across the module bottom
 TY = CY + CH + 26
@@ -90,16 +97,16 @@ wire(f"M{cols[1]-4},{TY+22} L{cols[0]+CW+4},{TY+22}")
 
 # browser -> terminal and task table -> Funnel
 wire(f"M{cols[0]+CW/2},126 L{cols[0]+CW/2},{CY-4}")
-text(cols[0] + CW / 2 + 8, 148, "keys and output", "small mono")
+wire_label(cols[0] + CW / 2, 144, "keys and output")
 wire(f"M{fx},126 L{fx},{CY-4}")
-text(fx + 8, 148, "GET /v1/tasks", "small mono")
+wire_label(fx, 144, "GET /v1/tasks")
 
 # ---- snapshot
 add("")
 add("  <!-- The snapshot -->")
 SY = MY + MH + 40
 wire(f"M400,{SY-4} L400,{MY+MH+4}")
-text(408, SY - 14, "restore", "small mono")
+wire_label(400, (MY + MH + SY) / 2, "restored from")
 card(40, SY, 720, 100, 14)
 text(400.0, SY + 28, "SNAPSHOT", "tag blue", "middle")
 text(400.0, SY + 52, "demo.snap.zst: the whole machine, already running", "title", "middle", ' font-size="15"')

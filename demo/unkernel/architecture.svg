@@ -77,10 +77,10 @@
   <text class="sub" x="568" y="340">runs each task with</text>
   <text class="sub" x="568" y="360">nocontainer</text>
   <path class="wire" d="M254,286 L302,286" marker-end="url(#arrow)"/>
-  <text class="small mono" x="279.0" y="278" text-anchor="middle">fifo</text>
+  <text class="small" x="279.0" y="278" text-anchor="middle">fifo</text>
   <path class="wire" d="M496,286 L544,286" marker-end="url(#arrow)"/>
-  <text class="small mono" x="521.0" y="278" text-anchor="middle">TES</text>
-  <text class="small mono" x="521.0" y="302" text-anchor="middle">:8000</text>
+  <text class="small" x="521.0" y="278" text-anchor="middle">TES</text>
+  <text class="small" x="521.0" y="302" text-anchor="middle">:8000</text>
   <path class="wire" d="M642.0,400 L642.0,420" marker-end="url(#arrow)"/>
   <rect class="card" x="306" y="424" width="430" height="44" rx="10"/>
   <text class="tag green" x="326" y="451">TASKS</text>
@@ -89,13 +89,16 @@
   <text class="small mono" x="84" y="451">hello wasm, hello linux</text>
   <path class="wire" d="M302,446 L256,446" marker-end="url(#arrow)"/>
   <path class="wire" d="M158.0,126 L158.0,218" marker-end="url(#arrow)"/>
-  <text class="small mono" x="166.0" y="148">keys and output</text>
+  <rect class="pill" x="98.2" y="133" width="119.5" height="22" rx="11"/>
+  <text class="small" x="158.0" y="148" text-anchor="middle">keys and output</text>
   <path class="wire" d="M642.0,126 L642.0,218" marker-end="url(#arrow)"/>
-  <text class="small mono" x="650.0" y="148">GET /v1/tasks</text>
+  <rect class="pill" x="588.8" y="133" width="106.5" height="22" rx="11"/>
+  <text class="small" x="642.0" y="148" text-anchor="middle">GET /v1/tasks</text>
 
   <!-- The snapshot -->
   <path class="wire" d="M400,538 L400,506" marker-end="url(#arrow)"/>
-  <text class="small mono" x="408" y="528">restore</text>
+  <rect class="pill" x="346.8" y="511.0" width="106.5" height="22" rx="11"/>
+  <text class="small" x="400.0" y="526.0" text-anchor="middle">restored from</text>
   <rect class="card" x="40" y="542" width="720" height="100" rx="14" filter="url(#shadow)"/>
   <text class="tag blue" x="400.0" y="570" text-anchor="middle">SNAPSHOT</text>
   <text class="title" x="400.0" y="594" text-anchor="middle" font-size="15">demo.snap.zst: the whole machine, already running</text>
