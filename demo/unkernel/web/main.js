@@ -126,17 +126,22 @@ function setUpThemes() {
 
 // Funnel's web dashboard in a frame, through sw.js: the worker passes the
 // dashboard's requests here, and this page fetches them from Funnel in the VM.
-// Returns the frame, or null where there are no service workers (Firefox in a
-// private window, for one) or the page is not at the root of its site, and the
-// table stays instead.
-async function showDashboard(vm) {
+// The worker starts while the machine downloads; the frame opens once the
+// machine is running (startDashboard). Where there are no service workers
+// (Firefox in a private window, for one), or the page is not at the root of its
+// site, a table of tasks stands in.
+let machineStarted;
+const machine = new Promise((resolve) => (machineStarted = resolve));
+
+async function setUpDashboard() {
   // the dashboard asks for /static/… and /v1/…: the page must be at the root
-  if (!("serviceWorker" in navigator) || new URL("sw.js", location.href).pathname !== "/sw.js") return null;
+  if (!("serviceWorker" in navigator) || new URL("sw.js", location.href).pathname !== "/sw.js") return false;
   navigator.serviceWorker.addEventListener("message", async (event) => {
     if (event.data?.type !== "funnel-fetch") return;
     const { path, method, headers, body } = event.data;
     const port = event.ports[0];
     try {
+      const vm = await machine;
       const res = await vm.fetch("http://localhost:8000" + path, { method, headers, body });
       const bytes = await res.arrayBuffer();
       port.postMessage({ status: res.status, headers: [...res.headers], body: bytes }, [bytes]);
@@ -148,19 +153,38 @@ async function showDashboard(vm) {
     await navigator.serviceWorker.register("sw.js");
     const late = new Promise((_, fail) => setTimeout(() => fail(new Error("the service worker did not start")), 5000));
     await Promise.race([navigator.serviceWorker.ready, late]);
+    return true;
   } catch (err) {
     console.warn("No Funnel dashboard:", err);
+    return false;
+  }
+}
+
+// Returns the dashboard's frame, or null where the table stands in.
+async function startDashboard(ready) {
+  if (!(await ready)) {
+    $("dashboard-box").hidden = true;
+    $("tasks-table").hidden = false;
     return null;
   }
   const frame = $("dashboard");
   frame.src = "/tasks";
-  $("dashboard-box").hidden = false;
-  $("tasks-table").hidden = true;
+  $("dashboard-wait").hidden = true;
   return frame;
 }
 
 async function main() {
   setUpThemes();
+  const dashboardReady = setUpDashboard();
+
+  // The terminal shows at once, greyed out, with the download's progress over it.
+  const term = new Terminal({ fontSize: 13, cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme() });
+  const fit = new FitAddon();
+  term.loadAddon(fit);
+  term.open($("terminal"));
+  fit.fit();
+  window.addEventListener("resize", () => fit.fit());
+
   const support = await checkSupport().catch(() => null);
   if (support && support.ok === false) {
     status(`This browser can't run the demo: ${support.reasons?.join("; ") ?? "missing features"}. ` +
@@ -197,21 +221,21 @@ async function main() {
     transferRestore: true,
     log: () => {},
   });
-  const seconds = ((performance.now() - t0) / 1000).toFixed(0);
-  status(`Ready in ${seconds} s. Funnel is already running; try “Run hello.nf”.`);
-  $("machine").hidden = false;
-
-  const term = new Terminal({ fontSize: 13, cursorBlink: true, convertEol: false, theme: terminalTheme() });
-  const fit = new FitAddon();
-  term.loadAddon(fit);
-  term.open($("terminal"));
-  fit.fit();
-  window.addEventListener("resize", () => fit.fit());
+  machineStarted(vm);
 
   const pty = await vm.spawn(undefined, undefined, { cols: term.cols, rows: term.rows });
   pty.output.pipeTo(new WritableStream({ write: (chunk) => term.write(chunk) }));
   term.onData((data) => pty.write(data));
   term.onResize(({ cols, rows }) => pty.resize(cols, rows));
+
+  // The machine is up: the terminal comes to life.
+  const seconds = ((performance.now() - t0) / 1000).toFixed(0);
+  $("loading").hidden = true;
+  $("terminal").classList.remove("waiting");
+  term.options.disableStdin = false;
+  term.options.cursorBlink = true;
+  for (const id of ["run-hello", "show-hello", "list-tasks"]) $(id).disabled = false;
+  $("ready").textContent = `Ready in ${seconds} s. Funnel is already running; try “Run hello.nf”.`;
   term.focus();
 
   const type = (line) => {
@@ -224,7 +248,7 @@ async function main() {
 
   // The TES side: Funnel's dashboard, or a table of what it reports where the
   // dashboard can't be shown.
-  const dashboard = await showDashboard(vm);
+  const dashboard = await startDashboard(dashboardReady);
   let seen = "";
   let reloaded = 0;
   const poll = async () => {

@@ -28,24 +28,32 @@
   </header>
 
   <main>
-    <section id="status" aria-live="polite">
-      <p id="status-text">Checking your browser…</p>
-      <progress id="progress" max="1" value="0" hidden></progress>
-    </section>
-
-    <section id="machine" hidden>
+    <section id="machine">
       <div class="toolbar">
-        <button id="run-hello" type="button">Run hello.nf</button>
-        <button id="show-hello" type="button">Show hello.nf</button>
-        <button id="list-tasks" type="button">List TES tasks</button>
+        <button id="run-hello" type="button" disabled>Run hello.nf</button>
+        <button id="show-hello" type="button" disabled>Show hello.nf</button>
+        <button id="list-tasks" type="button" disabled>List TES tasks</button>
+        <span id="ready" class="hint"></span>
       </div>
       <div class="panes">
-        <div id="terminal" aria-label="Terminal"></div>
+        <div class="term-box">
+          <div id="terminal" class="waiting" aria-label="Terminal"></div>
+          <!-- over the terminal until the machine has started -->
+          <div id="loading">
+            <section id="status" aria-live="polite">
+              <p id="status-text">Checking your browser…</p>
+              <progress id="progress" max="1" value="0" hidden></progress>
+            </section>
+          </div>
+        </div>
         <aside id="tasks" aria-labelledby="tasks-title">
           <h2 id="tasks-title">Funnel dashboard</h2>
           <p class="hint">Funnel's own web dashboard, from Funnel in the VM. Click a task for its details and logs.</p>
-          <div id="dashboard-box" hidden><iframe id="dashboard" title="Funnel dashboard"></iframe></div>
-          <div id="tasks-table">
+          <div id="dashboard-box">
+            <iframe id="dashboard" title="Funnel dashboard"></iframe>
+            <p id="dashboard-wait">Funnel's dashboard appears here once the machine has started.</p>
+          </div>
+          <div id="tasks-table" hidden>
             <table>
               <thead><tr><th scope="col">Task</th><th scope="col">Name</th><th scope="col">State</th></tr></thead>
               <tbody id="tasks-body"><tr><td colspan="3">No tasks yet</td></tr></tbody>
