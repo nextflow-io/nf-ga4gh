@@ -2,6 +2,7 @@
 import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
+import { WebLinksAddon } from "./xterm/addon-web-links.mjs";
 
 const $ = (id) => document.getElementById(id);
 
@@ -101,18 +102,30 @@ function showTasks(tasks) {
 }
 
 // The light and dark toggle: the page's colours, and the terminal's to match.
+// It shows a sun on the dark theme (click for light) and a moon on the light.
+let term; // the terminal, once it exists
+
 function terminalTheme() {
   const css = getComputedStyle(document.documentElement);
   const v = (name) => css.getPropertyValue(name).trim();
   return { background: v("--term"), foreground: v("--term-fg"), cursor: v("--term-fg") };
 }
 
+function setIcon(button, name) {
+  button.querySelector("use").setAttribute("href", `icons.svg#${name}`);
+}
+
+function setLabel(button, label) {
+  button.setAttribute("aria-label", label);
+  button.title = label;
+}
+
 function setUpThemes() {
   const toggle = $("theme");
   const show = () => {
     const light = document.documentElement.dataset.theme === "light";
-    toggle.textContent = light ? "Dark theme" : "Light theme";
-    toggle.setAttribute("aria-pressed", String(light));
+    setIcon(toggle, light ? "moon" : "sun");
+    setLabel(toggle, light ? "Switch to the dark theme" : "Switch to the light theme");
   };
   show();
   toggle.onclick = () => {
@@ -120,8 +133,86 @@ function setUpThemes() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("theme", theme);
     show();
-    if (window.demo) window.demo.term.options.theme = terminalTheme();
+    if (term) term.options.theme = terminalTheme();
   };
+}
+
+// Hiding and resizing the dashboard panel; the page remembers both.
+function setUpPanel() {
+  const root = document.documentElement;
+  const toggle = $("panel");
+  const show = () => {
+    const hidden = root.dataset.panel === "hidden";
+    setIcon(toggle, hidden ? "layout-sidebar-right-expand" : "layout-sidebar-right-collapse");
+    setLabel(toggle, hidden ? "Show the dashboard panel" : "Hide the dashboard panel");
+    toggle.setAttribute("aria-expanded", String(!hidden));
+  };
+  const set = (hidden) => {
+    if (hidden) root.dataset.panel = "hidden";
+    else delete root.dataset.panel;
+    localStorage.setItem("panel", hidden ? "hidden" : "shown");
+    show();
+  };
+  show();
+  toggle.onclick = () => set(root.dataset.panel !== "hidden");
+  $("panel-close").onclick = () => {
+    set(true);
+    toggle.focus();
+  };
+
+  // The splitter: drag it, or use the arrow keys; a double-click resets it.
+  const splitter = $("splitter");
+  const width = (px) => {
+    const w = Math.round(Math.min(Math.max(px, 256), window.innerWidth - 320));
+    root.style.setProperty("--panel", `${w}px`);
+    localStorage.setItem("panelWidth", String(w));
+  };
+  const saved = Number(localStorage.getItem("panelWidth"));
+  if (saved) root.style.setProperty("--panel", `${saved}px`);
+  splitter.addEventListener("pointerdown", (e) => {
+    splitter.setPointerCapture(e.pointerId);
+    splitter.classList.add("dragging");
+    document.body.classList.add("resizing");
+  });
+  splitter.addEventListener("pointermove", (e) => {
+    if (splitter.hasPointerCapture(e.pointerId)) width(window.innerWidth - e.clientX - 3);
+  });
+  const stop = () => {
+    splitter.classList.remove("dragging");
+    document.body.classList.remove("resizing");
+  };
+  splitter.addEventListener("pointerup", stop);
+  splitter.addEventListener("pointercancel", stop);
+  splitter.addEventListener("dblclick", () => {
+    root.style.removeProperty("--panel");
+    localStorage.removeItem("panelWidth");
+  });
+  splitter.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 128 : 32;
+    const now = $("tasks").getBoundingClientRect().width;
+    if (e.key === "ArrowLeft") width(now + step);
+    else if (e.key === "ArrowRight") width(now - step);
+    else return;
+    e.preventDefault();
+  });
+}
+
+// "About this demo", and a short message at the bottom of the terminal.
+function setUpAbout() {
+  $("about-open").onclick = () => $("about").showModal();
+  $("about").addEventListener("close", () => term?.focus());
+}
+
+function toast(text, seconds = 6) {
+  const el = $("toast");
+  el.textContent = text;
+  el.hidden = false;
+  el.classList.remove("fading");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => {
+    el.classList.add("fading");
+    toast.timer = setTimeout(() => (el.hidden = true), 400);
+  }, seconds * 1000);
 }
 
 // Funnel's web dashboard in a frame, through sw.js: the worker passes the
@@ -170,20 +261,29 @@ async function startDashboard(ready) {
   const frame = $("dashboard");
   frame.src = "/tasks";
   $("dashboard-wait").hidden = true;
+  $("dashboard-tab").hidden = false;
   return frame;
 }
 
 async function main() {
   setUpThemes();
+  setUpPanel();
+  setUpAbout();
   const dashboardReady = setUpDashboard();
 
   // The terminal shows at once, greyed out, with the download's progress over it.
-  const term = new Terminal({ fontSize: 13, cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme() });
+  term = new Terminal({ fontSize: 13, cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme() });
   const fit = new FitAddon();
   term.loadAddon(fit);
+  // links in the terminal open in a new tab (Funnel's localhost:8000 ones don't
+  // lead anywhere outside the machine, so they are left alone)
+  term.loadAddon(new WebLinksAddon((event, uri) => {
+    if (!/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(uri)) window.open(uri, "_blank", "noopener");
+  }));
   term.open($("terminal"));
   fit.fit();
-  window.addEventListener("resize", () => fit.fit());
+  // the terminal follows its box: the window, the splitter, the panel hidden or shown
+  new ResizeObserver(() => fit.fit()).observe($("terminal"));
 
   const support = await checkSupport().catch(() => null);
   if (support && support.ok === false) {
@@ -234,8 +334,8 @@ async function main() {
   $("terminal").classList.remove("waiting");
   term.options.disableStdin = false;
   term.options.cursorBlink = true;
-  for (const id of ["run-hello", "show-hello", "list-tasks"]) $(id).disabled = false;
-  $("ready").textContent = `Ready in ${seconds} s. Funnel is already running; try “Run hello.nf”.`;
+  for (const id of ["run-hello", "show-hello", "list-tasks", "stop"]) $(id).disabled = false;
+  toast(`Ready in ${seconds} s. Funnel is already running; try “Run hello.nf”.`);
   term.focus();
 
   const type = (line) => {
@@ -244,7 +344,11 @@ async function main() {
   };
   $("run-hello").onclick = () => type("nextflow run hello.nf");
   $("show-hello").onclick = () => type("cat hello.nf");
-  $("list-tasks").onclick = () => type("wget -qO- 'localhost:8000/v1/tasks?view=MINIMAL'; echo");
+  $("list-tasks").onclick = () => type("curl -s 'localhost:8000/v1/tasks?view=MINIMAL' | jq");
+  $("stop").onclick = () => {
+    pty.write("\x03"); // Ctrl-C
+    term.focus();
+  };
 
   // The TES side: Funnel's dashboard, or a table of what it reports where the
   // dashboard can't be shown.

@@ -28,7 +28,9 @@ await cp(join(mods, "unkernel/dist"), join(site, "unkernel"), { recursive: true 
 await cp(join(mods, "@xterm/xterm/lib/xterm.mjs"), join(site, "xterm/xterm.mjs"));
 await cp(join(mods, "@xterm/xterm/css/xterm.css"), join(site, "xterm/xterm.css"));
 await cp(join(mods, "@xterm/addon-fit/lib/addon-fit.mjs"), join(site, "xterm/addon-fit.mjs"));
+await cp(join(mods, "@xterm/addon-web-links/lib/addon-web-links.mjs"), join(site, "xterm/addon-web-links.mjs"));
 await cp(join(mods, "fzstd/esm/index.mjs"), join(site, "fzstd.mjs"));
+await writeIcons();
 // Cross-origin isolation, for the machine's several CPUs, on hosts that read
 // a _headers file (Netlify, Cloudflare Pages); serve.mjs sends the same
 await writeFile(join(site, "_headers"), `/*
@@ -56,3 +58,32 @@ for (let at = 0, i = 0; at < raw.length; at += partBytes, i++) {
 }
 await writeFile(join(site, "demo.json"), JSON.stringify({ ...info, snapshotParts, compressedBytes }, null, 2) + "\n");
 console.log(`site in ${site}`);
+
+// The page's icons, from Tabler (MIT): one sprite the page uses with
+// <svg><use href="icons.svg#sun"/></svg>, so each icon takes the text colour,
+// and a favicon.
+async function writeIcons() {
+  const tabler = join(mods, "@tabler/icons");
+  const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
+    "external-link", "player-play", "player-stop", "file-code", "list-details", "x"];
+  const inner = async (name) => (await readFile(join(tabler, "icons/outline", `${name}.svg`), "utf8"))
+    .replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, "").replace(/<\/svg>\s*$/, "").trim();
+  // on each symbol: an icon drawn through <use> doesn't inherit from the sprite's root
+  const strokes = `fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
+  const symbols = await Promise.all(names.map(async (name) => `  <symbol id="${name}" viewBox="0 0 24 24" ${strokes}>${await inner(name)}</symbol>`));
+  const { version } = JSON.parse(await readFile(join(tabler, "package.json"), "utf8"));
+  const license = (await readFile(join(tabler, "LICENSE"), "utf8")).replaceAll("--", "- -").trim();
+  await writeFile(join(site, "icons.svg"), `<svg xmlns="http://www.w3.org/2000/svg">
+<!-- Tabler Icons ${version}, https://tabler.io/icons
+
+${license}
+-->
+${symbols.join("\n")}
+</svg>
+`);
+  await writeFile(join(site, "favicon.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#22a06b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<!-- Tabler Icons ${version} (MIT): terminal-2 -->
+${await inner("terminal-2")}
+</svg>
+`);
+}

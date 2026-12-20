@@ -65,12 +65,32 @@ node serve.mjs        # then open http://localhost:8080/
 Each step needs the one before it, so stop at the first that fails: an
 error from `fetch-assets.sh` (such as Gradle's) is the one to fix.
 
-The page is dark by default, with a button (top right) to switch to a light
-theme after the Seqera site: its colours and shapes, but no logos and no web
-fonts. `?theme=light` (or `dark`) picks one from the URL, and the page
-remembers the last one picked.
+The page fills the window: the terminal on the left, Funnel's dashboard on
+the right, and the controls over the top of the terminal. While the machine
+downloads, the terminal is greyed out under the progress. Then:
 
-Beside the terminal is Funnel's own web dashboard, served by Funnel in the
+- **Run hello.nf**, **Show hello.nf** and **List TES tasks** type a command
+  into the terminal; **Stop** sends Ctrl-C.
+- The info button opens a short guide to the demo and things to try.
+- The sun and moon button switches between the dark theme (the default) and
+  a light one after the Seqera site: its colours and shapes, but no logos and
+  no web fonts. `?theme=light` (or `dark`) picks one from the URL.
+- The panel button, or the panel's own ×, hides the dashboard and gives the
+  terminal the whole window. Drag the line between them (or focus it and use
+  the arrow keys) to resize the panel; double-click it to reset.
+- Links in the terminal open in a new tab, and the dashboard has a button to
+  open it in a tab of its own.
+
+The page remembers the theme, the panel's width and whether it is hidden.
+The icons are [Tabler](https://tabler.io/icons)'s (MIT), from the
+`@tabler/icons` package: `site.mjs` writes the ones the page uses to
+`icons.svg`.
+
+The machine has `curl` and `jq`, to try the TES API by hand
+(`curl -s localhost:8000/v1/tasks | jq`), and `tmux`, to split the terminal
+(`tmux`, then Ctrl-b % or Ctrl-b ").
+
+Funnel's dashboard is Funnel's own, served by Funnel in the
 machine: the tasks Nextflow sent it, and each task's details and logs. A
 service worker, `web/sw.js`, answers the dashboard's paths (`/tasks`,
 `/static/`, `/v1/`) by asking the page to fetch them from Funnel with
@@ -113,9 +133,9 @@ The build trims each part of the machine:
   release. Without the tag, Funnel builds and behaves as before. With the
   slim Funnel, nf-ga4gh's TES conformance suite (`tests/tes-conformance`)
   passes in full.
-- **System.** Only `bash` is added to Alpine, because Nextflow's task
-  scripts need it. BusyBox's `unshare` and `mount` are enough for
-  `nocontainer`.
+- **System.** `bash` is added to Alpine, because Nextflow's task scripts
+  need it, and `curl`, `jq` and `tmux` for visitors (2.4 MiB of the
+  download). BusyBox's `unshare` and `mount` are enough for `nocontainer`.
 
 These are the measurements from 18 December 2026: 4 CPUs and 2 GiB of guest
 memory, on a 4-core cloud machine. The browser figures are from headless
@@ -285,7 +305,7 @@ things:
   | `nextflow run hello.nf` in Node | 40 s | 69 s |
   | The same in the browser | 44–48 s | 76 s |
 - **Range requests.** The Alpine image (4 MB) is read in pieces.
-- **The download size.** The snapshot is about 89 MiB, in zstd-compressed
+- **The download size.** The snapshot is about 91 MiB, in zstd-compressed
   parts of about 11 MB or less (GitHub refuses files over 100 MB). Serve the
   `.zst` files as they are, without a `Content-Encoding` header: the page
   decompresses them itself. Each visit downloads all of it, so mind the

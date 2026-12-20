@@ -4,73 +4,113 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>nf-ga4gh in your browser</title>
+  <meta name="description" content="Nextflow, the nf-ga4gh plugin and a GA4GH TES server, running in your browser.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="xterm/xterm.css">
   <link rel="stylesheet" href="style.css">
   <script>
-    // the theme before the first paint: ?theme=light or dark, else the last one
-    // picked, else dark
+    // before the first paint: the theme (?theme=light or dark, else the last
+    // one picked, else dark) and whether the dashboard panel is hidden
     document.documentElement.dataset.theme =
       (new URLSearchParams(location.search).get("theme") || localStorage.getItem("theme")) === "light" ? "light" : "dark";
+    if (localStorage.getItem("panel") === "hidden") document.documentElement.dataset.panel = "hidden";
   </script>
 </head>
 <body>
-  <header>
-    <button id="theme" type="button" aria-pressed="false">Light theme</button>
-    <h1>nf-ga4gh in your browser</h1>
-    <p>
-      A Linux machine running in WebAssembly, with
-      <a href="https://www.nextflow.io/">Nextflow</a>, the
-      <a href="https://github.com/nextflow-io/nf-ga4gh">nf-ga4gh</a> plugin and
-      <a href="https://github.com/ohsu-comp-bio/funnel">Funnel</a>, a
-      <a href="https://ga4gh.github.io/task-execution-schemas/">GA4GH TES</a> server.
-      Nextflow sends each task to Funnel over the TES API. Nothing leaves this tab.
-    </p>
-  </header>
-
-  <main>
-    <section id="machine">
-      <div class="toolbar">
-        <button id="run-hello" type="button" disabled>Run hello.nf</button>
-        <button id="show-hello" type="button" disabled>Show hello.nf</button>
-        <button id="list-tasks" type="button" disabled>List TES tasks</button>
-        <span id="ready" class="hint"></span>
-      </div>
-      <div class="panes">
-        <div class="term-box">
-          <div id="terminal" class="waiting" aria-label="Terminal"></div>
-          <!-- over the terminal until the machine has started -->
-          <div id="loading">
-            <section id="status" aria-live="polite">
-              <p id="status-text">Checking your browser…</p>
-              <progress id="progress" max="1" value="0" hidden></progress>
-            </section>
-          </div>
+  <main class="panes" id="panes">
+    <section class="term-box" aria-label="Terminal">
+      <!-- the controls, over the top of the terminal -->
+      <header class="bar">
+        <h1>nf-ga4gh <span>in your browser</span></h1>
+        <div class="actions">
+          <button id="run-hello" class="primary" type="button" disabled title="Type nextflow run hello.nf">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span class="label">Run hello.nf</span></button>
+          <button id="show-hello" type="button" disabled title="Type cat hello.nf">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#file-code"/></svg><span class="label">Show hello.nf</span></button>
+          <button id="list-tasks" type="button" disabled title="Ask Funnel for its tasks over the TES API">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg><span class="label">List TES tasks</span></button>
+          <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
+          <span class="sep" aria-hidden="true"></span>
+          <button id="about-open" class="icon-only" type="button" aria-label="About this demo" title="About this demo">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#info-circle"/></svg></button>
+          <button id="theme" class="icon-only" type="button" aria-label="Switch to the light theme" title="Switch to the light theme">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#sun"/></svg></button>
+          <button id="panel" class="icon-only" type="button" aria-controls="tasks" aria-expanded="true"
+            aria-label="Hide the dashboard panel" title="Hide the dashboard panel">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#layout-sidebar-right-collapse"/></svg></button>
         </div>
-        <aside id="tasks" aria-labelledby="tasks-title">
-          <h2 id="tasks-title">Funnel dashboard</h2>
-          <p class="hint">Funnel's own web dashboard, from Funnel in the VM. Click a task for its details and logs.</p>
-          <div id="dashboard-box">
-            <iframe id="dashboard" title="Funnel dashboard"></iframe>
-            <p id="dashboard-wait">Funnel's dashboard appears here once the machine has started.</p>
-          </div>
-          <div id="tasks-table" hidden>
-            <table>
-              <thead><tr><th scope="col">Task</th><th scope="col">Name</th><th scope="col">State</th></tr></thead>
-              <tbody id="tasks-body"><tr><td colspan="3">No tasks yet</td></tr></tbody>
-            </table>
-          </div>
-        </aside>
+      </header>
+
+      <div id="terminal" class="waiting"></div>
+
+      <!-- over the terminal until the machine has started -->
+      <div id="loading">
+        <div id="status" aria-live="polite">
+          <p id="status-text">Checking your browser…</p>
+          <progress id="progress" max="1" value="0" hidden></progress>
+        </div>
       </div>
+
+      <p id="toast" role="status" hidden></p>
     </section>
+
+    <div id="splitter" role="separator" aria-orientation="vertical" aria-controls="tasks" tabindex="0"
+      aria-label="Resize the dashboard panel" title="Drag to resize; double-click to reset"></div>
+
+    <aside id="tasks" aria-label="Funnel dashboard">
+      <div class="pane-actions">
+        <a id="dashboard-tab" class="icon-button" href="/tasks" target="_blank" rel="noopener" hidden
+          aria-label="Open the dashboard in a new tab" title="Open the dashboard in a new tab">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg></a>
+        <button id="panel-close" class="icon-button" type="button" aria-controls="tasks"
+          aria-label="Hide the dashboard panel" title="Hide the dashboard panel">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      </div>
+      <div id="dashboard-box">
+        <iframe id="dashboard" title="Funnel dashboard"></iframe>
+        <p id="dashboard-wait">Funnel's dashboard appears here once the machine has started.</p>
+      </div>
+      <div id="tasks-table" hidden>
+        <h2>TES tasks</h2>
+        <p class="hint">What Funnel reports at <code>GET /v1/tasks</code>, refreshed every second.</p>
+        <table>
+          <thead><tr><th scope="col">Task</th><th scope="col">Name</th><th scope="col">State</th></tr></thead>
+          <tbody id="tasks-body"><tr><td colspan="3">No tasks yet</td></tr></tbody>
+        </table>
+      </div>
+    </aside>
   </main>
 
-  <footer>
+  <dialog id="about" aria-labelledby="about-title">
+    <form method="dialog" class="dialog-close">
+      <button class="icon-button" aria-label="Close" title="Close">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+    </form>
+    <h2 id="about-title">nf-ga4gh in your browser</h2>
     <p>
-      Runs on <a href="https://github.com/pithings/unkernel">unkernel</a>.
-      The machine is a saved snapshot: built by <code>demo/unkernel/build.mjs</code> in the
-      nf-ga4gh repository, it restores in a few seconds once downloaded.
+      A Linux machine running in WebAssembly, with
+      <a href="https://www.nextflow.io/" target="_blank" rel="noopener">Nextflow</a>, the
+      <a href="https://github.com/nextflow-io/nf-ga4gh" target="_blank" rel="noopener">nf-ga4gh</a> plugin and
+      <a href="https://github.com/ohsu-comp-bio/funnel" target="_blank" rel="noopener">Funnel</a>, a
+      <a href="https://ga4gh.github.io/task-execution-schemas/" target="_blank" rel="noopener">GA4GH TES</a> server.
+      Nextflow sends each task to Funnel over the TES API. Nothing leaves this tab.
     </p>
-  </footer>
+    <h3>Things to try</h3>
+    <ul>
+      <li><code>nextflow run hello.nf</code>, then click a task in the dashboard for its details.</li>
+      <li><code>curl -s localhost:8000/v1/tasks | jq</code>: the TES API by hand.</li>
+      <li><code>tmux</code>, then <kbd>Ctrl-b</kbd> <kbd>%</kbd> to split the terminal,
+        and <kbd>Ctrl-b</kbd> and an arrow key to move between panes.</li>
+      <li><code>vi hello.nf</code> to change the pipeline.</li>
+    </ul>
+    <p class="hint">
+      Runs on <a href="https://github.com/pithings/unkernel" target="_blank" rel="noopener">unkernel</a>.
+      The machine is a saved snapshot: built by <code>demo/unkernel/build.mjs</code> in the
+      nf-ga4gh repository, it restores in a few seconds once downloaded. Icons from
+      <a href="https://tabler.io/icons" target="_blank" rel="noopener">Tabler</a>.
+    </p>
+  </dialog>
 
   <script type="module" src="main.js"></script>
 </body>

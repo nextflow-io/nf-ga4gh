@@ -8,12 +8,15 @@
   --accent: #4cc38a;    /* filled buttons, focus rings */
   --accent-fg: #0b1f16; /* text on --accent */
   --link: var(--accent); /* links and accent-coloured text */
-  --heading: var(--fg);
   --term: #1e1e1e;
   --term-fg: #e6e8eb;
+  --bar-fg: #e6e8eb;    /* the controls over the terminal */
+  --bar-line: rgb(255 255 255 / .16);
+  --bar-hover: rgb(255 255 255 / .1);
   --radius: 6px;
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --heading-font: var(--font);
+  --panel: 42%;         /* the dashboard panel's width, as the splitter sets it */
   font-family: var(--font);
   line-height: 1.5;
 }
@@ -26,63 +29,131 @@
   --bg: #fff; --fg: #160f26; --muted: #545555; --line: #e3e3e6;
   --accent: #0dc09d; --accent-fg: #160f26; --link: #087f68;
   --term: #160f26; --term-fg: #f7f7f7; --radius: 4px;
+  --bar-fg: #f7f7f7;
   --font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --heading-font: Degular, Inter, system-ui, sans-serif;
 }
-/* Seqera's dark secondary buttons */
-:root[data-theme="light"] .toolbar button:not(:first-child) { background: var(--fg); border-color: var(--fg); color: #fff; }
 
 * { box-sizing: border-box; }
-body { margin: 0 auto; max-width: 1600px; padding: 1.5rem; background: var(--bg); color: var(--fg); }
-h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
-h1, h2 { font-family: var(--heading-font); color: var(--heading); }
-h2 { margin: 0; font-size: 1rem; }
-header p, footer p, .hint { color: var(--muted); max-width: 70ch; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); overflow: hidden; }
 a { color: var(--link); }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+kbd { padding: 0 .3em; border: 1px solid var(--line); border-radius: 3px; }
+.hint { color: var(--muted); }
+.icon { width: 1.15em; height: 1.15em; flex: none; }
+.icon-only .icon, .icon-button .icon { width: 1.25rem; height: 1.25rem; }
+
+button, .icon-button {
+  display: inline-flex; align-items: center; gap: .4rem;
+  font: inherit; font-size: .85rem; padding: .3rem .7rem; border-radius: var(--radius); cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--fg); text-decoration: none;
+}
+button:disabled { opacity: .45; cursor: progress; }
+button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.icon-only, .icon-button { padding: .35rem; }
+
+/* The whole window: the terminal, the splitter, and the dashboard panel */
+.panes {
+  display: grid; height: 100vh; height: 100dvh;
+  grid-template-columns: minmax(20rem, 1fr) 6px minmax(16rem, var(--panel));
+}
+:root[data-panel="hidden"] .panes { grid-template-columns: 1fr; }
+:root[data-panel="hidden"] #splitter, :root[data-panel="hidden"] #tasks { display: none; }
+
+/* The terminal, with its controls over the top */
+.term-box { position: relative; min-width: 0; background: var(--term); container-type: inline-size; }
+/* offsets, not padding: xterm's fit addon counts rows from its box's full height */
+#terminal { position: absolute; inset: 3.25rem .5rem .5rem .75rem; }
+.bar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+  display: flex; align-items: center; gap: .75rem; padding: .5rem .6rem .5rem .9rem;
+  color: var(--bar-fg);
+  background: linear-gradient(var(--term) 70%, transparent);
+}
+.bar h1 { margin: 0; font: 600 .95rem var(--heading-font); white-space: nowrap; }
+.bar h1 span { font-weight: 400; opacity: .7; }
+.actions { display: flex; align-items: center; gap: .35rem; margin-left: auto; }
+.bar button { white-space: nowrap; }
+.bar button { color: var(--bar-fg); border-color: var(--bar-line); background: transparent; }
+.bar button:not(:disabled):hover { background: var(--bar-hover); }
+.bar button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.bar button.primary:not(:disabled):hover { filter: brightness(1.08); background: var(--accent); }
+.sep { width: 1px; align-self: stretch; margin: .2rem .2rem; background: var(--bar-line); }
+/* a narrower terminal: a shorter title, then icons without their labels */
+@container (max-width: 900px) { .bar h1 span { display: none; } }
+@container (max-width: 760px) { .bar .label { display: none; } .bar button { padding: .35rem; } .bar button.primary { padding: .35rem .5rem; } }
+@container (max-width: 400px) { .bar h1 { display: none; } }
+
+/* Greyed out, under the download's progress, until the machine has started */
+#terminal.waiting { filter: grayscale(1); pointer-events: none; }
+#loading {
+  position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
+  padding: 1.5rem; text-align: center; color: var(--term-fg); background: rgb(128 128 128 / .3);
+}
+#loading[hidden] { display: none; }
 #status-text { margin: 0 0 .75rem; }
 #status.error #status-text { color: #ff8a80; }
 progress { width: min(100%, 24rem); height: .75rem; }
-.toolbar { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
-button {
-  font: inherit; padding: .4rem .9rem; border-radius: var(--radius); cursor: pointer;
-  border: 1px solid var(--line); background: transparent; color: var(--fg);
+
+/* "Ready in 3 s", for a few seconds, at the bottom of the terminal */
+#toast {
+  position: absolute; z-index: 2; left: 50%; bottom: 1rem; transform: translateX(-50%);
+  margin: 0; padding: .45rem .9rem; border-radius: 1.2rem; font-size: .85rem; text-align: center;
+  width: max-content; max-width: calc(100% - 2rem);
+  background: var(--accent); color: var(--accent-fg); box-shadow: 0 4px 16px rgb(0 0 0 / .3);
+  transition: opacity .4s;
 }
-.toolbar button:first-child { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-button:disabled { opacity: .5; cursor: progress; }
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
-@media (max-width: 1100px) { .panes { grid-template-columns: 1fr; } }
-/* The terminal, greyed out under the download's progress until the machine has started */
-.term-box { position: relative; }
-#terminal.waiting { filter: grayscale(1); pointer-events: none; }
-#loading {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  padding: 1.5rem; text-align: center; color: var(--term-fg);
-  background: rgb(128 128 128 / .3); border-radius: var(--radius);
-}
-#loading[hidden] { display: none; }
-#ready { align-self: center; margin: 0 0 0 .25rem; }
-#terminal { height: 28rem; padding: .5rem; border-radius: var(--radius); background: var(--term); }
-#tasks { border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem; display: flex; flex-direction: column; height: 28rem; }
-#tasks-table { overflow: auto; }
-/* the dashboard, drawn at 80% to fit beside the terminal */
-#dashboard-box { flex: 1; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+#toast.fading { opacity: 0; }
+
+/* The splitter: drag it, or use the arrow keys, to resize the panel */
+#splitter { cursor: col-resize; background: var(--line); touch-action: none; }
+#splitter:hover, #splitter.dragging { background: var(--accent); }
+.resizing, .resizing * { cursor: col-resize !important; user-select: none; }
+.resizing iframe { pointer-events: none; }
+
+/* The dashboard panel, with its own controls in its top right corner */
+#tasks { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+.pane-actions { position: absolute; z-index: 2; top: .55rem; right: .6rem; display: flex; gap: .35rem; }
+.pane-actions .icon-button { background: rgb(0 0 0 / .55); color: #fff; border-color: transparent; }
+.pane-actions .icon-button:hover { background: rgb(0 0 0 / .75); }
+.pane-actions [hidden] { display: none; }
+/* the dashboard, drawn at 80% so more of it fits */
+#dashboard-box { flex: 1; position: relative; overflow: hidden; background: #fff; }
 #dashboard-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 1.5rem; text-align: center; color: #59636e; }
 #dashboard-wait[hidden] { display: none; }
 #dashboard { position: absolute; inset: 0; width: 125%; height: 125%; border: 0; transform: scale(.8); transform-origin: 0 0; }
 /* the dashboard has only light colours: invert them on the dark theme */
-
 :root:not([data-theme="light"]) #dashboard-box { filter: invert(.9) hue-rotate(180deg); }
-#tasks .hint { font-size: .85rem; margin: .25rem 0 .5rem; }
+#dashboard-box[hidden] { display: none; }
+
+/* Where the dashboard can't be shown: a table of tasks */
+#tasks-table { padding: .9rem; overflow: auto; }
+#tasks-table h2 { margin: 0; font-size: 1rem; }
+#tasks-table .hint { font-size: .85rem; margin: .25rem 0 .5rem; }
 table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 th, td { text-align: left; padding: .3rem .25rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 .state-COMPLETE { color: var(--link); }
 .state-EXECUTOR_ERROR, .state-SYSTEM_ERROR { color: #c62828; }
-footer { margin-top: 2rem; font-size: .9rem; }
 
-/* The light and dark toggle */
-header { position: relative; }
-#theme { position: absolute; top: 0; right: 0; font-size: .85rem; padding: .25rem .7rem; }
-@media (max-width: 640px) { #theme { position: static; margin-bottom: .5rem; } }
+/* Narrow windows: the panel goes under the terminal */
+@media (max-width: 760px) {
+  .panes { grid-template-columns: 1fr; grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+  #splitter { display: none; }
+  :root[data-panel="hidden"] .panes { grid-template-rows: 1fr; }
+}
+
+/* About this demo */
+dialog {
+  max-width: min(36rem, calc(100vw - 2rem)); padding: 1.5rem 1.75rem; border: 1px solid var(--line);
+  border-radius: calc(var(--radius) * 2); background: var(--bg); color: var(--fg); box-shadow: 0 16px 48px rgb(0 0 0 / .4);
+}
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog h2 { margin: 0 2rem .75rem 0; font: 600 1.25rem var(--heading-font); }
+dialog h3 { margin: 1.25rem 0 .25rem; font-size: 1rem; }
+dialog ul { margin: 0; padding-left: 1.2rem; }
+dialog li { margin: .3rem 0; }
+dialog .hint { font-size: .85rem; margin-bottom: 0; }
+.dialog-close { position: absolute; top: .75rem; right: .75rem; margin: 0; }
+.dialog-close .icon-button { border-color: transparent; }

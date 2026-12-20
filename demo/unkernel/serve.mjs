@@ -24,7 +24,7 @@ const { values: args } = parseArgs({
 const root = resolve(args.dir);
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript",
-  ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm",
+  ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml",
   ".gz": "application/octet-stream", ".erofs": "application/octet-stream",
 };
 
