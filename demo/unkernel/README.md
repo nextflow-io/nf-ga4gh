@@ -77,6 +77,8 @@ downloads, the terminal is greyed out under the progress. Then:
   soon as the machine has started. Esc or a click outside it closes it.
 - Commands from the buttons and the guide are typed only at the shell's
   prompt: one clicked while another runs waits for it to finish.
+- The A− and A+ buttons change the terminal's text size, from 15 px to
+  start with (10 to 28; `?font=18` sets it from the URL).
 - The sun and moon button switches between the dark theme (the default) and
   a light one after the Seqera site: its colours and shapes, but no logos and
   no web fonts. `?theme=light` (or `dark`) picks one from the URL.
@@ -86,7 +88,8 @@ downloads, the terminal is greyed out under the progress. Then:
 - Links in the terminal open in a new tab, and the dashboard has a button to
   open it in a tab of its own.
 
-The page remembers the theme, the panel's width and whether it is hidden.
+The page remembers the text size, the theme, the panel's width and whether
+it is hidden.
 The icons are [Tabler](https://tabler.io/icons)'s (MIT), from the
 `@tabler/icons` package: `site.mjs` writes the ones the page uses to
 `icons.svg`.

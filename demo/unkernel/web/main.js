@@ -198,6 +198,38 @@ function setUpPanel() {
   });
 }
 
+// The terminal's text size: 15 px to start with, 10 to 28 with the buttons
+// (or ?font=N in the URL); the page remembers it.
+const FONT = { default: 15, min: 10, max: 28 };
+
+function fontSize() {
+  const asked = Number(new URLSearchParams(location.search).get("font") || localStorage.getItem("fontSize"));
+  return asked >= FONT.min && asked <= FONT.max ? asked : FONT.default;
+}
+
+function setUpFontSize(fit) {
+  const show = () => {
+    const size = term.options.fontSize;
+    $("font-smaller").disabled = size <= FONT.min;
+    $("font-larger").disabled = size >= FONT.max;
+    for (const [id, word] of [["font-smaller", "Smaller"], ["font-larger", "Larger"]]) {
+      setLabel($(id), `${word} terminal text (now ${size} px)`);
+    }
+  };
+  const change = (by) => {
+    const size = Math.min(FONT.max, Math.max(FONT.min, term.options.fontSize + by));
+    term.options.fontSize = size;
+    if (size === FONT.default) localStorage.removeItem("fontSize");
+    else localStorage.setItem("fontSize", String(size));
+    fit.fit(); // the same box holds more or fewer rows and columns now
+    show();
+    term.focus();
+  };
+  $("font-smaller").onclick = () => change(-1);
+  $("font-larger").onclick = () => change(+1);
+  show();
+}
+
 // "About this demo", and a short message at the bottom of the terminal.
 // Opens on load unless "Don't show this when the page opens" was ticked.
 // Esc closes it (the browser does that for a modal dialog), as do the × and
@@ -329,7 +361,7 @@ async function main() {
   const dashboardReady = setUpDashboard(worker);
 
   // The terminal shows at once, greyed out, with the download's progress over it.
-  term = new Terminal({ fontSize: 13, cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme() });
+  term = new Terminal({ fontSize: fontSize(), cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme() });
   const fit = new FitAddon();
   term.loadAddon(fit);
   // links in the terminal open in a new tab (Funnel's localhost:8000 ones don't
@@ -339,6 +371,7 @@ async function main() {
   }));
   term.open($("terminal"));
   fit.fit();
+  setUpFontSize(fit);
   // the terminal follows its box: the window, the splitter, the panel hidden or shown
   new ResizeObserver(() => fit.fit()).observe($("terminal"));
 
