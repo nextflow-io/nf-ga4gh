@@ -6,6 +6,8 @@ This plugin implements the support for GA4GH APIs for Nextflow.
 
 It currently supports the [Task Execution Service (TES) API](https://github.com/ga4gh/task-execution-schemas) and the [Data Repository Service (DRS) API](https://github.com/ga4gh/data-repository-service-schemas).
 
+![nf-ga4gh architecture: Nextflow loads the plugin, whose TES executor sends each task to a TES server and whose DRS file system resolves drs:// paths through a DRS server; tasks read and write a shared work directory](assets/architecture.svg)
+
 The [Task Execution Schema](https://github.com/ga4gh/task-execution-schemas) (TES) project by the [GA4GH](https://www.ga4gh.org) standardization initiative is an effort to define a standardized schema and API for describing batch execution tasks in a portable manner.
 
 The [Data Repository Service](https://github.com/ga4gh/data-repository-service-schemas) (DRS) API by the [GA4GH](https://www.ga4gh.org) standardization initiative provides a generic interface for retrieving scientific data objects (genomic files, etc.) via a persistent, resolvable identifier, regardless of which repository hosts them.

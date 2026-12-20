@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 730" width="800" height="730" role="img" aria-labelledby="title desc">
+  <title id="title">How nf-ga4gh fits together</title>
+  <desc id="desc">Nextflow, on a laptop, an HPC login node or a CI runner, loads the nf-ga4gh plugin. Its TES executor turns each Nextflow task into a GA4GH TES task, with the command, container, resources, inputs, outputs and output glob patterns, submits it to a TES server such as Funnel, TESK or Poiesis over the TES API, and polls its state. Its DRS file system lets drs:// paths be process inputs and outputs, resolved over the DRS API from a DRS server such as Syfon, or passed to the TES server as they are. The TES server runs each task in its container and reads and writes the task's files in a shared work directory, such as S3, Azure Blob Storage or a shared file system, which Nextflow reads and writes too.</desc>
+  <style>
+    svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
+    @media (prefers-color-scheme: dark) { svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; } }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: var(--text); }
+    .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .tag { font-size: 10.5px; font-weight: 600; letter-spacing: 1.2px; }
+    .title { font-size: 17px; font-weight: 600; }
+    .sub { font-size: 13px; fill: var(--muted); }
+    .small { font-size: 11.5px; fill: var(--muted); }
+    .card { fill: var(--card); stroke: var(--stroke); stroke-width: 1; }
+    .pill { fill: var(--pill); stroke: var(--pillstroke); stroke-width: 1; }
+    .module { fill: url(#module); stroke: var(--modstroke); stroke-width: 1; }
+    .wire { stroke: var(--line); stroke-width: 1.5; fill: none; }
+    .head { stroke: var(--line); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .shadow { flood-color: #0f172a; flood-opacity: var(--shadow); }
+    .mod1 { stop-color: var(--mod1); } .mod2 { stop-color: var(--mod2); }
+    .badge { stroke-width: 1; fill-opacity: 0.12; stroke-opacity: 0.45; }
+    .badge-text { font-size: 11.5px; font-weight: 600; }
+    text.green { fill: var(--green); } rect.green { fill: var(--green); stroke: var(--green); }
+    text.amber { fill: var(--amber); } rect.amber { fill: var(--amber); stroke: var(--amber); }
+    text.blue { fill: var(--blue); } rect.blue { fill: var(--blue); stroke: var(--blue); }
+    .dot { fill: var(--dot); }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
+  </style>
+  <defs>
+    <filter id="shadow" x="-5%" y="-10%" width="110%" height="130%">
+      <feDropShadow class="shadow" dx="0" dy="1" stdDeviation="2"/>
+    </filter>
+    <linearGradient id="module" x1="0" y1="0" x2="1" y2="1">
+      <stop class="mod1" offset="0"/><stop class="mod2" offset="1"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M1,1 L9,5 L1,9"/>
+    </marker>
+  </defs>
+  <!-- Your machine -->
+  <rect class="card" x="40" y="20" width="720" height="104" rx="14" filter="url(#shadow)"/>
+  <text class="tag blue" x="400.0" y="48" text-anchor="middle">YOUR MACHINE: LAPTOP, HPC LOGIN NODE, CI</text>
+  <text class="title" x="400.0" y="72" text-anchor="middle">Nextflow</text>
+  <rect class="pill" x="111.8" y="86" width="156.0" height="26" rx="13.0"/>
+  <text class="small" x="189.8" y="103" text-anchor="middle">nextflow run main.nf</text>
+  <rect class="pill" x="275.8" y="86" width="182.0" height="26" rx="13.0"/>
+  <text class="small" x="366.8" y="103" text-anchor="middle">process.executor = 'tes'</text>
+  <rect class="pill" x="465.8" y="86" width="104.0" height="26" rx="13.0"/>
+  <text class="small" x="517.8" y="103" text-anchor="middle">tes.endpoint</text>
+  <rect class="pill" x="577.8" y="86" width="110.5" height="26" rx="13.0"/>
+  <text class="small" x="633.0" y="103" text-anchor="middle">drs:// inputs</text>
+
+  <!-- The nf-ga4gh plugin -->
+  <path class="wire" d="M400,126 L400,160" marker-end="url(#arrow)"/>
+  <rect class="pill" x="337.0" y="133" width="126.0" height="22" rx="11"/>
+  <text class="small" x="400.0" y="148" text-anchor="middle">loads the plugin</text>
+  <rect class="module" x="40" y="164" width="720" height="238" rx="16"/>
+  <text class="title mono" x="64" y="198" font-size="16">nf-ga4gh</text>
+  <text class="sub" x="736" y="198" text-anchor="end">a Nextflow plugin for GA4GH APIs</text>
+  <rect class="card" x="64" y="220" width="400" height="160" rx="12" filter="url(#shadow)"/>
+  <text class="tag green" x="84" y="248">TES EXECUTOR</text>
+  <rect class="badge green" x="378" y="233" width="70" height="22" rx="11"/>
+  <text class="badge-text green" x="413.0" y="248" text-anchor="middle">TES 1.1</text>
+  <text class="title" x="84" y="272" font-size="15">Each Nextflow task becomes a TES task</text>
+  <text class="sub" x="84" y="298">command, container, CPUs, memory and disk</text>
+  <text class="sub" x="84" y="318">inputs, outputs and output glob patterns</text>
+  <text class="sub" x="84" y="338">polls each task's state, cancels on Ctrl-C</text>
+  <text class="sub" x="84" y="358">basic, API key or OAuth authentication</text>
+  <rect class="card" x="488" y="220" width="248" height="160" rx="12" filter="url(#shadow)"/>
+  <text class="tag amber" x="508" y="248">DRS FILE SYSTEM</text>
+  <text class="title mono" x="508" y="272" font-size="15">drs:// paths</text>
+  <text class="sub" x="508" y="298">as process inputs and</text>
+  <text class="sub" x="508" y="318">outputs, resolved over</text>
+  <text class="sub" x="508" y="338">the DRS API, or passed</text>
+  <text class="sub" x="508" y="358">to the TES server as-is</text>
+
+  <!-- GA4GH servers -->
+  <path class="wire" d="M264.0,382 L264.0,446" marker-end="url(#arrow)"/>
+  <rect class="pill" x="230.2" y="415.0" width="67.5" height="22" rx="11"/>
+  <text class="small" x="264.0" y="430.0" text-anchor="middle">TES API</text>
+  <path class="wire" d="M612.0,382 L612.0,446" marker-end="url(#arrow)"/>
+  <rect class="pill" x="578.2" y="415.0" width="67.5" height="22" rx="11"/>
+  <text class="small" x="612.0" y="430.0" text-anchor="middle">DRS API</text>
+  <rect class="card" x="40" y="450" width="424" height="112" rx="14" filter="url(#shadow)"/>
+  <text class="tag green" x="64" y="478">TES SERVER</text>
+  <text class="title" x="64" y="502" font-size="15">Runs each task in its container</text>
+  <rect class="pill" x="74.2" y="518" width="65.0" height="26" rx="13.0"/>
+  <text class="small" x="106.8" y="535" text-anchor="middle">Funnel</text>
+  <rect class="pill" x="147.2" y="518" width="52.0" height="26" rx="13.0"/>
+  <text class="small" x="173.2" y="535" text-anchor="middle">TESK</text>
+  <rect class="pill" x="207.2" y="518" width="71.5" height="26" rx="13.0"/>
+  <text class="small" x="243.0" y="535" text-anchor="middle">Poiesis</text>
+  <rect class="pill" x="286.8" y="518" width="143.0" height="26" rx="13.0"/>
+  <text class="small" x="358.2" y="535" text-anchor="middle">any TES 1.1 server</text>
+  <rect class="card" x="488" y="450" width="272" height="112" rx="14" filter="url(#shadow)"/>
+  <text class="tag amber" x="512" y="478">DRS SERVER</text>
+  <text class="title" x="512" y="502" font-size="15">Data objects by ID</text>
+  <rect class="pill" x="532.2" y="518" width="58.5" height="26" rx="13.0"/>
+  <text class="small" x="561.5" y="535" text-anchor="middle">Syfon</text>
+  <rect class="pill" x="598.8" y="518" width="117.0" height="26" rx="13.0"/>
+  <text class="small" x="657.2" y="535" text-anchor="middle">any DRS server</text>
+
+  <!-- The shared work directory -->
+  <path class="wire" d="M264.0,564 L264.0,606" marker-end="url(#arrow)"/>
+  <rect class="pill" x="220.5" y="575.0" width="87.0" height="22" rx="11"/>
+  <text class="small" x="264.0" y="590.0" text-anchor="middle">task files</text>
+  <rect class="card" x="40" y="610" width="720" height="100" rx="14" filter="url(#shadow)"/>
+  <text class="tag blue" x="400.0" y="638" text-anchor="middle">SHARED WORK DIRECTORY</text>
+  <text class="title" x="400.0" y="662" text-anchor="middle" font-size="15">Nextflow and the TES server both read and write it</text>
+  <rect class="pill" x="223.0" y="674" width="39.0" height="26" rx="13.0"/>
+  <text class="small" x="242.5" y="691" text-anchor="middle">S3</text>
+  <rect class="pill" x="270.0" y="674" width="143.0" height="26" rx="13.0"/>
+  <text class="small" x="341.5" y="691" text-anchor="middle">Azure Blob Storage</text>
+  <rect class="pill" x="421.0" y="674" width="156.0" height="26" rx="13.0"/>
+  <text class="small" x="499.0" y="691" text-anchor="middle">a shared file system</text>
+
+  <!-- flow -->
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M400,126 L400,164" keyPoints="0;0;1;1" keyTimes="0;0.02;0.14;1" calcMode="linear" dur="5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.02;0.14" calcMode="discrete" dur="5s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M264.0,380 L264.0,450" keyPoints="0;0;1;1" keyTimes="0;0.25;0.4;1" calcMode="linear" dur="5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.25;0.4" calcMode="discrete" dur="5s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M612.0,380 L612.0,450" keyPoints="0;0;1;1" keyTimes="0;0.25;0.4;1" calcMode="linear" dur="5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.25;0.4" calcMode="discrete" dur="5s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M264.0,562 L264.0,610" keyPoints="0;0;1;1" keyTimes="0;0.55;0.7;1" calcMode="linear" dur="5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.55;0.7" calcMode="discrete" dur="5s" repeatCount="indefinite"/></g>
+</svg>
