@@ -24,6 +24,7 @@ if (!existsSync(join(out, "demo.json")) || !existsSync(join(out, "demo.snap.zst"
 await rm(site, { recursive: true, force: true });
 await mkdir(join(site, "xterm"), { recursive: true });
 await cp(join(here, "web"), site, { recursive: true });
+await cp(join(here, "architecture.svg"), join(site, "architecture.svg")); // for the About dialog
 await cp(join(mods, "unkernel/dist"), join(site, "unkernel"), { recursive: true });
 await cp(join(mods, "@xterm/xterm/lib/xterm.mjs"), join(site, "xterm/xterm.mjs"));
 await cp(join(mods, "@xterm/xterm/css/xterm.css"), join(site, "xterm/xterm.css"));

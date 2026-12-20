@@ -72,14 +72,17 @@ The page fills the window: the terminal on the left, Funnel's dashboard on
 the right, and the controls over the top of the terminal. While the machine
 downloads, the terminal is greyed out under the progress. Then:
 
-- **Run hello.nf**, **Run drs.nf**, **Show hello.nf** and **List TES tasks**
+- **Run hello.nf**, **Show hello.nf**, **Run drs.nf** and **List TES tasks**
   type a command into the terminal; **Stop** sends Ctrl-C.
 - The panel beside the terminal has two tabs: **TES tasks** (Funnel's
   dashboard) and **DRS objects** (what `drs-lite` serves, with a count).
-- A short guide to the demo opens with the page (unless "Don't show this
-  when the page opens" is ticked), and the info button opens it again. Its
-  commands are links: a click closes it and runs the command, at once or as
-  soon as the machine has started. Esc or a click outside it closes it.
+- A short guide opens with the page (unless "Don't show this when the page
+  opens" is ticked), and the info button opens it again. It leads with two
+  buttons, **Run hello.nf** and **Run drs.nf**, which close it and run their
+  command, at once or as soon as the machine has started. **More to try**
+  (the APIs by hand, `vi`, `tmux`) and **How it works** (with
+  `architecture.svg`, inlined so it follows the page's theme) are folded
+  away. Esc or a click outside it closes it.
 - Commands from the buttons and the guide are typed only at the shell's
   prompt: one clicked while another runs waits for it to finish.
 - `exit` or Ctrl-D starts a new shell in the same terminal; the machine,

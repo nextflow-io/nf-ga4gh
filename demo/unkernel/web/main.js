@@ -319,12 +319,28 @@ function setUpAbout() {
   about.addEventListener("click", (e) => {
     if (e.target === about) about.close();
   });
-  for (const link of about.querySelectorAll("button.cmd")) {
+  for (const link of about.querySelectorAll("[data-cmd]")) {
     link.addEventListener("click", () => {
       about.close();
       run(link.dataset.cmd);
     });
   }
+  // the diagram goes in inline, not as an <img>, so it follows the page's
+  // theme rather than the system's; fetched the first time it is shown
+  $("how").addEventListener("toggle", async () => {
+    const box = $("diagram");
+    if (!$("how").open || box.childElementCount) return;
+    try {
+      const res = await fetch("architecture.svg");
+      if (!res.ok) throw new Error(res.statusText);
+      box.innerHTML = await res.text();
+      const svg = box.querySelector("svg");
+      svg.removeAttribute("width");
+      svg.removeAttribute("height");
+    } catch {
+      box.textContent = "The diagram could not be loaded.";
+    }
+  });
   skip.checked = localStorage.getItem("about") === "skip";
   skip.onchange = () => {
     if (skip.checked) localStorage.setItem("about", "skip");

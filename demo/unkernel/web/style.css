@@ -175,7 +175,7 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 /* About this demo: a click on the backdrop (the dialog element outside
    .dialog-body) closes it */
 dialog {
-  max-width: min(38rem, calc(100vw - 2rem)); padding: 0; border: 1px solid var(--line);
+  width: min(42rem, calc(100vw - 2rem)); max-width: none; padding: 0; border: 1px solid var(--line);
   border-radius: calc(var(--radius) * 2); background: var(--bg); color: var(--fg); box-shadow: 0 16px 48px rgb(0 0 0 / .4);
 }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
@@ -196,6 +196,30 @@ button.cmd {
 button.cmd code { color: inherit; }
 button.cmd:hover { text-decoration-thickness: 2px; }
 #about-status:empty { display: none; }
+dialog .lead { margin: 0; color: var(--muted); }
+/* the two ways in: large buttons that run their command */
+.starts { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .5rem 0 .4rem; }
+button.start {
+  align-items: flex-start; gap: .6rem; padding: .7rem .8rem; text-align: left; font-size: .9rem;
+  border-color: var(--line); background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+button.start:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+button.start .icon { width: 1.3rem; height: 1.3rem; margin-top: .1rem; color: var(--accent); }
+button.start b { display: block; font-weight: 600; }
+button.start .hint { display: block; font-size: .8rem; line-height: 1.35; margin-top: .15rem; }
+@media (max-width: 520px) { .starts { grid-template-columns: 1fr; } }
+/* the rest, folded away */
+dialog details { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .6rem; }
+dialog summary { cursor: pointer; font-weight: 600; }
+dialog summary:hover { color: var(--link); }
+dialog details[open] > summary { margin-bottom: .4rem; }
+dialog details p { margin: .4rem 0; }
+.diagram { margin: .6rem 0 0; }
+.diagram figcaption { margin-top: .2rem; text-align: right; }
+#diagram svg { display: block; width: 100%; height: auto; }
+/* the diagram's own colours follow the system; make them follow the page */
+#diagram svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
+:root:not([data-theme="light"]) #diagram svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }
 .dialog-foot {
   display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; justify-content: space-between;
   margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--line); font-size: .85rem;
@@ -205,3 +229,5 @@ button.cmd:hover { text-decoration-thickness: 2px; }
 .dialog-foot input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
 /* the dashboard's own tab only goes with the TES view */
 #tasks[data-view="drs"] #dashboard-tab { display: none; }
+/* the dialog opens with its heading focused, so Tab starts at the first button */
+#about-title:focus { outline: none; }
