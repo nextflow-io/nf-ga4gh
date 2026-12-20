@@ -580,7 +580,7 @@ async function main() {
   term.options.disableStdin = false;
   term.options.cursorBlink = true;
   for (const id of ["run-hello", "run-drs", "show-hello", "list-tasks", "stop"]) $(id).disabled = false;
-  if (!pending) toast(`Ready in ${seconds} s. Funnel is already running; try “Run hello.nf”.`);
+  if (!pending) toast(`Ready in ${seconds} s. Try “Run hello.nf” or “Run drs.nf”.`);
   $("about-status").textContent = `The machine is ready (${seconds} s).`;
   term.focus();
 
