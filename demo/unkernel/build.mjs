@@ -34,7 +34,7 @@ const cpus = Number(args.cpus);
 const memoryMiB = Number(args.memory);
 const assets = resolve(args.assets);
 const out = resolve(args.out);
-const missing = ["nextflow.jar", "nf-ga4gh.zip", "nf-ga4gh.version", "funnel"].filter((f) => !existsSync(join(assets, f)));
+const missing = ["nextflow.jar", "nf-ga4gh.zip", "nf-ga4gh.version", "funnel", "drs-lite"].filter((f) => !existsSync(join(assets, f)));
 if (missing.length) {
   console.error(`Missing from ${assets}: ${missing.join(", ")}. Run ./fetch-assets.sh first (and check that it finished).`);
   process.exit(1);
@@ -44,8 +44,8 @@ const pluginVersion = (await readFile(join(assets, "nf-ga4gh.version"), "utf8"))
 
 // Everything the guest needs, in one folder mounted at /host while building.
 const stage = await mkdtemp(join(tmpdir(), "nf-ga4gh-demo-"));
-for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel"]) await copyFile(join(assets, f), join(stage, f));
-for (const f of ["nextflow-slim", "nocontainer", "hello.nf", "tes.config", "funnel/funnel.yaml",
+for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel", "drs-lite"]) await copyFile(join(assets, f), join(stage, f));
+for (const f of ["nextflow-slim", "nocontainer", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "funnel/funnel.yaml",
   "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server"])
   await copyFile(join(here, f), join(stage, f.split("/").pop()));
 if (args.ca) await copyFile(resolve(args.ca), join(stage, "extra-ca.crt"));
@@ -108,7 +108,7 @@ du -sh /opt/jre /opt/nextflow/nextflow.jar`);
 await sh("install", `
 mkdir -p /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} /opt/demo
 install -m 755 /host/nextflow-slim /usr/local/bin/nextflow
-install -m 755 /host/funnel /host/nocontainer /host/nfwarm-server /usr/local/bin/
+install -m 755 /host/funnel /host/drs-lite /host/nocontainer /host/nfwarm-server /usr/local/bin/
 cp /host/client.sh /opt/nextflow/nfwarm-client.sh
 cp /host/funnel.yaml /opt/demo/
 cd /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} && unzip -q /host/nf-ga4gh.zip
@@ -116,13 +116,23 @@ cd /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} && unzip -q /host/nf-ga4
 cp /host/tes.config /opt/nextflow/home/config
 # the visitor's account owns Nextflow's home and CDS archive, which runs update
 chown -R user:user /opt/nextflow
-install -o user -g user -m 644 /host/hello.nf /home/user/
-du -sh /usr/local/bin/funnel /opt/nextflow/home/plugins`);
+install -o user -g user -m 644 /host/hello.nf /host/drs.nf /home/user/
+# drs-lite serves the files under ~/drs: an input to start with, and
+# whatever drs.nf publishes to ~/drs/results
+install -d -o user -g user /home/user/drs /home/user/drs/inputs /home/user/drs/results
+install -o user -g user -m 644 /host/sequences.fa /home/user/drs/inputs/
+du -sh /usr/local/bin/funnel /usr/local/bin/drs-lite /opt/nextflow/home/plugins`);
 
 await sh("funnel", `
 cd /opt/demo && (setsid funnel server run --config /opt/demo/funnel.yaml > /var/log/funnel.log 2>&1 &)
 for i in $(seq 1 60); do wget -q -O /dev/null http://localhost:8000/service-info 2>/dev/null && echo "Funnel is up" && exit 0; sleep 1; done
 tail /var/log/funnel.log; exit 1`);
+
+// the DRS server, as the visitor's account: it only reads their files
+await sh("drs", `
+(setsid drs-lite -root /home/user/drs -addr localhost:5000 > /tmp/drs-lite.log 2>&1 &)
+for i in $(seq 1 30); do wget -q -O - http://localhost:5000/ga4gh/drs/v1/service-info 2>/dev/null | grep -q '"drs"' && echo "drs-lite is up" && exit 0; sleep 1; done
+cat /tmp/drs-lite.log; exit 1`, "user");
 
 // Warm up: two runs check the machine end to end.
 const warmUp = `cd ~ && NXF_ANSI_LOG=false nextflow run hello.nf > /tmp/warm-up.log 2>&1 || { cat /tmp/warm-up.log; exit 1; }
@@ -130,6 +140,9 @@ grep -q "Initialized TES executor" /tmp/warm-up.log && [ "$(grep -c "from a TES 
 grep -E "TES executor|from a TES task" /tmp/warm-up.log`;
 await sh("warm-up 1", warmUp, "user");
 await sh("warm-up 2", warmUp, "user");
+await sh("warm-up DRS", `cd ~ && NXF_ANSI_LOG=false nextflow run drs.nf > /tmp/warm-up.log 2>&1 || { cat /tmp/warm-up.log; exit 1; }
+grep -q "^gc_rich.*100.0%" drs/results/sequences.gc.tsv || { cat /tmp/warm-up.log drs/results/*; exit 1; }
+grep "published as" /tmp/warm-up.log`, "user");
 
 // A Nextflow JVM, kept warm in the snapshot: it runs hello.nf four times in-process,
 // then serves the visitor's `nextflow run` in their home (see nfwarm/).
@@ -138,7 +151,7 @@ for i in $(seq 1 600); do grep -q "^.nfwarm. ready" /tmp/nfwarm.log 2>/dev/null 
 cat /tmp/nfwarm.log | grep "^.nfwarm"; grep -q "^.nfwarm. ready" /tmp/nfwarm.log
 grep -c "from a TES task" /tmp/nfwarm.log`, "user");
 await sh("tidy", `
-cd /home/user && rm -rf work .nextflow.log* /tmp/warm-up.log /tmp/funnel-work-dir/* /tmp/nc.log
+cd /home/user && rm -rf work .nextflow.log* /tmp/warm-up.log /tmp/funnel-work-dir/* /tmp/nc.log drs/results/*
 # Nextflow's history and cache, but not plr/: the warm JVM's plugin manager
 # keeps using the folder it set up there
 find .nextflow -mindepth 1 -maxdepth 1 ! -name plr -exec rm -rf {} +

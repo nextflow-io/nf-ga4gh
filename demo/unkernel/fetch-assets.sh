@@ -6,6 +6,7 @@
 #   funnel         Funnel for linux/arm64, built from source (FUNNEL_REF) with
 #                  funnel/funnel-slim.patch and the funnel_slim tag: only the
 #                  local backend, boltdb/badger and local/http/ftp storage
+#   drs-lite       the demo's DRS server (drs/), for linux/arm64
 #
 # Needs curl, git, Go 1.26+ and Java 17+ (for the plugin build).
 # A file already in ./assets is kept; delete it to fetch or build it again.
@@ -42,6 +43,12 @@ if [ ! -s "$assets/funnel" ]; then
   git -C "$src/funnel" apply "$here/funnel/funnel-slim.patch"
   (cd "$src/funnel" && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 \
     go build -tags funnel_slim -trimpath -ldflags "-s -w" -o "$assets/funnel" .)
+fi
+
+if [ ! -s "$assets/drs-lite" ]; then
+  echo "== drs-lite, linux/arm64"
+  (cd "$here/drs" && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 \
+    go build -trimpath -ldflags "-s -w" -o "$assets/drs-lite" .)
 fi
 
 ls -l "$assets"

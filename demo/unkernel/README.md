@@ -4,7 +4,9 @@ A demo of nf-ga4gh that runs entirely in a browser tab: a Linux machine in
 WebAssembly ([unkernel](https://github.com/pithings/unkernel)) with Nextflow,
 the nf-ga4gh plugin and [Funnel](https://github.com/ohsu-comp-bio/funnel)
 as the TES server. Nextflow sends each task to Funnel over the TES API, and
-Funnel runs it on the same machine. Nothing is sent over the network.
+Funnel runs it on the same machine. A small DRS server, `drs-lite`, serves
+files on the machine as GA4GH DRS objects, for `drs.nf` to read and publish
+(see "DRS" below). Nothing is sent over the network.
 
 The machine is built once, warmed up and saved as a snapshot. A page
 downloads the snapshot and restores it in a few seconds, so visitors don't
@@ -37,7 +39,8 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `architecture.py` | Draws `architecture.svg`, the diagram above (`python3 architecture.py > architecture.svg`) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
-| `hello.nf`, `tes.config` | The demo workflow, and the TES settings in the machine's Nextflow config |
+| `hello.nf`, `tes.config` | The demo workflow, and the TES and DRS settings in the machine's Nextflow config |
+| `drs.nf`, `drs/` | The DRS workflow; `drs-lite`, the demo's DRS server (Go, standard library only); and its first object, `drs/inputs/sequences.fa` |
 | `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
 | `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |
 | `nocontainer` | A stand-in for `docker` that Funnel uses to run each task |
@@ -69,8 +72,10 @@ The page fills the window: the terminal on the left, Funnel's dashboard on
 the right, and the controls over the top of the terminal. While the machine
 downloads, the terminal is greyed out under the progress. Then:
 
-- **Run hello.nf**, **Show hello.nf** and **List TES tasks** type a command
-  into the terminal; **Stop** sends Ctrl-C.
+- **Run hello.nf**, **Run drs.nf**, **Show hello.nf** and **List TES tasks**
+  type a command into the terminal; **Stop** sends Ctrl-C.
+- The panel beside the terminal has two tabs: **TES tasks** (Funnel's
+  dashboard) and **DRS objects** (what `drs-lite` serves, with a count).
 - A short guide to the demo opens with the page (unless "Don't show this
   when the page opens" is ticked), and the info button opens it again. Its
   commands are links: a click closes it and runs the command, at once or as
@@ -120,6 +125,42 @@ certificate authority so the machine can install packages:
 
 `run.mjs` takes any command, for example
 `node run.mjs sh -c 'wget -qO- localhost:8000/v1/tasks'`.
+
+## DRS
+
+`drs-lite` (`drs/main.go`) serves every file under `/home/user/drs` as a
+DRS 1.4 object, at `drs://localhost:5000/<path under ~/drs>`:
+
+- `GET /ga4gh/drs/v1/objects/{id}`: the object, with its size, times,
+  SHA-256 and two access methods: `https`, whose URL comes from
+  `GET /ga4gh/drs/v1/objects/{id}/access/https` (the second hop nf-ga4gh
+  takes), and `file`, a `file://` URL for a client on the same machine.
+- `GET /data/{id}`: the bytes. The access URL points here.
+- `GET /ga4gh/drs/v1/objects`: every object. DRS 1.4 has no such endpoint:
+  it is for the page's DRS objects tab.
+- `GET /ga4gh/drs/v1/service-info`.
+
+There is no authentication and no upload API: a file written under `~/drs`
+is an object at once. `drs.nf` reads `drs://localhost:5000/inputs/sequences.fa`,
+works out each sequence's GC content in a TES task, and publishes the
+table to `~/drs/results`, which makes it a DRS object too. The page's
+**Run drs.nf** button runs it; the panel's **DRS objects** tab lists the
+objects, and clicking one fetches it with `curl`.
+
+How the input reaches the task: nf-ga4gh resolves the `drs://` URI (the
+object, then its access URL, over plain HTTP: `drs.metadataScheme = 'http'`
+in `tes.config`), Nextflow copies the object into the work directory as a
+"foreign file", and Funnel gets an ordinary local path. Funnel has no DRS
+support of its own, so it never sees the `drs://` URI.
+
+Why not an existing DRS server: the plugin's CI uses
+[Syfon](https://github.com/calypr/syfon) with MinIO. Syfon is written in Go
+and has arm64 Alpine builds, but it needs SQLite through cgo, is about
+80 MB, and its downloads go through S3 (MinIO, another server) or local
+paths that nf-ga4gh can't open yet. Python servers (drs-filer, Gen3's
+indexd) and the Java GA4GH starter kit would each add a runtime and a
+database. `drs-lite` is a 5.5 MB static binary, about 2.4 MiB of the page's
+download.
 
 ## How the machine is kept small
 
@@ -319,7 +360,7 @@ things:
   | `nextflow run hello.nf` in Node | 40 s | 69 s |
   | The same in the browser | 44–48 s | 76 s |
 - **Range requests.** The Alpine image (4 MB) is read in pieces.
-- **The download size.** The snapshot is about 91 MiB, in zstd-compressed
+- **The download size.** The snapshot is about 94 MiB, in zstd-compressed
   parts of about 11 MB or less (GitHub refuses files over 100 MB). Serve the
   `.zst` files as they are, without a `Content-Encoding` header: the page
   decompresses them itself. Each visit downloads all of it, so mind the

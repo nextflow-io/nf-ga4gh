@@ -63,7 +63,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 :root[data-panel="hidden"] #splitter, :root[data-panel="hidden"] #tasks { display: none; }
 
 /* The terminal, with its controls over the top */
-.term-box { position: relative; min-width: 0; background: var(--term); container-type: inline-size; }
+.term-box { position: relative; min-width: 0; overflow: hidden; background: var(--term); container-type: inline-size; }
 /* offsets, not padding: xterm's fit addon counts rows from its box's full height */
 #terminal { position: absolute; inset: 3.25rem .5rem .5rem .75rem; }
 .bar {
@@ -83,8 +83,10 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .sep { width: 1px; align-self: stretch; margin: .2rem .2rem; background: var(--bar-line); }
 /* a narrower terminal: a shorter title, then icons without their labels */
 @container (max-width: 900px) { .bar h1 span { display: none; } }
+/* the secondary buttons' labels go first, then every label */
+@container (max-width: 1000px) { #show-hello .label, #list-tasks .label, #stop .label { display: none; } #show-hello, #list-tasks, #stop { padding: .35rem; } }
 @container (max-width: 760px) { .bar .label { display: none; } .bar button { padding: .35rem; } .bar button.primary { padding: .35rem .5rem; } }
-@container (max-width: 400px) { .bar h1 { display: none; } }
+@container (max-width: 460px) { .bar h1 { display: none; } }
 
 /* Greyed out, under the download's progress, until the machine has started */
 #terminal.waiting { filter: grayscale(1); pointer-events: none; }
@@ -113,12 +115,24 @@ progress { width: min(100%, 24rem); height: .75rem; }
 .resizing, .resizing * { cursor: col-resize !important; user-select: none; }
 .resizing iframe { pointer-events: none; }
 
-/* The dashboard panel, with its own controls in its top right corner */
+/* The dashboard panel: tabs and controls in a row along its top, then a view */
 #tasks { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
-.pane-actions { position: absolute; z-index: 2; top: .55rem; right: .6rem; display: flex; gap: .35rem; }
-.pane-actions .icon-button { background: rgb(0 0 0 / .55); color: #fff; border-color: transparent; }
-.pane-actions .icon-button:hover { background: rgb(0 0 0 / .75); }
+.pane-head { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem .35rem .6rem; border-bottom: 1px solid var(--line); }
+.pane-tabs { display: flex; gap: .25rem; min-width: 0; flex: 1; }
+.pane-tab {
+  display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap;
+  padding: .3rem .6rem; border-color: transparent; background: transparent; color: var(--muted); font-size: .9rem;
+}
+.pane-tab:hover { color: var(--fg); background: var(--line); }
+.pane-tab[aria-selected="true"] { color: var(--fg); border-color: var(--line); background: var(--line); }
+.count { min-width: 1.3em; padding: 0 .35em; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: .75rem; line-height: 1.4; text-align: center; }
+.count[hidden] { display: none; }
+.pane-actions { display: flex; gap: .35rem; }
+.pane-actions .icon-button { border-color: transparent; background: transparent; }
+.pane-actions .icon-button:hover { background: var(--line); }
 .pane-actions [hidden] { display: none; }
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.view[hidden] { display: none; }
 /* the dashboard, drawn at 80% so more of it fits */
 #dashboard-box { flex: 1; position: relative; overflow: hidden; background: #fff; }
 #dashboard-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 1.5rem; text-align: center; color: #59636e; }
@@ -136,6 +150,19 @@ table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 th, td { text-align: left; padding: .3rem .25rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 .state-COMPLETE { color: var(--link); }
+
+/* The DRS objects drs-lite serves */
+#drs-view { padding: .6rem .9rem .9rem; overflow: auto; }
+#drs-view .hint { font-size: .85rem; margin: 0 0 .6rem; }
+#drs-body button.object {
+  padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-align: left;
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer; overflow-wrap: anywhere;
+}
+#drs-body td:nth-child(2) { white-space: nowrap; }
+#drs-body td:nth-child(3) { font-family: ui-monospace, monospace; font-size: .8rem; color: var(--muted); }
+/* an object that appeared since the last look */
+@keyframes fresh { from { background: color-mix(in srgb, var(--accent) 35%, transparent); } to { background: transparent; } }
+#drs-body tr.fresh { animation: fresh 2.5s ease-out; }
 .state-EXECUTOR_ERROR, .state-SYSTEM_ERROR { color: #c62828; }
 
 /* Narrow windows: the panel goes under the terminal */
@@ -176,3 +203,5 @@ button.cmd:hover { text-decoration-thickness: 2px; }
 .dialog-foot label { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
 .dialog-foot .hint { display: inline-flex; align-items: center; gap: .25rem; }
 .dialog-foot input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
+/* the dashboard's own tab only goes with the TES view */
+#tasks[data-view="drs"] #dashboard-tab { display: none; }

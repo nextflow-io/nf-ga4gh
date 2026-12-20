@@ -200,6 +200,70 @@ function setUpPanel() {
 
 // The terminal's text size: 15 px to start with, 10 to 28 with the buttons
 // (or ?font=N in the URL); the page remembers it.
+// The panel's two views: Funnel's TES tasks, and the DRS objects drs-lite serves.
+function setUpPanelTabs() {
+  const tabs = [$("tab-tes"), $("tab-drs")];
+  const select = (tab, focus = false) => {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute("aria-controls")).hidden = !on;
+    }
+    $("tasks").dataset.view = tab === tabs[1] ? "drs" : "tes";
+    localStorage.setItem("panelTab", $("tasks").dataset.view);
+    if (focus) tab.focus();
+  };
+  for (const t of tabs) {
+    t.onclick = () => select(t);
+    t.onkeydown = (e) => {
+      const i = tabs.indexOf(t);
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        select(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length], true);
+      }
+    };
+  }
+  select(localStorage.getItem("panelTab") === "drs" ? tabs[1] : tabs[0]);
+}
+
+const human = (n) => n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 2 ** 20).toFixed(1)} MiB`;
+let drsSeen = null; // the object ids last shown; null before the first look
+
+function showDrsObjects(objects) {
+  const body = $("drs-body");
+  const now = objects.map((o) => `${o.id}:${o.checksums?.[0]?.checksum}`);
+  if (drsSeen && now.join() === drsSeen.join()) return; // nothing changed
+  body.replaceChildren();
+  if (!objects.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = 3;
+    cell.textContent = "No objects: ~/drs is empty.";
+  }
+  objects.forEach((o, i) => {
+    const row = body.insertRow();
+    if (drsSeen && !drsSeen.includes(now[i])) {
+      row.className = "fresh";
+      row.onanimationend = () => row.classList.remove("fresh"); // once, not on every return to the tab
+    }
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "object";
+    link.textContent = o.id;
+    link.title = `${o.self_uri}: fetch it over the DRS API`;
+    link.onclick = () => run(`curl -s localhost:5000/ga4gh/drs/v1/objects/${o.id} | jq`);
+    row.insertCell().append(link);
+    row.insertCell().textContent = human(o.size);
+    const sum = o.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "";
+    const cell = row.insertCell();
+    cell.textContent = sum.slice(0, 12);
+    cell.title = sum;
+  });
+  $("drs-count").textContent = objects.length;
+  $("drs-count").hidden = false;
+  drsSeen = now;
+}
+
 const FONT = { default: 15, min: 10, max: 28 };
 
 function fontSize() {
@@ -356,6 +420,7 @@ async function startDashboard(ready) {
 async function main() {
   setUpThemes();
   setUpPanel();
+  setUpPanelTabs();
   setUpAbout();
   const worker = startWorker();
   const dashboardReady = setUpDashboard(worker);
@@ -498,7 +563,7 @@ async function main() {
   $("terminal").classList.remove("waiting");
   term.options.disableStdin = false;
   term.options.cursorBlink = true;
-  for (const id of ["run-hello", "show-hello", "list-tasks", "stop"]) $(id).disabled = false;
+  for (const id of ["run-hello", "run-drs", "show-hello", "list-tasks", "stop"]) $(id).disabled = false;
   if (!pending) toast(`Ready in ${seconds} s. Funnel is already running; try “Run hello.nf”.`);
   $("about-status").textContent = `The machine is ready (${seconds} s).`;
   term.focus();
@@ -516,6 +581,7 @@ async function main() {
   runCommand = type;
   if (pending) type(pending);
   $("run-hello").onclick = () => type("nextflow run hello.nf");
+  $("run-drs").onclick = () => type("nextflow run drs.nf");
   $("show-hello").onclick = () => type("cat hello.nf");
   $("list-tasks").onclick = () => type("curl -s 'localhost:8000/v1/tasks?view=MINIMAL' | jq");
   $("stop").onclick = () => {
@@ -549,6 +615,18 @@ async function main() {
     setTimeout(poll, 1000);
   };
   poll();
+
+  // The DRS side: what drs-lite serves, every 2 seconds.
+  const pollDrs = async () => {
+    try {
+      const res = await vm.fetch("http://localhost:5000/ga4gh/drs/v1/objects");
+      if (res.ok) showDrsObjects((await res.json()).objects ?? []);
+    } catch {
+      // drs-lite is busy; try again on the next tick.
+    }
+    setTimeout(pollDrs, 2000);
+  };
+  pollDrs();
   window.demo = { vm, term, get pty() { return pty; } };
 }
 

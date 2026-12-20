@@ -25,6 +25,8 @@
         <div class="actions">
           <button id="run-hello" class="primary" type="button" disabled title="Type nextflow run hello.nf">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span class="label">Run hello.nf</span></button>
+          <button id="run-drs" type="button" disabled title="Type nextflow run drs.nf: a DRS object in, a DRS object out">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg><span class="label">Run drs.nf</span></button>
           <button id="show-hello" type="button" disabled title="Type cat hello.nf">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#file-code"/></svg><span class="label">Show hello.nf</span></button>
           <button id="list-tasks" type="button" disabled title="Ask Funnel for its tasks over the TES API">
@@ -62,25 +64,46 @@
     <div id="splitter" role="separator" aria-orientation="vertical" aria-controls="tasks" tabindex="0"
       aria-label="Resize the dashboard panel" title="Drag to resize; double-click to reset"></div>
 
-    <aside id="tasks" aria-label="Funnel dashboard">
-      <div class="pane-actions">
-        <a id="dashboard-tab" class="icon-button" href="/tasks" target="_blank" rel="noopener" hidden
-          aria-label="Open the dashboard in a new tab" title="Open the dashboard in a new tab">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg></a>
-        <button id="panel-close" class="icon-button" type="button" aria-controls="tasks"
-          aria-label="Hide the dashboard panel" title="Hide the dashboard panel">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+    <aside id="tasks" aria-label="Dashboard panel">
+      <div class="pane-head">
+        <div class="pane-tabs" role="tablist" aria-label="What the panel shows">
+          <button id="tab-tes" class="pane-tab" type="button" role="tab" aria-selected="true" aria-controls="tes-view">TES tasks</button>
+          <button id="tab-drs" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="drs-view">
+            DRS objects <span id="drs-count" class="count" hidden></span></button>
+        </div>
+        <div class="pane-actions">
+          <a id="dashboard-tab" class="icon-button" href="/tasks" target="_blank" rel="noopener" hidden
+            aria-label="Open the dashboard in a new tab" title="Open the dashboard in a new tab">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg></a>
+          <button id="panel-close" class="icon-button" type="button" aria-controls="tasks"
+            aria-label="Hide the dashboard panel" title="Hide the dashboard panel">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+        </div>
       </div>
-      <div id="dashboard-box">
-        <iframe id="dashboard" title="Funnel dashboard"></iframe>
-        <p id="dashboard-wait">Funnel's dashboard appears here once the machine has started.</p>
+      <div id="tes-view" class="view" role="tabpanel" aria-labelledby="tab-tes">
+        <div id="dashboard-box">
+          <iframe id="dashboard" title="Funnel dashboard"></iframe>
+          <p id="dashboard-wait">Funnel's dashboard appears here once the machine has started.</p>
+        </div>
+        <div id="tasks-table" hidden>
+          <h2>TES tasks</h2>
+          <p class="hint">What Funnel reports at <code>GET /v1/tasks</code>, refreshed every second.</p>
+          <table>
+            <thead><tr><th scope="col">Task</th><th scope="col">Name</th><th scope="col">State</th></tr></thead>
+            <tbody id="tasks-body"><tr><td colspan="3">No tasks yet</td></tr></tbody>
+          </table>
+        </div>
       </div>
-      <div id="tasks-table" hidden>
-        <h2>TES tasks</h2>
-        <p class="hint">What Funnel reports at <code>GET /v1/tasks</code>, refreshed every second.</p>
+      <div id="drs-view" class="view" role="tabpanel" aria-labelledby="tab-drs" hidden>
+        <p class="hint">
+          The files under <code>~/drs</code>, which <code>drs-lite</code>, a
+          <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
+          server, serves at <code>drs://localhost:5000/</code>. <code>drs.nf</code> reads one and publishes
+          another. Click one to fetch it over the DRS API.
+        </p>
         <table>
-          <thead><tr><th scope="col">Task</th><th scope="col">Name</th><th scope="col">State</th></tr></thead>
-          <tbody id="tasks-body"><tr><td colspan="3">No tasks yet</td></tr></tbody>
+          <thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">SHA-256</th></tr></thead>
+          <tbody id="drs-body"><tr><td colspan="3">The objects appear here once the machine has started.</td></tr></tbody>
         </table>
       </div>
     </aside>
@@ -100,7 +123,10 @@
         <a href="https://github.com/nextflow-io/nf-ga4gh" target="_blank" rel="noopener">nf-ga4gh</a> plugin and
         <a href="https://github.com/ohsu-comp-bio/funnel" target="_blank" rel="noopener">Funnel</a>, a
         <a href="https://ga4gh.github.io/task-execution-schemas/" target="_blank" rel="noopener">GA4GH TES</a> server.
-        Nextflow sends each task to Funnel over the TES API. Nothing leaves this tab.
+        Nextflow sends each task to Funnel over the TES API. A small
+        <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
+        server, <code>drs-lite</code>, serves the files under <code>~/drs</code> as DRS objects.
+        Nothing leaves this tab.
       </p>
       <h3>Things to try</h3>
       <p class="hint">Click a command to run it in the terminal.</p>
@@ -109,6 +135,11 @@
           then click a task in the dashboard for its details.</li>
         <li><button type="button" class="cmd" data-cmd="curl -s localhost:8000/v1/tasks | jq"><code>curl -s localhost:8000/v1/tasks | jq</code></button>:
           the TES API by hand.</li>
+        <li><button type="button" class="cmd" data-cmd="nextflow run drs.nf"><code>nextflow run drs.nf</code></button>:
+          its input is a <code>drs://</code> URI, and its result is published as a new DRS object
+          (see the panel's <b>DRS objects</b> tab).</li>
+        <li><button type="button" class="cmd" data-cmd="curl -s localhost:5000/ga4gh/drs/v1/objects/inputs/sequences.fa | jq"><code>curl -s localhost:5000/ga4gh/drs/v1/objects/inputs/sequences.fa | jq</code></button>:
+          a DRS object by hand.</li>
         <li><button type="button" class="cmd" data-cmd="tmux"><code>tmux</code></button>, then
           <kbd>Ctrl-b</kbd> <kbd>%</kbd> to split the terminal, and <kbd>Ctrl-b</kbd> and an arrow key to
           move between panes.</li>
