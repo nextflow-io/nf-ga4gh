@@ -32,6 +32,10 @@ process.executor = 'tes'
 > 
 > For example, if your TES endpoint is located in Azure and uses Azure Blob storage to store the work directory, you still need to provide the necessary Azure credentials for Nextflow to access the Blob storage.
 
+> [!TIP]
+>
+> Declare directory outputs with `type: 'dir'`, for example `path 'results', type: 'dir'`. A TES task has to say before it runs whether each output is a file or a directory, so the plugin sends outputs of the default type (`any`) as files. TES servers that upload outputs to object storage, such as S3, can then fail on outputs that turn out to be directories (see [#11](https://github.com/nextflow-io/nf-ga4gh/issues/11)).
+
 ## Configuration
 
 ```groovy
