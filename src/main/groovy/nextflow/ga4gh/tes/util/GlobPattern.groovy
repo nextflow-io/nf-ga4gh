@@ -90,13 +90,17 @@ class GlobPattern {
     }
 
     /**
-     * Write an escaped character as a bracket expression, because not all TES
-     * servers support backslash escapes.
+     * Write an escaped character of a wildcard path as a bracket expression,
+     * because not all TES servers support backslash escapes.
      */
     private static String unescape(String token) {
         if( !token.startsWith('\\') )
             return token
         final ch = token.substring(1)
+        // a lone backslash is an escape for some servers (e.g. Go's filepath.Match)
+        // and a literal for others (e.g. Python's glob), `[\\]` matches it for both
+        if( ch == '\\' )
+            return '[\\\\]'
         return ch in ['*', '?', '['] ? "[$ch]".toString() : ch
     }
 }

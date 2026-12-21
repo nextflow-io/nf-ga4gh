@@ -60,6 +60,8 @@ class GlobPatternTest extends Specification {
         '*\\[1\\].txt'      | ['*[[]1].txt']
         'a\\[1\\].{b,c*}'   | ['a[1].b', 'a[[]1].c*']
         '{[a,b],c}.txt'     | ['[a,b].txt', 'c.txt']
+        'a\\\\b.txt'        | ['a\\b.txt']
+        '*\\\\b.txt'        | ['*[\\\\]b.txt']
     }
 
     def 'should tell wildcards from file names'() {
@@ -75,6 +77,8 @@ class GlobPatternTest extends Specification {
         '[ab].txt'          | [true]
         '{x,y*}.txt'        | [false, true]
         'a\\[1\\].{b,c}'    | [false, false]
+        'a\\\\b.txt'        | [false]
+        '*\\\\b.txt'        | [true]
         '{a,b{c,d}}'        | [false]
     }
 }

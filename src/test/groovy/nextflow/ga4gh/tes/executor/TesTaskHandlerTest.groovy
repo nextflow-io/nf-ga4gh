@@ -78,6 +78,9 @@ class TesTaskHandlerTest extends Specification {
         '**.txt'       | true  | ['/work/**.txt']               | ['/work']          | ['/some/dir']
         'a\\[1\\].txt' | true  | ['/work/a[1].txt']             | [null]             | ['/some/dir/a[1].txt']
         'a\\[1\\].{b,c}' | true | ['/work/a[1].b', '/work/a[1].c'] | [null, null]     | ['/some/dir/a[1].b', '/some/dir/a[1].c']
+        'a\\*.txt'     | true  | ['/work/a[*].txt']             | ['/work']          | ['/some/dir']
+        'a\\\\b.txt'   | true  | ['/work/a\\b.txt']             | [null]             | ['/some/dir/a\\b.txt']
+        '*\\\\b.txt'   | true  | ['/work/*[\\\\]b.txt']         | ['/work']          | ['/some/dir']
         '{x,y}.txt'    | false | ['/work/{x,y}.txt']            | [null]             | ['/some/dir/{x,y}.txt']
         '[ab].txt'     | false | ['/work/[ab].txt']             | [null]             | ['/some/dir/[ab].txt']
     }
