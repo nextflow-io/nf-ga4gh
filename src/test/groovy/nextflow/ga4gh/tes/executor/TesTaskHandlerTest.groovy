@@ -19,9 +19,11 @@ package nextflow.ga4gh.tes.executor
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.core.read.ListAppender
+import nextflow.Session
 import nextflow.ga4gh.tes.client.api.TaskServiceApi
 import nextflow.ga4gh.tes.client.model.TesCreateTaskResponse
 import nextflow.ga4gh.tes.client.model.TesExecutorLog
+import nextflow.ga4gh.tes.client.model.TesFileType
 import nextflow.ga4gh.tes.client.model.TesState
 import nextflow.ga4gh.tes.client.model.TesTask
 import nextflow.ga4gh.tes.client.model.TesTaskLog
@@ -299,6 +301,67 @@ class TesTaskHandlerTest extends Specification {
 
         then:
         trace.get('native_id') == 'tes-abc'
+    }
+
+    def 'should declare the control files read back by Nextflow as outputs'() {
+        given:
+        def executor = Mock(TesExecutor)
+        def task = Mock(TaskRun) {
+            getInputFilesMap() >> [:]
+            getOutputsByType(_) >> [:]
+            getOutputEnvNames() >> ENVS
+            getOutputEvals() >> EVALS
+            getProcessor() >> Mock(TaskProcessor) {
+                getSession() >> Mock(Session) { getStatsEnabled() >> STATS }
+            }
+        }
+        task.getName() >> 'tes-task'
+        task.getWorkDir() >> Paths.get('/some/dir')
+        task.getConfig() >> new TaskConfig()
+        task.getContainer() >> 'foo'
+        def handler = new TesTaskHandler(task, executor)
+
+        when:
+        def outputs = handler.newTesTask().getOutputs()
+
+        then:
+        outputs*.path == ['.command.out', '.command.err', '.command.log', '.exitcode', *EXPECTED].collect { "/work/$it".toString() }
+        outputs*.url == ['.command.out', '.command.err', '.command.log', '.exitcode', *EXPECTED].collect { "/some/dir/$it".toString() }
+        outputs.every { it.type == TesFileType.FILE }
+
+        where:
+        ENVS    | EVALS                 | STATS | EXPECTED
+        []      | [:]                   | false | []
+        ['FOO'] | [:]                   | false | ['.command.env']
+        []      | [nxf_out_eval_1: 'x'] | false | ['.command.env']
+        []      | [:]                   | true  | ['.command.trace']
+        ['FOO'] | [:]                   | true  | ['.command.env', '.command.trace']
+    }
+
+    def 'should create the env and trace files upfront only when they are declared as outputs'() {
+        given:
+        def task = Mock(TaskRun) {
+            getWorkDir() >> Paths.get('/some/dir')
+            getConfig() >> new TaskConfig()
+            getProcessor() >> Mock(TaskProcessor) {
+                getSession() >> Mock(Session) { getStatsEnabled() >> STATS }
+                getExecutor() >> Mock(TesExecutor)
+            }
+            getOutputEnvNames() >> ENVS
+            getOutputEvals() >> EVALS
+        }
+        def handler = new TesTaskHandler(task, Mock(TesExecutor))
+
+        expect:
+        handler.newTesBashBuilder(task, null).headerScript == EXPECTED
+
+        where:
+        ENVS    | EVALS                 | STATS | EXPECTED
+        []      | [:]                   | false | 'NXF_CHDIR=/work'
+        ['FOO'] | [:]                   | false | 'NXF_CHDIR=/work\ntouch /work/.command.env'
+        []      | [nxf_out_eval_1: 'x'] | false | 'NXF_CHDIR=/work\ntouch /work/.command.env'
+        []      | [:]                   | true  | 'NXF_CHDIR=/work\ntouch /work/.command.trace'
+        ['FOO'] | [:]                   | true  | 'NXF_CHDIR=/work\ntouch /work/.command.env\ntouch /work/.command.trace'
     }
 
     def 'should submit job' () {
