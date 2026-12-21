@@ -62,5 +62,32 @@ class TesBashBuilderTest extends Specification {
         folder?.deleteDir()
     }
 
+    def 'should run the header script before the before script' () {
+
+        given:
+        def folder = Files.createTempDirectory('test')
+        def bash = new TesBashBuilder([
+                name: 'Hello 1',
+                workDir: folder,
+                script: 'echo Hello world!',
+                beforeScript: 'echo before-script',
+        ] as TaskBean, null)
+        bash.headerScript = 'touch /work/.command.trace'
+
+        when:
+        bash.build()
+        def wrapper = folder.resolve('.command.run').text
+
+        then:
+        // the header runs at the top of the wrapper, so the files it creates
+        // exist even when the before script fails under `set -e`
+        wrapper.indexOf('touch /work/.command.trace') >= 0
+        wrapper.indexOf('touch /work/.command.trace') < wrapper.indexOf('set -e')
+        wrapper.indexOf('touch /work/.command.trace') < wrapper.indexOf('echo before-script')
+
+        cleanup:
+        folder?.deleteDir()
+    }
+
 
 }

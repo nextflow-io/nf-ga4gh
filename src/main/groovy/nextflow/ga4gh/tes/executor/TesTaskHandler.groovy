@@ -227,7 +227,7 @@ class TesTaskHandler extends TaskHandler {
         // trace file only when the wrapper gets to launch it: create them upfront
         // because TES servers may reject tasks with missing outputs, which would
         // hide the exit status of the script. Nextflow reads an empty trace file
-        // as a record without metrics
+        // as a record without metrics (TraceRecord.parseTraceFile)
         if( hasEnvFile() )
             result += "\ntouch ${Escape.path("${WORK_DIR}/${TaskRun.CMD_ENV}")}"
         if( hasTraceFile() )
