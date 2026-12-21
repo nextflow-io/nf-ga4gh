@@ -48,15 +48,15 @@ import org.threeten.bp.OffsetDateTime;
 
 @javax.annotation.Generated(value = "io.swagger.codegen.v3.generators.java.JavaClientCodegen", date = "2023-08-15T14:10:09.878Z[GMT]")
 
+// Edited by hand: the generator redeclared Service's `type` here as a
+// TesServiceType field with the same JSON name, which Gson refuses (#45). The
+// TesServiceType accessors now read and write the inherited field.
 public class TesServiceInfo extends Service {
   @SerializedName("storage")
   private List<String> storage = null;
 
   @SerializedName("tesResources_backend_parameters")
   private List<String> tesResourcesBackendParameters = null;
-
-  @SerializedName("type")
-  private TesServiceType tesServiceInfoType = null;
 
   public TesServiceInfo storage(List<String> storage) {
     this.storage = storage;
@@ -111,21 +111,25 @@ public class TesServiceInfo extends Service {
   }
 
   public TesServiceInfo tesServiceInfoType(TesServiceType tesServiceInfoType) {
-    this.tesServiceInfoType = tesServiceInfoType;
+    setTesServiceInfoType(tesServiceInfoType);
     return this;
   }
 
    /**
-   * Get tesServiceInfoType
+   * Get tesServiceInfoType, the inherited type as a TES service type
    * @return tesServiceInfoType
   **/
   @Schema(description = "")
   public TesServiceType getTesServiceInfoType() {
-    return tesServiceInfoType;
+    return TesServiceType.from(getType());
   }
 
   public void setTesServiceInfoType(TesServiceType tesServiceInfoType) {
-    this.tesServiceInfoType = tesServiceInfoType;
+    // stored as a plain ServiceType, as Gson reads it, so equals() holds after a round trip
+    setType(tesServiceInfoType == null ? null : new ServiceType()
+        .group(tesServiceInfoType.getGroup())
+        .artifact(tesServiceInfoType.getArtifact())
+        .version(tesServiceInfoType.getVersion()));
   }
 
 
@@ -140,13 +144,12 @@ public class TesServiceInfo extends Service {
     TesServiceInfo tesServiceInfo = (TesServiceInfo) o;
     return Objects.equals(this.storage, tesServiceInfo.storage) &&
         Objects.equals(this.tesResourcesBackendParameters, tesServiceInfo.tesResourcesBackendParameters) &&
-        Objects.equals(this.tesServiceInfoType, tesServiceInfo.tesServiceInfoType) &&
         super.equals(o);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(storage, tesResourcesBackendParameters, tesServiceInfoType, super.hashCode());
+    return Objects.hash(storage, tesResourcesBackendParameters, super.hashCode());
   }
 
 
@@ -157,7 +160,6 @@ public class TesServiceInfo extends Service {
     sb.append("    ").append(toIndentedString(super.toString())).append("\n");
     sb.append("    storage: ").append(toIndentedString(storage)).append("\n");
     sb.append("    tesResourcesBackendParameters: ").append(toIndentedString(tesResourcesBackendParameters)).append("\n");
-    sb.append("    tesServiceInfoType: ").append(toIndentedString(tesServiceInfoType)).append("\n");
     sb.append("}");
     return sb.toString();
   }
