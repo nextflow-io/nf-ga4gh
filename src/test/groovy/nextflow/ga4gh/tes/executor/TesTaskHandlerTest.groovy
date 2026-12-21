@@ -256,13 +256,13 @@ class TesTaskHandlerTest extends Specification {
         ['FOO'] | [:]                   | true  | ['.command.env', '.command.trace']
     }
 
-    def 'should create the env file upfront only when it is declared as an output'() {
+    def 'should create the env and trace files upfront only when they are declared as outputs'() {
         given:
         def task = Mock(TaskRun) {
             getWorkDir() >> Paths.get('/some/dir')
             getConfig() >> new TaskConfig()
             getProcessor() >> Mock(TaskProcessor) {
-                getSession() >> Mock(Session)
+                getSession() >> Mock(Session) { getStatsEnabled() >> STATS }
                 getExecutor() >> Mock(TesExecutor)
             }
             getOutputEnvNames() >> ENVS
@@ -274,10 +274,12 @@ class TesTaskHandlerTest extends Specification {
         handler.newTesBashBuilder(task, null).headerScript == EXPECTED
 
         where:
-        ENVS    | EVALS                 | EXPECTED
-        []      | [:]                   | 'NXF_CHDIR=/work'
-        ['FOO'] | [:]                   | 'NXF_CHDIR=/work\ntouch /work/.command.env'
-        []      | [nxf_out_eval_1: 'x'] | 'NXF_CHDIR=/work\ntouch /work/.command.env'
+        ENVS    | EVALS                 | STATS | EXPECTED
+        []      | [:]                   | false | 'NXF_CHDIR=/work'
+        ['FOO'] | [:]                   | false | 'NXF_CHDIR=/work\ntouch /work/.command.env'
+        []      | [nxf_out_eval_1: 'x'] | false | 'NXF_CHDIR=/work\ntouch /work/.command.env'
+        []      | [:]                   | true  | 'NXF_CHDIR=/work\ntouch /work/.command.trace'
+        ['FOO'] | [:]                   | true  | 'NXF_CHDIR=/work\ntouch /work/.command.env\ntouch /work/.command.trace'
     }
 
     def 'should submit job' () {

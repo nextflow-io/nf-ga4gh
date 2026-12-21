@@ -223,11 +223,15 @@ class TesTaskHandler extends TaskHandler {
 
     private String getHeaderScript() {
         String result = "NXF_CHDIR=${Escape.path(WORK_DIR)}"
-        // the env file is only written when the task script succeeds, create it
-        // upfront because TES servers may reject tasks with missing outputs,
-        // which would hide the exit status of the script
+        // the env file is only written when the task script succeeds, and the
+        // trace file only when the wrapper gets to launch it: create them upfront
+        // because TES servers may reject tasks with missing outputs, which would
+        // hide the exit status of the script. Nextflow reads an empty trace file
+        // as a record without metrics
         if( hasEnvFile() )
-            result += "\ntouch ${WORK_DIR}/${TaskRun.CMD_ENV}"
+            result += "\ntouch ${Escape.path("${WORK_DIR}/${TaskRun.CMD_ENV}")}"
+        if( hasTraceFile() )
+            result += "\ntouch ${Escape.path("${WORK_DIR}/${TaskRun.CMD_TRACE}")}"
         return result
     }
 
@@ -241,8 +245,8 @@ class TesTaskHandler extends TaskHandler {
 
     /**
      * @return {@code true} if the task wrapper collects the task metrics, which
-     *      Nextflow reads from the `.command.trace` file. The wrapper creates this
-     *      file before it runs the task script
+     *      Nextflow reads from the `.command.trace` file. The wrapper only creates
+     *      this file when it launches the task script
      */
     private boolean hasTraceFile() {
         return task.processor?.session?.statsEnabled
