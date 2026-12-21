@@ -14,6 +14,8 @@
  *               exit status for each
  *   BRACE       declares its outputs with a brace group, which TES doesn't
  *               support; Nextflow must still find both files
+ *   STORE       has a `storeDir`, so its outputs must land there, where
+ *               Nextflow looks for them, and a second run would skip it
  *
  * Every task's TES task ID is recorded as `native_id` in the trace.
  */
@@ -88,6 +90,25 @@ process BRACE {
     """
 }
 
+process STORE {
+    tag 'store'
+    // next to the work directory, so S3-backed servers can write it (as a URI:
+    // an S3 path's string has no s3:// scheme); one per run, so a rerun
+    // doesn't skip the task
+    storeDir "${workflow.workDir.toUriString()}/store/${workflow.runName}"
+
+    output:
+    path 'stored.txt'
+    path 'part.*.txt'
+
+    script:
+    """
+    echo 'stored by TES' > stored.txt
+    echo a > part.1.txt
+    echo b > part.2.txt
+    """
+}
+
 workflow {
     SUCCESS()
     CONSUME(SUCCESS.out).view { "CONSUME: ${it.trim()}" }
@@ -97,4 +118,7 @@ workflow {
         assert files*.name.sort() == ['a1.txt', 'a2.txt']
         "BRACE: ${files*.name.sort().join(' ')}"
     }
+    STORE()
+    STORE.out[0].view { "STORE: ${it.text.trim()} in ${it.parent}" }
+    STORE.out[1].view { "STORE: ${it*.name}" }
 }

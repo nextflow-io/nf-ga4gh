@@ -22,6 +22,7 @@ request (`.github/workflows/tes.yml`):
 | `EXIT_CODE` | exits 42 (`errorStrategy 'ignore'`) | `EXECUTOR_ERROR`; Nextflow reports exactly 42, not a generic 1 |
 | `RETRY` | exits 7 twice, then 0 | three distinct TES tasks; Nextflow exit status and attempt number match each one |
 | `BRACE` | writes `a1.txt` to `a3.txt`, declares `*{1,2}.txt` | Nextflow collects exactly `a1.txt` and `a2.txt`, although TES doesn't support brace groups |
+| `STORE` | has a `storeDir` | its outputs, a file and a glob, land in the `storeDir`, where Nextflow looks for them |
 
 For every task attempt, the trace's `native_id` must be the TES task ID,
 and `GET /v1/tasks/{id}?view=FULL` must report the expected state with an
