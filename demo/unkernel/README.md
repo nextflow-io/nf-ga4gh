@@ -253,8 +253,10 @@ manager.
   generation, about 25 MB less than G1. Most of what remains (about 160 MB)
   is the warm state itself: 53 MB of live heap, mostly Groovy's caches, plus
   class metadata and compiled code. Before the snapshot, the server collects
-  and then fills the young generation with fresh, zeroed arrays, so the dead
-  objects there don't end up in the snapshot.
+  with no free heap allowed, so the old generation hands the pages above its
+  live objects back to the kernel (the snapshot leaves out free pages), and
+  then fills the young generation with fresh, zeroed arrays, so the dead
+  objects there don't end up in the snapshot either.
 - **Caveats.** The JVM's working directory can't change, which is why runs
   elsewhere start cold. Every visitor's first run gets the same run name,
   because the random generator is in the snapshot too.
@@ -295,7 +297,8 @@ cost the most. The build now:
 - leaves out the CDS archives that the warm JVM doesn't use: Nextflow's
   (written by the warm-up runs, it served only runs without the warm JVM)
   and the Java runtime's archive for heaps over 32 GB. 10 MiB.
-- zeroes the warm JVM's young generation before the snapshot. 3 MiB.
+- zeroes the warm JVM's young generation before the snapshot, and gives back
+  the free end of its old generation. 3 MiB, and another 1.5 MiB.
 
 And the page downloads zstd, not gzip. Browsers can't decompress zstd
 themselves, so the page brings fzstd (24 KB of JavaScript). `site.mjs`
@@ -366,11 +369,11 @@ things:
   | `nextflow run hello.nf` in Node | 40 s | 69 s |
   | The same in the browser | 44–48 s | 76 s |
 - **Range requests.** The Alpine image (4 MB) is read in pieces.
-- **The download size.** The snapshot is about 96 MiB, in zstd-compressed
+- **The download size.** The snapshot is about 94 MiB, in zstd-compressed
   parts of about 11 MB or less (GitHub refuses files over 100 MB). Serve the
   `.zst` files as they are, without a `Content-Encoding` header: the page
   decompresses them itself. Each visit downloads all of it, so mind the
-  host's bandwidth allowance: 1,000 visits are about 90 GB.
+  host's bandwidth allowance: 1,000 visits are about 100 GB.
 
 ### On GitHub Pages
 

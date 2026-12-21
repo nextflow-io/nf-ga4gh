@@ -116,10 +116,22 @@ public class Server {
     }
 
     // The snapshot keeps every page of memory the JVM has touched, dead objects
-    // included, which compress badly. So before it is taken: collect, then
-    // refill the young generation with zeroed arrays. 3 MiB less to download.
-    static void scrubHeap() {
-        System.gc();
+    // included, which compress badly; pages the guest kernel has back are left
+    // out. So before it is taken: collect with no free space allowed, so the old
+    // generation gives back the pages above its live objects (Serial GC damps a
+    // shrink over several collections, hence the loop), then refill the young
+    // generation with zeroed arrays.
+    static void scrubHeap() throws Exception {
+        var vm = java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class);
+        String min = vm.getVMOption("MinHeapFreeRatio").getValue(), max = vm.getVMOption("MaxHeapFreeRatio").getValue();
+        vm.setVMOption("MinHeapFreeRatio", "0");
+        vm.setVMOption("MaxHeapFreeRatio", "0");
+        for (int i = 0; i < 4; i++) System.gc();
+        // The usual ratios again before the young generation is filled: the collection
+        // that filling causes then grows the old generation back by fresh pages,
+        // which the snapshot leaves out, and a visitor's first run starts with room.
+        vm.setVMOption("MaxHeapFreeRatio", max);
+        vm.setVMOption("MinHeapFreeRatio", min);
         long young = 0;
         for (var pool : java.lang.management.ManagementFactory.getMemoryPoolMXBeans()) {
             if (pool.getType() == java.lang.management.MemoryType.HEAP && !pool.getName().contains("Tenured"))

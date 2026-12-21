@@ -119,7 +119,7 @@ wire_label(400, (MY + MH + SY) / 2, "restored from")
 card(40, SY, 720, 100, 14)
 text(400.0, SY + 28, "SNAPSHOT", "tag blue", "middle")
 text(400.0, SY + 52, "demo.snap.zst: the whole machine, already running", "title", "middle", ' font-size="15"')
-pills(SY + 64, ["about 96 MiB", "restores in about 2 s", "servers and JVM running", "nothing leaves the tab"], 40, 760)
+pills(SY + 64, ["about 94 MiB", "restores in about 2 s", "servers and JVM running", "nothing leaves the tab"], 40, 760)
 
 H = SY + 100 + 20
 
@@ -139,7 +139,7 @@ dot(f"M{cols[1]},{TY+22} L{cols[0]+CW},{TY+22}", 0.5, 0.6, 0.72)
 
 head = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="title desc">
   <title id="title">How the nf-ga4gh browser demo fits together</title>
-  <desc id="desc">The demo page runs unkernel.wasm, Linux on an emulated aarch64 CPU in WebAssembly, restored from a snapshot of about 96 MiB in which a Nextflow JVM with the nf-ga4gh plugin, the Funnel TES server and the drs-lite DRS server are already running. Typing nextflow run in the page's terminal hands the run to the warm JVM over fifos; nf-ga4gh submits each task to Funnel over the TES API on port 8000; Funnel runs the tasks with nocontainer, and their output returns to the terminal. For drs:// inputs, nf-ga4gh asks drs-lite on port 5000, which serves the files under ~/drs as DRS objects. The page's panel shows Funnel's tasks and drs-lite's objects. Nothing leaves the browser tab.</desc>
+  <desc id="desc">The demo page runs unkernel.wasm, Linux on an emulated aarch64 CPU in WebAssembly, restored from a snapshot of about 94 MiB in which a Nextflow JVM with the nf-ga4gh plugin, the Funnel TES server and the drs-lite DRS server are already running. Typing nextflow run in the page's terminal hands the run to the warm JVM over fifos; nf-ga4gh submits each task to Funnel over the TES API on port 8000; Funnel runs the tasks with nocontainer, and their output returns to the terminal. For drs:// inputs, nf-ga4gh asks drs-lite on port 5000, which serves the files under ~/drs as DRS objects. The page's panel shows Funnel's tasks and drs-lite's objects. Nothing leaves the browser tab.</desc>
   <style>
     svg {{ --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }}
     @media (prefers-color-scheme: dark) {{ svg {{ --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }} }}
