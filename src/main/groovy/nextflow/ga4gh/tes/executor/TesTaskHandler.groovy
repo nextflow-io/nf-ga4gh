@@ -292,12 +292,15 @@ class TesTaskHandler extends TaskHandler {
         // set requested resources
         body.setResources(getResources(task.config))
 
+        // the declared outputs go to the task's target directory: its storeDir
+        // when it has one, where Nextflow then looks for them, else its work dir
+        final targetDir = task.targetDir ?: task.workDir
         for( final param : task.getOutputsByType(FileOutParam).keySet() ) {
             final type = param.type == 'dir'
                 ? 'DIRECTORY'
                 : 'FILE'
             for( final pattern : param.getFilePatterns(task.context, task.workDir) )
-                addOutputItems(body, pattern, type, param.glob, param.optional || param.arity?.min == 0)
+                addOutputItems(body, pattern, type, param.glob, param.optional || param.arity?.min == 0, targetDir)
         }
 
         body.setName(task.getName())
@@ -393,16 +396,16 @@ class TesTaskHandler extends TaskHandler {
      * fail a task whose output file is missing, but not one whose wildcard
      * matches nothing. Nextflow checks for missing outputs itself.
      */
-    private void addOutputItems(TesTask body, String pattern, String type, boolean glob, boolean optional) {
+    private void addOutputItems(TesTask body, String pattern, String type, boolean glob, boolean optional, Path targetDir) {
         if( glob && pattern.contains('**') )
             log.warn1("[TES] Output glob `$pattern` of process `${task.lazyName()}` uses `**`, which TES doesn't support -- files in subdirectories may be missing")
         final paths = glob ? GlobPattern.toPosix(pattern) : [(pattern): false]
         final mayBeMissing = optional || paths.size() > 1
         for( final entry : paths.entrySet() ) {
             if( mayBeMissing && !entry.value && canBeWildcard(entry.key) )
-                body.addOutputsItem(outItem(GlobPattern.toWildcard(entry.key), type, true))
+                body.addOutputsItem(outItem(GlobPattern.toWildcard(entry.key), type, true, targetDir))
             else
-                body.addOutputsItem(outItem(entry.key, type, entry.value))
+                body.addOutputsItem(outItem(entry.key, type, entry.value, targetDir))
         }
     }
 
@@ -418,16 +421,16 @@ class TesTaskHandler extends TaskHandler {
         return fixTesAzureLocalPath(task.workDir.toUriString()).startsWith('az://')
     }
 
-    private TesOutput outItem( String fileName, String type = null, boolean wildcard = false ) {
+    private TesOutput outItem( String fileName, String type = null, boolean wildcard = false, Path targetDir = task.workDir ) {
         final result = new TesOutput()
         if( wildcard || fileName.contains('*') || fileName.contains('?') ) {
             result.path = "$WORK_DIR/$fileName"
             result.pathPrefix = WORK_DIR
-            result.url = task.workDir.toUriString()
+            result.url = targetDir.toUriString()
         }
         else {
             result.path = "$WORK_DIR/$fileName"
-            result.url = task.workDir.resolve(fileName).toUriString()
+            result.url = targetDir.resolve(fileName).toUriString()
         }
         if( type != null )
             result.type = type
