@@ -84,7 +84,7 @@ process BRACE {
 
     script:
     """
-    touch a1.txt a2.txt
+    touch a1.txt a2.txt a3.txt
     """
 }
 
