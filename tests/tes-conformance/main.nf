@@ -12,6 +12,8 @@
  *   RETRY       fails twice (exit 7) and succeeds on its third attempt, so
  *               Nextflow must see three distinct TES tasks with the right
  *               exit status for each
+ *   BRACE       declares its outputs with a brace group, which TES doesn't
+ *               support; Nextflow must still find both files
  *
  * Every task's TES task ID is recorded as `native_id` in the trace.
  */
@@ -74,9 +76,25 @@ process RETRY {
     """
 }
 
+process BRACE {
+    tag 'brace'
+
+    output:
+    path '*{1,2}.txt'
+
+    script:
+    """
+    touch a1.txt a2.txt a3.txt
+    """
+}
+
 workflow {
     SUCCESS()
     CONSUME(SUCCESS.out).view { "CONSUME: ${it.trim()}" }
     EXIT_CODE()
     RETRY().view { "RETRY: ${it.trim()}" }
+    BRACE().view { files ->
+        assert files*.name.sort() == ['a1.txt', 'a2.txt']
+        "BRACE: ${files*.name.sort().join(' ')}"
+    }
 }
