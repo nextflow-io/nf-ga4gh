@@ -368,4 +368,83 @@ class DrsFileSystemProviderTest extends Specification {
         then:
         thrown(UnsupportedOperationException)
     }
+
+    // -------------------------------------------------------------------------
+    // Access URLs other than HTTP(S), and download errors
+    // -------------------------------------------------------------------------
+
+    def 'should read a file:// access_url'() {
+        given:
+        def file = Files.createTempFile('drs-', '.txt')
+        file.text = 'hello from a file'
+        wireMock.stubFor(get(urlEqualTo('/ga4gh/drs/v1/objects/obj-file'))
+            .willReturn(okJson("""{
+                "id": "obj-file",
+                "access_methods": [{ "type": "file", "access_url": { "url": "${file.toUri()}" } }]
+            }""")))
+
+        expect:
+        readDrsPath(drsPath('obj-file')) == 'hello from a file'
+        drsPath('obj-file').newInputStream().text == 'hello from a file'
+
+        cleanup:
+        Files.deleteIfExists(file)
+    }
+
+    def 'should name the missing plugin for an access_url Nextflow has no file system for'() {
+        given:
+        wireMock.stubFor(get(urlEqualTo('/ga4gh/drs/v1/objects/obj-s3'))
+            .willReturn(okJson("""{
+                "id": "obj-s3",
+                "access_methods": [{ "type": "s3", "access_url": { "url": "s3://bucket/key.txt" } }]
+            }""")))
+
+        when:
+        readDrsPath(drsPath('obj-s3'))
+
+        then:
+        def e = thrown(IOException)
+        e.message.contains('s3://bucket/key.txt')
+        e.message.contains('nf-amazon')
+    }
+
+    def 'should report a failed download without the presigned query'() {
+        given:
+        wireMock.stubFor(get(urlEqualTo('/ga4gh/drs/v1/objects/obj-denied'))
+            .willReturn(okJson("""{
+                "id": "obj-denied",
+                "access_methods": [{
+                    "type": "https",
+                    "access_url": { "url": "http://localhost:${port}/download/obj-denied?X-Amz-Signature=secret" }
+                }]
+            }""")))
+        wireMock.stubFor(get(urlPathEqualTo('/download/obj-denied'))
+            .willReturn(aResponse().withStatus(403).withBody('expired')))
+
+        when:
+        readDrsPath(drsPath('obj-denied'))
+
+        then:
+        def e = thrown(IOException)
+        e.message.contains('HTTP 403')
+        e.message.contains('expired')
+        !e.message.contains('secret')
+    }
+
+    def 'should read a large object intact'() {
+        given:
+        def bytes = new byte[3 * 1024 * 1024 + 17]
+        new Random(42).nextBytes(bytes)
+        wireMock.stubFor(get(urlEqualTo('/ga4gh/drs/v1/objects/obj-large'))
+            .willReturn(okJson("""{
+                "id": "obj-large",
+                "access_methods": [{ "type": "https", "access_url": { "url": "http://localhost:${port}/download/obj-large" } }]
+            }""")))
+        wireMock.stubFor(get(urlEqualTo('/download/obj-large'))
+            .willReturn(aResponse().withStatus(200).withBody(bytes)))
+
+        expect:
+        Files.readAllBytes(drsPath('obj-large')) == bytes
+        drsPath('obj-large').newInputStream().bytes == bytes
+    }
 }
