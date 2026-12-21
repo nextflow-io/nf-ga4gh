@@ -133,7 +133,7 @@ funnel server run
 
 ## DRS (Data Repository Service)
 
-`drs://` URIs can be used directly as process inputs or outputs, without any extra configuration:
+`drs://` URIs can be used directly as process inputs, without any extra configuration:
 
 ```groovy
 workflow {
@@ -141,7 +141,9 @@ workflow {
 }
 ```
 
-Under the TES executor, the `drs://` URI is passed straight through to the TES backend as the task input `url` — resolution is left entirely to the TES server. For the local executor (or when Nextflow itself needs to read a DRS object, e.g. staging into a shared work directory), the plugin resolves the URI via the standard two-hop DRS protocol and streams the object over HTTPS.
+The plugin resolves each URI with the DRS API: `GET /ga4gh/drs/v1/objects/{id}`, then, when the chosen access method has an `access_id`, `GET .../access/{access_id}` for its URL. It prefers `https` access methods, then `s3`, `gs` and `ftp`. It reads the object from the URL it gets: over HTTP(S) with any headers the DRS server returns, from `ftp://` and `file://` URLs directly, and from `s3://`, `gs://` or `az://` URLs through Nextflow's own file systems, which need the matching plugin in your config (`nf-amazon`, `nf-google` or `nf-azure`).
+
+As with other remote files, Nextflow copies a `drs://` input into the pipeline's work directory before the task runs (`stage-*` directories), and the task reads that copy. With the TES executor, the TES server therefore receives the copy in the work directory, not the `drs://` URI, and doesn't need to support DRS itself.
 
 ### Configuration
 
@@ -164,7 +166,7 @@ drs {
 
 > [!NOTE]
 >
-> The DRS filesystem is read-only — write operations (`newOutputStream`, `delete`, `copy`, `move`, etc.) are not supported.
+> The DRS filesystem is read-only — write operations (`newOutputStream`, `delete`, `copy`, `move`, etc.) are not supported, so `drs://` URIs can't be used as `publishDir` targets or process outputs.
 
 ## Resources
 
