@@ -292,12 +292,15 @@ class TesTaskHandler extends TaskHandler {
         // set requested resources
         body.setResources(getResources(task.config))
 
+        // the declared outputs go to the task's target directory: its storeDir
+        // when it has one, where Nextflow then looks for them, else its work dir
+        final targetDir = task.targetDir ?: task.workDir
         for( final param : task.getOutputsByType(FileOutParam).keySet() ) {
             final type = param.type == 'dir'
                 ? 'DIRECTORY'
                 : 'FILE'
             for( final pattern : param.getFilePatterns(task.context, task.workDir) )
-                addOutputItems(body, pattern, type, param.glob)
+                addOutputItems(body, pattern, type, param.glob, targetDir)
         }
 
         body.setName(task.getName())
@@ -390,27 +393,27 @@ class TesTaskHandler extends TaskHandler {
      * Declare the TES outputs for a process output path: one for each
      * alternative if it is a glob with brace groups, otherwise a single one
      */
-    private void addOutputItems(TesTask body, String pattern, String type, boolean glob) {
+    private void addOutputItems(TesTask body, String pattern, String type, boolean glob, Path targetDir) {
         if( !glob ) {
-            body.addOutputsItem(outItem(pattern, type))
+            body.addOutputsItem(outItem(pattern, type, false, targetDir))
             return
         }
         if( pattern.contains('**') )
             log.warn1("[TES] Output glob `$pattern` of process `${task.lazyName()}` uses `**`, which TES doesn't support -- files in subdirectories may be missing")
         for( final entry : GlobPattern.toPosix(pattern).entrySet() )
-            body.addOutputsItem(outItem(entry.key, type, entry.value))
+            body.addOutputsItem(outItem(entry.key, type, entry.value, targetDir))
     }
 
-    private TesOutput outItem( String fileName, String type = null, boolean wildcard = false ) {
+    private TesOutput outItem( String fileName, String type = null, boolean wildcard = false, Path targetDir = task.workDir ) {
         final result = new TesOutput()
         if( wildcard || fileName.contains('*') || fileName.contains('?') ) {
             result.path = "$WORK_DIR/$fileName"
             result.pathPrefix = WORK_DIR
-            result.url = task.workDir.toUriString()
+            result.url = targetDir.toUriString()
         }
         else {
             result.path = "$WORK_DIR/$fileName"
-            result.url = task.workDir.resolve(fileName).toUriString()
+            result.url = targetDir.resolve(fileName).toUriString()
         }
         if( type != null )
             result.type = type
