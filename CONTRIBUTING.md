@@ -59,14 +59,13 @@ To publish a new plugin version:
     ./gradlew test
     ```
 
-4. Set the plugin's provider to the one the Nextflow registry has on file for the current owner. The registry rejects a release whose provider doesn't match. This change is local only -- **don't commit it**:
+4. Set the plugin's provider to the one the Nextflow registry has on file for you, as the plugin's current owner. The registry rejects a release whose provider doesn't match. Set it once per machine in `~/.gradle/gradle.properties` (outside the repository), for example:
 
-    ```bash
-    sed -i.bak "s/provider = 'nextflow'/provider = 'Oregon Health \& Science University (Ellrott Lab)'/" build.gradle && rm build.gradle.bak
-    grep -n 'provider =' build.gradle
+    ```properties
+    pluginProvider=Oregon Health & Science University (Ellrott Lab)
     ```
 
-    (`-i.bak` works with both GNU and macOS `sed`.)
+    Or pass it to a single build with `./gradlew releasePlugin -PpluginProvider='...'`, or in CI with the `ORG_GRADLE_PROJECT_pluginProvider` environment variable. Without it, the provider is `nextflow`.
 
 5. Build and publish the plugin with your [registry access token](https://docs.seqera.io/nextflow/plugins/plugin-registry):
 
@@ -77,20 +76,13 @@ To publish a new plugin version:
 
     If it reports `BUILD FAILED`, check the [registry page](https://registry.nextflow.io/plugins/nf-ga4gh) before retrying: the upload may have gone through. A retry that fails with `409 DUPLICATE_PLUGIN` means the version is already published.
 
-6. Undo the provider change:
-
-    ```bash
-    git checkout build.gradle
-    git status
-    ```
-
-7. Make a [GitHub release](https://github.com/nextflow-io/nf-ga4gh/releases) titled `Version <version>`, with a new tag `<version>` on `main` (e.g. `1.6.2`), and close the release's [milestone](https://github.com/nextflow-io/nf-ga4gh/milestones). With the GitHub CLI:
+6. Make a [GitHub release](https://github.com/nextflow-io/nf-ga4gh/releases) titled `Version <version>`, with a new tag `<version>` on `main` (e.g. `1.6.2`), and close the release's [milestone](https://github.com/nextflow-io/nf-ga4gh/milestones). With the GitHub CLI:
 
     ```bash
     gh release create <version> --target main --title "Version <version>" --notes-file <notes.md>
     ```
 
-8. Check that the new version installs:
+7. Check that the new version installs:
 
     ```bash
     nextflow plugin install nf-ga4gh@<version>

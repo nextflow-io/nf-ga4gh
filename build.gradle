@@ -59,7 +59,9 @@ tasks.register('integrationTest', Test) {
 nextflowPlugin {
     nextflowVersion = '25.10.0'
 
-    provider = 'nextflow'
+    // The registry rejects a release whose provider doesn't match the owner's:
+    // set pluginProvider (e.g. in ~/.gradle/gradle.properties) when publishing.
+    provider = findProperty('pluginProvider') ?: 'nextflow'
     className = 'nextflow.ga4gh.Ga4ghPlugin'
     extensionPoints = [
         'nextflow.ga4gh.drs.DrsPathFactory',
