@@ -9,7 +9,8 @@
 //
 // Writes, in --out (default ./out):
 //   demo.snap.zst   the saved machine, zstd-compressed (what a page would serve)
-//   demo.json       how to restore it: cpus, memory, unkernel version, sizes
+//   demo.json       how to restore it: cpus, memory, unkernel version, sizes;
+//                   and what it runs, and the commit it was built from (versions.mjs)
 import { createKernel, fetchDistro, directBackend, nodeFs, encodeSnapshot } from "unkernel";
 import { mkdir, readFile, writeFile, stat, copyFile, mkdtemp } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -19,6 +20,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { versions } from "./versions.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values: args } = parseArgs({
@@ -40,7 +42,8 @@ if (missing.length) {
   process.exit(1);
 }
 await mkdir(out, { recursive: true });
-const pluginVersion = (await readFile(join(assets, "nf-ga4gh.version"), "utf8")).trim();
+const installed = await versions(assets);
+const pluginVersion = installed.nfGa4gh;
 
 // Everything the guest needs, in one folder mounted at /host while building.
 const stage = await mkdtemp(join(tmpdir(), "nf-ga4gh-demo-"));
@@ -176,7 +179,7 @@ await writeFile(join(out, "demo.snap.zst"), zst);
 const mib = (n) => +(n / 2 ** 20).toFixed(1);
 const unkernelVersion = JSON.parse(await readFile(join(here, "node_modules/unkernel/package.json"), "utf8")).version;
 const info = {
-  distro: "alpine", distroSha256, cpus, memoryMiB, unkernel: unkernelVersion, nfGa4gh: pluginVersion,
+  distro: "alpine", distroSha256, cpus, memoryMiB, unkernel: unkernelVersion, ...installed,
   snapshotBytes: raw.length, snapshotMiB: mib(raw.length), zstdMiB: mib(zst.length),
   builtAt: new Date().toISOString(),
 };

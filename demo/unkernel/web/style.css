@@ -196,6 +196,7 @@ button.cmd {
 button.cmd code { color: inherit; }
 button.cmd:hover { text-decoration-thickness: 2px; }
 #about-status:empty { display: none; }
+#about-versions { margin: .9rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; }
 dialog .lead { margin: 0; color: var(--muted); }
 /* the two ways in: large buttons that run their command */
 .starts { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .5rem 0 .4rem; }

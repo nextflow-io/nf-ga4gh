@@ -464,6 +464,7 @@ async function main() {
   }
 
   const info = await (await fetch("demo.json")).json();
+  showVersions(info);
   if (info.cpus > 1 && reloadForIsolation(await worker)) {
     status("Setting up the page…");
     return;
@@ -651,3 +652,31 @@ main().catch((err) => {
   status(`Something went wrong: ${err.message}`, { error: true });
   progress(null);
 });
+
+// The About dialog's footer: what the machine runs, and the commit it was built from
+// (both in demo.json, from versions.mjs). Snapshots built before it have neither.
+function showVersions(info) {
+  const link = (href, text) => {
+    const a = document.createElement("a");
+    Object.assign(a, { href, textContent: text, target: "_blank", rel: "noopener" });
+    return a;
+  };
+  const runs = [
+    info.nextflow && ["Nextflow", info.nextflow, `https://github.com/nextflow-io/nextflow/releases/tag/v${info.nextflow}`],
+    info.nfGa4gh && ["nf-ga4gh", info.nfGa4gh, info.commit ? info.commit.url.replace("/commit/", "/tree/") : "https://github.com/nextflow-io/nf-ga4gh"],
+    info.funnel && ["Funnel", info.funnel, `https://github.com/ohsu-comp-bio/funnel/releases/tag/v${info.funnel}`],
+  ].filter(Boolean);
+  const el = $("about-runs");
+  runs.forEach(([name, version, href], i) => el.append(i ? " · " : "", `${name} `, link(href, version)));
+
+  const c = info.commit;
+  if (c) {
+    const date = new Date(c.date).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    const sha = document.createElement("code");
+    sha.textContent = c.sha.slice(0, 7);
+    const shaLink = link(c.url, "");
+    shaLink.append(sha);
+    $("about-updated").append("Last updated on ", link(c.url, date), " (", shaLink, c.dirty ? ", with local changes)" : ")");
+  }
+  $("about-versions").hidden = !runs.length && !c;
+}

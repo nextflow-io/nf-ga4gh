@@ -34,6 +34,7 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | --- | --- |
 | `fetch-assets.sh` | Gathers the inputs into `assets/`: Nextflow's jar, the nf-ga4gh plugin (built from this checkout), and a slim Funnel for linux/arm64 |
 | `build.mjs` | Builds the machine in unkernel, warms it up and saves `out/demo.snap.zst` and `out/demo.json` |
+| `versions.mjs` | Reads the Nextflow, Funnel and nf-ga4gh versions from `assets/`, and the commit being built, for the page's About dialog (`node versions.mjs` prints them) |
 | `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`) |
 | `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
 | `architecture.py` | Draws `architecture.svg`, the diagram above (`python3 architecture.py > architecture.svg`) |
