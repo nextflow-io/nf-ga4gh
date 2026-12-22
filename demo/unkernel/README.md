@@ -41,7 +41,7 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES and DRS settings in the machine's Nextflow config |
-| `drs.nf`, `drs/` | The DRS workflow; `drs-lite`, the demo's DRS server (Go, standard library only); and its first object, `drs/inputs/sequences.fa` |
+| `drs.nf`, `drs/` | The DRS workflow; `drs-lite`, the demo's DRS server (Go, standard library only; see [`drs/README.md`](drs/README.md) to run it on its own); and its first object, `drs/inputs/sequences.fa` |
 | `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
 | `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |
 | `nocontainer` | A stand-in for `docker` that Funnel uses to run each task |
