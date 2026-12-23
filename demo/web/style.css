@@ -239,11 +239,12 @@ dialog details p { margin: .4rem 0; }
 #diagram .sign.open .up { display: none; }
 /* the step under way: its arrow, its number, and the two boxes it is between */
 #diagram svg[data-color="green"] { --now: var(--green); } #diagram svg[data-color="blue"] { --now: var(--blue); } #diagram svg[data-color="amber"] { --now: var(--amber); }
-#diagram .card[data-box].on:not([data-box="work"]) { stroke: var(--now); stroke-width: 3; }
+#diagram .card[data-box].on { stroke: var(--now); stroke-width: 3; }
 #diagram .part[data-box] { transition: stroke-opacity .25s, stroke-width .25s, fill-opacity .25s; }
 #diagram .part[data-box].on { stroke-width: 2.5; stroke-opacity: 1; fill-opacity: .16; }
 #diagram .wire.on { stroke: var(--now); stroke-width: 2.5; }
 #diagram .head.green { stroke: var(--green); fill: none; } #diagram .head.blue { stroke: var(--blue); fill: none; } #diagram .head.amber { stroke: var(--amber); fill: none; }
+#diagram g.new > .mono { fill: var(--now); font-weight: 600; }
 #diagram g.on > circle { stroke: var(--card); stroke-width: 1.5; }
 #diagram g.on > .small { fill: var(--text); font-weight: 600; }
 #diagram .message { stroke: var(--own); color: var(--own); }
@@ -271,13 +272,13 @@ dialog details p { margin: .4rem 0; }
 .scrubber.held .handle { scale: 1.3; }
 .scrubber:focus-visible .handle { outline: 2px solid var(--accent); outline-offset: 4px; }
 .chapters { display: flex; gap: 3px; }
-.chapters button { min-width: 0; justify-content: center; gap: .35rem; padding: .15rem 0 .25rem; border: 0; font-size: .8rem; color: var(--muted); }
+.chapters button { min-width: 0; flex-direction: column; justify-content: center; gap: .15rem; padding: .15rem 0 .25rem; border: 0; font-size: .78rem; color: var(--muted); }
 .chapters b { width: 1.25rem; height: 1.25rem; line-height: 1.25rem; border-radius: 50%; font-size: .72rem; background: color-mix(in srgb, var(--step) 22%, var(--bg)); }
 .chapters [aria-current] { color: inherit; font-weight: 600; }
 .chapters [aria-current] b { background: var(--step); color: #fff; }
 .announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (hover: hover) { .chapters button:hover, #diagram-player .icon-button:hover { background: var(--line); color: inherit; } }
-@media (max-width: 560px) { #diagram-player { gap: .4rem; } .chapters button { flex-direction: column; gap: .15rem; font-size: .66rem; } }
+@media (max-width: 560px) { #diagram-player { gap: .4rem; } .chapters button { font-size: .66rem; } }
 .dialog-foot {
   display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; justify-content: space-between;
   margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--line); font-size: .85rem;

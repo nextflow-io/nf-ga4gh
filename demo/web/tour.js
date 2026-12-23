@@ -4,16 +4,18 @@
 // and goes back and forth. One clock moves all of it.
 const name = (color) => (text) => `<b class="${color}">${text}</b>`;
 const [G, B, A] = [name("green"), name("blue"), name("amber")];
+// also: what else has a part in it
 const LEGS = [
   { step: 1, color: "green", icon: "search", label: "sequences.fa?", between: ["drs-client", "drs"], say: `The ${G("DRS client")} asks ${G("drs-lite")} for the input object.` },
-  { step: 2, color: "green", icon: "file-text", label: "sequences.fa", between: ["drs-client", "drs"], say: `${G("drs-lite")} sends the file, sequences.fa.` },
+  { step: 2, color: "green", icon: "file-text", label: "sequences.fa", between: ["drs-client", "drs"], also: ["work", "files"], say: `${G("drs-lite")} sends the file, and Nextflow stages it for the task.` },
   { step: 3, color: "blue", icon: "clipboard-list", label: "GC_CONTENT", between: ["tes-client", "tes"], say: `The ${B("TES client")} posts the task to ${B("Funnel")}.` },
-  { step: 4, color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], say: `${B("Funnel")} runs ${B("GC_CONTENT")} in the work directory.` },
-  { step: 5, color: "blue", icon: "help", label: "done?", between: ["tes-client", "tes"], say: `The ${B("TES client")} asks ${B("Funnel")} if the task is done.` },
-  { step: 5, color: "blue", icon: "circle-check", label: "COMPLETE", answer: true, between: ["tes-client", "tes"], say: `${B("Funnel")} answers: COMPLETE.` },
-  { step: 6, color: "amber", icon: "upload", label: "sequences.gc.tsv", between: ["nextflow", "drs"], say: `${A("Nextflow")} publishes the result, a new object in ${G("drs-lite")}.` },
+  { step: 4, color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], say: `${B("Funnel")} runs ${B("GC_CONTENT")}, which reads sequences.fa.` },
+  { step: 5, color: "blue", icon: "file-plus", label: "write", between: ["task", "work"], say: `${B("GC_CONTENT")} writes sequences.gc.tsv to the ${A("work directory")}.` },
+  { step: 6, color: "blue", icon: "help", label: "done?", between: ["tes-client", "tes"], say: `The ${B("TES client")} asks ${B("Funnel")} if the task is done.` },
+  { step: 6, color: "blue", icon: "circle-check", label: "COMPLETE", answer: true, between: ["tes-client", "tes"], say: `${B("Funnel")} answers: COMPLETE.` },
+  { step: 7, color: "amber", icon: "upload", label: "sequences.gc.tsv", between: ["nextflow", "drs"], also: ["work", "files"], say: `${A("Nextflow")} publishes the result, a new object in ${G("drs-lite")}.` },
 ];
-const CHAPTERS = [["Ask", 0, 1], ["Get", 1, 1], ["Submit", 2, 1], ["Run", 3, 1], ["Check", 4, 2], ["Publish", 6, 1]]; // name, first leg, how many
+const CHAPTERS = [["Ask", 0, 1], ["Get", 1, 1], ["Submit", 2, 1], ["Run", 3, 1], ["Write", 4, 1], ["Check", 5, 2], ["Publish", 7, 1]]; // name, first leg, how many
 const SECONDS = 3.4; // a leg takes
 
 const plain = (leg) => leg.say.replace(/<.*?>/g, "");
@@ -32,7 +34,7 @@ export function startTour(box, player, drawing) {
   let at = 0, q = 0;       // the leg, and how far into it
   let playing = true, held = false; // held: play up to the caption, and stay there
   let dragging = false, shown = 0; // shown: where the handle is, which follows the time
-  let message, under = [], stale = true, frame = 0, last = 0; // under: what a caption on its arrow covers
+  let message, under = [], stale = true, frame = 0, last = 0; // under: the number that a caption stands in for
 
   // ---- the clock, which runs only while the diagram can be seen
   function tick(time) {
@@ -66,7 +68,10 @@ export function startTour(box, player, drawing) {
 
   function render(dt) {
     for (const p of drawing.parts) {
-      const to = p.lightTo ?? 1;
+      const { made } = p.item, { step } = LEGS[at];
+      // a file is there from the moment that its step makes it
+      const there = !made || step > made || (step === made && (calm.matches || q > 0.3));
+      const to = there ? p.lightTo ?? 1 : 0.08;
       if (p.light === to) continue;
       p.light = calm.matches || Math.abs(to - p.light) < 0.02 ? to : p.light + (to - p.light) * Math.min(1, dt * 9);
       p.el.style.opacity = p.now.at(-1) * p.light;
@@ -94,6 +99,7 @@ export function startTour(box, player, drawing) {
     svg.dataset.color = callout.dataset.color = stem.dataset.color = leg.color;
     for (const p of drawing.parts) {
       const { step, kind } = p.item;
+      p.el.classList.toggle("new", p.item.made === leg.step);
       p.el.classList.toggle("on", step ? step === leg.step : kind === "rect" && leg.between.includes(p.item.in));
       p.el.style.opacity = p.now.at(-1) * p.light;
       p.lightTo = lit(p.item, leg) ? 1 : step || kind === "wire" ? 0.28 : 0.4;
@@ -113,8 +119,9 @@ export function startTour(box, player, drawing) {
     place(leg);
   }
 
-  function lit(item, { step, between }) {
+  function lit(item, { step, between, also = [] }) {
     if (item.step) return item.step === step;
+    if (also.includes(item.in)) return true;
     if (item.kind === "wire") return false;
     if (item.shadow) return true; // the boxes stay solid: the messages pass behind them
     const { view } = drawing, inside = item.in;
@@ -133,7 +140,7 @@ export function startTour(box, player, drawing) {
     const text = across && long > w + 50; // else there is only room for the icon
     if (!text) w = 19;
     // clear of the label over a long arrow; the last one has less room under it
-    const low = across && long > 150 ? (leg.step === 6 ? 1 : 3.2) : 0, h = low ? 16 : 19;
+    const low = across && long > 150 ? (leg.step === 7 ? 1 : 3.2) : 0, h = low ? 16 : 19;
     // from behind one box to behind the other
     const out = w / 2 + 5, dx = Math.sign(x2 - x1) * out, dy = Math.sign(y2 - y1) * out;
     drawing.layer.innerHTML = `<g class="message" data-color="${leg.color}"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}"/>`
@@ -154,7 +161,8 @@ export function startTour(box, player, drawing) {
     const w = callout.offsetWidth, h = callout.offsetHeight, W = box.clientWidth, H = box.clientHeight;
     let best = { x: Math.min(W - w - 8, Math.max(8, mx - w / 2)), y: onArrow ? my - h / 2 : my + 18 };
     stem.hidden = onArrow;
-    under = onArrow ? drawing.parts.filter((p) => p.item.kind === "g" && p.item.step === leg.step) : [];
+    // step 5's arrow is too short for its number and the message
+    under = onArrow || leg.step === 5 ? drawing.parts.filter((p) => p.item.kind === "g" && p.item.step === leg.step) : [];
     if (!onArrow) {
       const o = box.getBoundingClientRect(), things = [];
       const thing = (el, weight) => {
@@ -164,7 +172,7 @@ export function startTour(box, player, drawing) {
       for (const { el, item, now } of drawing.parts) {
         if (!now.at(-1) || item.shadow || (item.kind === "rect" && !item.in.endsWith("client"))) continue;
         const near = leg.between.includes(item.in);
-        thing(el, item.step === leg.step ? 8 : item.kind === "wire" ? 0.3 : item.kind === "rect" ? (near ? 0.6 : 0.05) : !near ? 1 : el.querySelector(".small") ? 1.2 : 4);
+        thing(el, item.step === leg.step || item.made === leg.step ? 8 : item.kind === "wire" ? 0.3 : item.kind === "rect" ? (near ? 0.6 : 0.05) : !near ? 1 : el.querySelector(".small") ? 1.2 : 4);
       }
       for (const el of box.querySelectorAll("svg > text")) thing(el, 3); // the headings around the boxes
       const overlap = (x, y, t) => Math.max(0, Math.min(x + w, t.r) - Math.max(x, t.x)) * Math.max(0, Math.min(y + h, t.b) - Math.max(y, t.y));

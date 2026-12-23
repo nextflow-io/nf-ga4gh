@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 620" width="800" height="620" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 728 496" width="728" height="496" role="img" aria-labelledby="title desc">
   <title id="title">How the demo runs a workflow over the GA4GH TES and DRS APIs</title>
-  <desc id="desc">Nextflow runs drs.nf with the nf-ga4gh plugin. 1: the plugin's DRS client asks drs-lite, a GA4GH DRS server on port 5000, for the object behind a drs:// input. 2: it reads the file from the object's access URL, and Nextflow copies it into the task's work directory. 3: the plugin's TES client posts the task to Funnel, a GA4GH TES server on port 8000. 4: Funnel runs it with nocontainer; it reads sequences.fa and writes sequences.gc.tsv in the work directory. 5: the plugin asks Funnel for the task until it is done. 6: Nextflow publishes the result to ~/drs/results, a folder that drs-lite serves, so it is a DRS object too. All of it runs in a browser tab, in unkernel.wasm: Alpine Linux on an emulated aarch64 CPU, restored from a snapshot of about 51 MiB.</desc>
+  <desc id="desc">Nextflow runs drs.nf with the nf-ga4gh plugin. 1: the plugin's DRS client asks drs-lite, a GA4GH DRS server on port 5000, for the object behind a drs:// input. 2: it reads the file from the object's access URL, and Nextflow copies it into the task's work directory. 3: the plugin's TES client posts the task to Funnel, a GA4GH TES server on port 8000. 4: Funnel runs it with nocontainer; it reads sequences.fa from the work directory. 5: it writes its output, sequences.gc.tsv, there too. 6: the plugin asks Funnel for the task until it is done. 7: Nextflow publishes the result to ~/drs/results, a folder that drs-lite serves, so it is a DRS object too. All of it runs in a browser tab, in unkernel.wasm: Alpine Linux on an emulated aarch64 CPU.</desc>
   <style>
     svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
     @media (prefers-color-scheme: dark) { svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; } }
@@ -39,66 +39,62 @@
       <path class="head" d="M1,1 L9,5 L1,9"/>
     </marker>
   </defs>
-  <rect class="card" x="16" y="16" width="768" height="588" rx="18" filter="url(#shadow)"/>
-  <text class="tag muted" x="40" y="47" xml:space="preserve">YOUR BROWSER TAB</text>
-  <rect class="pill" x="664.5" y="32" width="95.5" height="22" rx="11"/><text class="small" x="712.25" y="47" text-anchor="middle" xml:space="preserve">DRS objects</text>
-  <rect class="pill" x="574" y="32" width="82.5" height="22" rx="11"/><text class="small" x="615.25" y="47" text-anchor="middle" xml:space="preserve">TES tasks</text>
-  <rect class="pill" x="490" y="32" width="76" height="22" rx="11"/><text class="small" x="528" y="47" text-anchor="middle" xml:space="preserve">Terminal</text>
-  <rect class="module" x="40" y="68" width="720" height="488" rx="16"/>
-  <text class="name mono" x="64" y="100" xml:space="preserve">unkernel.wasm</text>
-  <text class="sub" x="736" y="100" text-anchor="end" xml:space="preserve">Alpine Linux on an emulated aarch64 CPU</text>
-  <text class="small" x="400" y="584" text-anchor="middle" xml:space="preserve">Restored from a snapshot of about 51 MiB, with all of this already running. Nothing leaves the tab.</text>
-  <path class="wire" d="M284,212 L516,212" marker-end="url(#arrow)"/>
-  <path class="wire" d="M516,244 L284,244" marker-end="url(#arrow)"/>
-  <path class="wire" d="M284,340 L516,340" marker-end="url(#arrow)"/>
-  <path class="wire" d="M284,372 L516,372" marker-end="url(#arrow)"/>
-  <path class="wire dashed" d="M284,282 L516,282" marker-end="url(#arrow)"/>
-  <path class="wire" d="M628,402 L628,442" marker-end="url(#arrow)"/>
-  <path class="wire" d="M172,404 L172,442" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-  <path class="wire" d="M480,489 L516,489" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M284,212 L516,212" keyPoints="0;0;1;1" keyTimes="0;0.0;0.12;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.0;0.12" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M516,244 L284,244" keyPoints="0;0;1;1" keyTimes="0;0.155;0.275;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.155;0.275" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M284,340 L516,340" keyPoints="0;0;1;1" keyTimes="0;0.31;0.43;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.31;0.43" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M628,402 L628,442" keyPoints="0;0;1;1" keyTimes="0;0.465;0.585;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.465;0.585" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M284,372 L516,372" keyPoints="0;0;1;1" keyTimes="0;0.62;0.74;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.62;0.74" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M284,282 L516,282" keyPoints="0;0;1;1" keyTimes="0;0.775;0.895;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.775;0.895" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
-  <rect class="card" x="64" y="120" width="216" height="280" rx="12" filter="url(#shadow)"/>
-  <rect class="part green" x="76" y="186" width="192" height="78" rx="9"/>
-  <rect class="part blue" x="76" y="304" width="192" height="84" rx="9"/>
-  <rect class="card" x="520" y="120" width="216" height="172" rx="12" filter="url(#shadow)"/>
-  <rect class="card" x="520" y="304" width="216" height="96" rx="12" filter="url(#shadow)"/>
-  <rect class="card" x="64" y="446" width="412" height="86" rx="12" filter="url(#shadow)"/>
-  <rect class="card" x="520" y="446" width="216" height="86" rx="12" filter="url(#shadow)"/>
-  <rect class="pill" x="532" y="208" width="192" height="72" rx="9"/>
-  <g transform="translate(82 147)"><text class="tag amber" x="0" y="0" xml:space="preserve">WORKFLOW</text></g>
-  <g transform="translate(82 170)"><text class="title" x="0" y="0" xml:space="preserve">Nextflow</text></g>
-  <g transform="translate(262 170)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">run drs.nf</text></g>
-  <g transform="translate(90 212)"><text class="name" x="0" y="0" xml:space="preserve">DRS client</text></g>
-  <g transform="translate(254 212)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">nf-ga4gh</text></g>
-  <g transform="translate(90 234)"><text class="sub" x="0" y="0" xml:space="preserve">turns drs:// inputs</text><text class="sub" x="0" y="18" xml:space="preserve">into files</text></g>
-  <g transform="translate(90 330)"><text class="name" x="0" y="0" xml:space="preserve">TES client</text></g>
-  <g transform="translate(254 330)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">nf-ga4gh</text></g>
-  <g transform="translate(90 352)"><text class="sub" x="0" y="0" xml:space="preserve">turns each process</text><text class="sub" x="0" y="18" xml:space="preserve">into a TES task</text></g>
-  <g transform="translate(538 147)"><text class="tag green" x="0" y="0" xml:space="preserve">GA4GH DRS SERVER</text></g>
-  <g transform="translate(538 170)"><text class="title" x="0" y="0" xml:space="preserve">drs-lite</text></g>
-  <g transform="translate(718 170)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">:5000</text></g>
-  <g transform="translate(538 331)"><text class="tag blue" x="0" y="0" xml:space="preserve">GA4GH TES SERVER</text></g>
-  <g transform="translate(538 354)"><text class="title" x="0" y="0" xml:space="preserve">Funnel</text></g>
-  <g transform="translate(718 354)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">:8000</text></g>
-  <g transform="translate(82 473)"><text class="tag amber" x="0" y="0" xml:space="preserve">WORK DIRECTORY</text></g>
-  <g transform="translate(538 473)"><text class="tag blue" x="0" y="0" xml:space="preserve">TASK</text></g>
-  <g transform="translate(538 496)"><text class="name mono" x="0" y="0" xml:space="preserve">GC_CONTENT</text></g>
-  <g transform="translate(538 194)"><text class="small" x="0" y="0" xml:space="preserve">each file in ~/drs is an object</text></g>
-  <g transform="translate(546 229)"><text class="small mono" x="0" y="0" xml:space="preserve">inputs/sequences.fa</text><text class="small mono" x="0" y="19" xml:space="preserve">results/</text><text class="small mono" x="0" y="38" xml:space="preserve">  sequences.gc.tsv</text></g>
-  <g transform="translate(538 378)"><text class="small" x="0" y="0" xml:space="preserve">queues the task and runs it</text></g>
-  <g transform="translate(538 516)"><text class="small" x="0" y="0" xml:space="preserve">awk, over the sequences</text></g>
-  <g transform="translate(82 496)"><text class="small mono" x="0" y="0" xml:space="preserve">sequences.fa</text><text class="small" x="0" y="20" xml:space="preserve">staged by Nextflow</text></g>
-  <g transform="translate(278 496)"><text class="small mono" x="0" y="0" xml:space="preserve">sequences.gc.tsv</text><text class="small" x="0" y="20" xml:space="preserve">written by the task</text></g>
-  <g transform="translate(300 199)"><circle class="green" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">1</text></g>
-  <g transform="translate(314 203)"><text class="small mono" x="0" y="0" xml:space="preserve">GET /ga4gh/drs/v1/objects/…</text></g>
-  <g transform="translate(300 231)"><circle class="green" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">2</text></g>
-  <g transform="translate(314 235)"><text class="small" x="0" y="0" xml:space="preserve">the file, from its access URL</text></g>
-  <g transform="translate(300 327)"><circle class="blue" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">3</text></g>
-  <g transform="translate(314 331)"><text class="small mono" x="0" y="0" xml:space="preserve">POST /v1/tasks</text></g>
-  <g transform="translate(300 359)"><circle class="blue" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">5</text></g>
-  <g transform="translate(314 363)"><text class="small mono" x="0" y="0" xml:space="preserve">GET /v1/tasks/… until done</text></g>
-  <g transform="translate(300 269)"><circle class="amber" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">6</text></g>
-  <g transform="translate(314 273)"><text class="small" x="0" y="0" xml:space="preserve">publishDir, into ~/drs/results</text></g>
-  <g transform="translate(646 421)"><circle class="blue" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">4</text></g>
-  <g transform="translate(660 425)"><text class="small" x="0" y="0" xml:space="preserve">nocontainer</text></g>
+  <rect class="module" x="4" y="4" width="720" height="488" rx="16"/>
+  <text class="name mono" x="28" y="36" xml:space="preserve">unkernel.wasm</text>
+  <text class="sub" x="700" y="36" text-anchor="end" xml:space="preserve">Linux in your browser tab</text>
+  <path class="wire" d="M248,148 L480,148" marker-end="url(#arrow)"/>
+  <path class="wire" d="M480,180 L248,180" marker-end="url(#arrow)"/>
+  <path class="wire" d="M248,276 L480,276" marker-end="url(#arrow)"/>
+  <path class="wire" d="M248,308 L480,308" marker-end="url(#arrow)"/>
+  <path class="wire dashed" d="M248,218 L480,218" marker-end="url(#arrow)"/>
+  <path class="wire" d="M592,338 L592,378" marker-end="url(#arrow)"/>
+  <path class="wire" d="M480,425 L444,425" marker-end="url(#arrow)"/>
+  <path class="wire" d="M136,340 L136,378" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M248,148 L480,148" keyPoints="0;0;1;1" keyTimes="0;0.0;0.105;1" calcMode="linear" dur="10s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.0;0.105" calcMode="discrete" dur="10s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M480,180 L248,180" keyPoints="0;0;1;1" keyTimes="0;0.135;0.24;1" calcMode="linear" dur="10s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.135;0.24" calcMode="discrete" dur="10s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M248,276 L480,276" keyPoints="0;0;1;1" keyTimes="0;0.27;0.375;1" calcMode="linear" dur="10s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.27;0.375" calcMode="discrete" dur="10s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M592,338 L592,378" keyPoints="0;0;1;1" keyTimes="0;0.405;0.51;1" calcMode="linear" dur="10s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.405;0.51" calcMode="discrete" dur="10s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M480,425 L444,425" keyPoints="0;0;1;1" keyTimes="0;0.54;0.645;1" calcMode="linear" dur="10s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.54;0.645" calcMode="discrete" dur="10s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M248,308 L480,308" keyPoints="0;0;1;1" keyTimes="0;0.675;0.78;1" calcMode="linear" dur="10s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.675;0.78" calcMode="discrete" dur="10s" repeatCount="indefinite"/></g><g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M248,218 L480,218" keyPoints="0;0;1;1" keyTimes="0;0.81;0.915;1" calcMode="linear" dur="10s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.81;0.915" calcMode="discrete" dur="10s" repeatCount="indefinite"/></g>
+  <rect class="card" x="28" y="56" width="216" height="280" rx="12" filter="url(#shadow)"/>
+  <rect class="part green" x="40" y="122" width="192" height="78" rx="9"/>
+  <rect class="part blue" x="40" y="240" width="192" height="84" rx="9"/>
+  <rect class="card" x="484" y="56" width="216" height="172" rx="12" filter="url(#shadow)"/>
+  <rect class="card" x="484" y="240" width="216" height="96" rx="12" filter="url(#shadow)"/>
+  <rect class="card" x="28" y="382" width="412" height="86" rx="12" filter="url(#shadow)"/>
+  <rect class="card" x="484" y="382" width="216" height="86" rx="12" filter="url(#shadow)"/>
+  <rect class="pill" x="496" y="144" width="192" height="72" rx="9"/>
+  <g transform="translate(46 83)"><text class="tag amber" x="0" y="0" xml:space="preserve">WORKFLOW</text></g>
+  <g transform="translate(46 106)"><text class="title" x="0" y="0" xml:space="preserve">Nextflow</text></g>
+  <g transform="translate(226 106)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">run drs.nf</text></g>
+  <g transform="translate(54 148)"><text class="name" x="0" y="0" xml:space="preserve">DRS client</text></g>
+  <g transform="translate(218 148)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">nf-ga4gh</text></g>
+  <g transform="translate(54 170)"><text class="sub" x="0" y="0" xml:space="preserve">turns drs:// inputs</text><text class="sub" x="0" y="18" xml:space="preserve">into files</text></g>
+  <g transform="translate(54 266)"><text class="name" x="0" y="0" xml:space="preserve">TES client</text></g>
+  <g transform="translate(218 266)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">nf-ga4gh</text></g>
+  <g transform="translate(54 288)"><text class="sub" x="0" y="0" xml:space="preserve">turns each process</text><text class="sub" x="0" y="18" xml:space="preserve">into a TES task</text></g>
+  <g transform="translate(502 83)"><text class="tag green" x="0" y="0" xml:space="preserve">GA4GH DRS SERVER</text></g>
+  <g transform="translate(502 106)"><text class="title" x="0" y="0" xml:space="preserve">drs-lite</text></g>
+  <g transform="translate(682 106)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">:5000</text></g>
+  <g transform="translate(502 267)"><text class="tag blue" x="0" y="0" xml:space="preserve">GA4GH TES SERVER</text></g>
+  <g transform="translate(502 290)"><text class="title" x="0" y="0" xml:space="preserve">Funnel</text></g>
+  <g transform="translate(682 290)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">:8000</text></g>
+  <g transform="translate(46 409)"><text class="tag amber" x="0" y="0" xml:space="preserve">WORK DIRECTORY</text></g>
+  <g transform="translate(502 409)"><text class="tag blue" x="0" y="0" xml:space="preserve">TASK</text></g>
+  <g transform="translate(502 432)"><text class="name mono" x="0" y="0" xml:space="preserve">GC_CONTENT</text></g>
+  <g transform="translate(502 130)"><text class="small" x="0" y="0" xml:space="preserve">each file in ~/drs is an object</text></g>
+  <g transform="translate(510 165)"><text class="small mono" x="0" y="0" xml:space="preserve">inputs/sequences.fa</text><text class="small mono" x="0" y="19" xml:space="preserve">results/</text></g>
+  <g transform="translate(510 203)"><text class="small mono" x="0" y="0" xml:space="preserve">  sequences.gc.tsv</text></g>
+  <g transform="translate(502 314)"><text class="small" x="0" y="0" xml:space="preserve">queues the task and runs it</text></g>
+  <g transform="translate(502 452)"><text class="small mono" x="0" y="0" xml:space="preserve">awk … &gt; sequences.gc.tsv</text></g>
+  <g transform="translate(46 432)"><text class="small mono" x="0" y="0" xml:space="preserve">sequences.fa</text><text class="small" x="0" y="20" xml:space="preserve">staged by Nextflow</text></g>
+  <g transform="translate(242 432)"><text class="small mono" x="0" y="0" xml:space="preserve">sequences.gc.tsv</text><text class="small" x="0" y="20" xml:space="preserve">written by the task</text></g>
+  <g transform="translate(264 135)"><circle class="green" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">1</text></g>
+  <g transform="translate(278 139)"><text class="small mono" x="0" y="0" xml:space="preserve">GET /ga4gh/drs/v1/objects/…</text></g>
+  <g transform="translate(264 167)"><circle class="green" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">2</text></g>
+  <g transform="translate(278 171)"><text class="small" x="0" y="0" xml:space="preserve">the file, from its access URL</text></g>
+  <g transform="translate(264 263)"><circle class="blue" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">3</text></g>
+  <g transform="translate(278 267)"><text class="small mono" x="0" y="0" xml:space="preserve">POST /v1/tasks</text></g>
+  <g transform="translate(264 295)"><circle class="blue" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">6</text></g>
+  <g transform="translate(278 299)"><text class="small mono" x="0" y="0" xml:space="preserve">GET /v1/tasks/… until done</text></g>
+  <g transform="translate(264 205)"><circle class="amber" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">7</text></g>
+  <g transform="translate(278 209)"><text class="small" x="0" y="0" xml:space="preserve">publishDir, into ~/drs/results</text></g>
+  <g transform="translate(610 357)"><circle class="blue" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">4</text></g>
+  <g transform="translate(624 361)"><text class="small" x="0" y="0" xml:space="preserve">nocontainer</text></g>
+  <g transform="translate(462 406)"><circle class="blue" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">5</text></g>
 </svg>

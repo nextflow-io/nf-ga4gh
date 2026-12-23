@@ -24,7 +24,7 @@ class Figure:
     def __init__(self, narrow):
         self.narrow, self.items, self.static, self.dots, self.areas = narrow, {}, [], {}, {}
         self.boxes = {}  # (view, box) -> its corner, for what a view leaves out
-        self.W, self.H = (400, 616) if narrow else (800, 620)
+        self.W, self.H = (384, 506) if narrow else (728, 496)
         self.frame()
         for v in VIEWS:
             self.view = v
@@ -40,11 +40,12 @@ class Figure:
         self.boxes[self.view, key] = (x, y)
         self.put(key, "rect", (x, y, w, h), on, cls=cls, rx=rx, shadow=shadow)
 
-    def group(self, box, x, y, svg, name=""):
+    def group(self, box, x, y, svg, name="", made=0):
         # x, y from the corner of a box; what is in a group never changes, so
-        # the same text in two views is one part that moves
+        # the same text in two views is one part that moves. made: the step that
+        # makes the file it names, which the page shows from then on
         bx, by = self.boxes[self.view, box]
-        self.put(f"{box}|{name}|{svg}", "g", (bx + x, by + y), svg=svg, box=box, d=(x, y))
+        self.put(f"{box}|{name}|{svg}", "g", (bx + x, by + y), svg=svg, box=box, d=(x, y), **({"made": made} if made else {}))
 
     def wire(self, key, x1, y1, x2, y2, both=False, cls="wire", on=1):
         self.put(key, "wire", (x1, y1, x2, y2), on, cls=cls, both=both)
@@ -71,37 +72,20 @@ class Figure:
         for it in self.items.values():
             key = it["box"] if it["kind"] == "g" else it["k"]
             it["step"] = int(key[1]) if key[1:].isdigit() else 0
-            it["in"] = "" if it["step"] or it["kind"] == "wire" else key.removesuffix("-screen")
+            it["in"] = "" if it["step"] else key if it["kind"] == "wire" else key.removesuffix("-screen")
         rank = lambda it: 0 if it["kind"] == "wire" else 1 if it["kind"] == "rect" else 3 if it["step"] else 2
         order = sorted(self.items.values(), key=rank)
         for it in order:
             it.pop("box", None), it.pop("d", None)
         self.items = {it["k"]: it for it in order}
 
-    # ---- the frame: the browser tab, and the machine in it
+    # ---- the frame: the machine
     def frame(self):
-        add = self.static.append
-        if self.narrow:
-            add('<rect class="card" x="4" y="4" width="392" height="608" rx="16" filter="url(#shadow)"/>')
-            add(txt(24, 30, "YOUR BROWSER TAB", "tag muted"))
-            add('<rect class="module" x="12" y="44" width="376" height="516" rx="14"/>')
-            add(txt(24, 70, "unkernel.wasm", "name mono"))
-            add(txt(24, 88, "Alpine Linux on an emulated aarch64 CPU", "sub"))
-            add(txt(200, 580, "Restored from a snapshot of about 51 MiB, with all of", "small", "middle"))
-            add(txt(200, 596, "this already running. Nothing leaves the tab.", "small", "middle"))
-            return
-        add('<rect class="card" x="16" y="16" width="768" height="588" rx="18" filter="url(#shadow)"/>')
-        add(txt(40, 47, "YOUR BROWSER TAB", "tag muted"))
-        x = 760
-        for s in ["DRS objects", "TES tasks", "Terminal"]:
-            w = len(s) * 6.5 + 24
-            x -= w
-            add(f'<rect class="pill" x="{x:g}" y="32" width="{w:g}" height="22" rx="11"/>' + txt(x + w / 2, 47, s, "small", "middle"))
-            x -= 8
-        add('<rect class="module" x="40" y="68" width="720" height="488" rx="16"/>')
-        add(txt(64, 100, "unkernel.wasm", "name mono"))
-        add(txt(736, 100, "Alpine Linux on an emulated aarch64 CPU", "sub", "end"))
-        add(txt(400, 584, "Restored from a snapshot of about 51 MiB, with all of this already running. Nothing leaves the tab.", "small", "middle"))
+        n = self.narrow
+        x = 16 if n else 28
+        self.static += [f'<rect class="module" x="4" y="4" width="{self.W - 8}" height="{self.H - 8}" rx="{14 if n else 16}"/>',
+                        txt(x, 30 if n else 36, "unkernel.wasm", "name mono"),
+                        txt(self.W - x, 30 if n else 36, "Linux in your browser tab", "sub", "end")]
 
     # ---- one view
     def layout(self, v):
@@ -115,7 +99,7 @@ class Figure:
             "overview": (216, 240, 172, 96, 86), "nextflow": (440, 96, 206, 96, 52), "drs": (136, 96, 250, 52, 52),
             "tes": (136, 96, 84, 218, 52), "task": (216, 240, 84, 60, 210),
         })[v]
-        X0, X1, Y1 = (24, 376, 104) if n else (64, 736, 120)
+        X0, X1, Y1 = (16, 368, 46) if n else (28, 700, 56)
         RX, RW = X0 + L + G, X1 - X0 - L - G
         Y2 = Y1 + h1 + (10 if n else 12)
         Y3 = Y2 + h2 + (40 if n else 46)
@@ -197,15 +181,16 @@ class Figure:
         if v == "overview" and not n:
             self.group("drs", 18, 74, txt(0, 0, "each file in ~/drs is an object", "small"))
             self.rect("drs-screen", "pill", RX + 12, Y1 + 88, RW - 24, 72, 9)
-            self.group("drs-screen", 14, 21, lines(["inputs/sequences.fa", "results/", "  sequences.gc.tsv"], "small mono", 19))
+            self.group("drs-screen", 14, 21, lines(["inputs/sequences.fa", "results/"], "small mono", 19))
+            self.group("drs-screen", 14, 59, txt(0, 0, "  sequences.gc.tsv", "small mono"), made=7)
             self.group("tes", 18, 74, txt(0, 0, "queues the task and runs it", "small"))
-            self.group("task", 18, 70, txt(0, 0, "awk, over the sequences", "small"))
-            self.group("work", 18, 50, lines(["sequences.fa"], "small mono", 0) + txt(0, 20, "staged by Nextflow", "small"))
-            self.group("work", 214, 50, lines(["sequences.gc.tsv"], "small mono", 0) + txt(0, 20, "written by the task", "small"))
+            self.group("task", 18, 70, txt(0, 0, "awk … > sequences.gc.tsv", "small mono"))
+            self.group("work", 18, 50, txt(0, 0, "sequences.fa", "small mono") + txt(0, 20, "staged by Nextflow", "small"), made=2)
+            self.group("work", 214, 50, txt(0, 0, "sequences.gc.tsv", "small mono") + txt(0, 20, "written by the task", "small"), made=5)
         if v == "overview" and n:
-            self.group("task", pad, 68, lines(["awk, over the sequences"], "small", 0))
-            self.group("work", pad, 50, txt(0, 0, "sequences.fa", "code mono") + txt(0, 16, "from Nextflow", "small")
-                       + txt(0, 40, "sequences.gc.tsv", "code mono") + txt(0, 56, "from the task", "small"))
+            self.group("task", pad, 68, txt(0, 0, "awk … > sequences.gc.tsv", "code mono muted"))
+            self.group("work", pad, 50, txt(0, 0, "sequences.fa", "code mono") + txt(0, 16, "from Nextflow", "small"), made=2)
+            self.group("work", pad, 90, txt(0, 0, "sequences.gc.tsv", "code mono") + txt(0, 16, "from the task", "small"), made=5)
         if v == "drs":
             self.group("drs", pad, 66 if n else 74, txt(0, 0, "what step 1 returns, shortened", "small"))
             self.rect("drs-screen", "pill", RX + inset, Y1 + (78 if n else 88), RW - 2 * inset, h1 - (86 if n else 100), 9)
@@ -248,9 +233,10 @@ class Figure:
                 self.rect("work-screen", "pill", d[0] + 12, d[1] + 62, d[2] - 24, 136, 9)
                 self.group("work", 18, 50, txt(0, 0, "as the task sees it, at /work", "small"))
                 step, y0 = 23, 86
-            files = [(".command.sh", "the script"), (".command.run", "Nextflow's wrapper"), ("sequences.fa", "the input, staged"),
-                     ("sequences.gc.tsv", "the result"), (".exitcode", "0: it worked")]
-            self.group("work", pad if n else 26, y0, "".join(txt(0, i * step, a, "code mono") + txt(126, i * step, b, "small") for i, (a, b) in enumerate(files)))
+            files = [(".command.sh", "the script", 0), (".command.run", "Nextflow's wrapper", 0), ("sequences.fa", "the input, staged", 2),
+                     ("sequences.gc.tsv", "the result", 5), (".exitcode", "0: it worked", 5)]
+            for i, (a, b, made) in enumerate(files):
+                self.group("work", pad if n else 26, y0 + i * step, txt(0, 0, a, "code mono") + txt(126, 0, b, "small"), made=made)
 
         # ---- the steps between Nextflow and the servers
         a, b = X0 + L + 4, RX - 4
@@ -273,9 +259,9 @@ class Figure:
         call(1, Y1 + q[0], "GET /ga4gh/drs/v1/objects/…", "green", mono=True)
         call(2, Y1 + q[1], "the file, from its access URL", "green", back=True)
         call(3, Y2 + r[0], "POST /v1/tasks", "blue", mono=True)
-        call(5, Y2 + r[1], "GET /v1/tasks/… until done", "blue", mono=True)
+        call(6, Y2 + r[1], "GET /v1/tasks/… until done", "blue", mono=True)
         # Nextflow itself publishes, not the plugin: from its card, between the clients
-        call(6, Y1 + q[2], "publishDir, into ~/drs/results", "amber", cls="wire dashed")
+        call(7, Y1 + q[2], "publishDir, into ~/drs/results", "amber", cls="wire dashed")
         if n and v == "overview":  # no room for labels in the gap: in the servers
             for box, y, s in [("drs", q[0], "GET /objects/…"), ("drs", q[1], "the file"), ("drs", q[2], "publish the result"),
                               ("tes", r[0], "POST /tasks"), ("tes", r[1], "GET /tasks/…")]:
@@ -289,19 +275,25 @@ class Figure:
         if side:
             self.group("s4", 14, 4, txt(0, 0, "nocontainer", "small"))
         lx = X0 + min(L, dw) / 2
-        self.wire("files", lx, Y2 + h2 + 4, lx, d[1] - 4, both=True, on=0 if stack else 1)
+        # what the task writes
         if stack:
-            self.wire("share", 200, t[1] + t[3] + 4, 200, d[1] - 4, both=True)
+            mx = (X0 + X1) / 2
+            legs[5], at = (mx, t[1] + t[3] + 4, mx, d[1] - 4), (mx + 18, d[1] - 12)
         else:
-            self.wire("share", d[0] + dw + 4, Y3 + h3 / 2, t[0] - 4, Y3 + h3 / 2, both=True)
+            my = Y3 + h3 / 2
+            legs[5], at = (t[0] - 4, my, d[0] + dw + 4, my), (t[0] - 22, my - 19)
+        self.wire("w5", *legs[5])
+        self.boxes[v, "s5"] = at
+        self.group("s5", 0, 0, '<circle class="blue" r="8"/>' + txt(0, 3.8, "5", "num", "middle"))
+        self.wire("files", lx, Y2 + h2 + 4, lx, d[1] - 4, both=True, on=0 if stack else 1)
 
         # a dot that takes the steps in order
         out = ""
         for num, (x1, y1, x2, y2) in sorted(legs.items()):
-            p0, p1 = round((num - 1) * 0.155, 3), round((num - 1) * 0.155 + 0.12, 3)
+            p0, p1 = round((num - 1) * 0.135, 3), round((num - 1) * 0.135 + 0.105, 3)
             out += (f'<g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/>'
-                f'<animateMotion path="M{x1:g},{y1:g} L{x2:g},{y2:g}" keyPoints="0;0;1;1" keyTimes="0;{p0};{p1};1" calcMode="linear" dur="9s" repeatCount="indefinite"/>'
-                f'<animate attributeName="opacity" values="0;1;0" keyTimes="0;{p0};{p1}" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>')
+                f'<animateMotion path="M{x1:g},{y1:g} L{x2:g},{y2:g}" keyPoints="0;0;1;1" keyTimes="0;{p0};{p1};1" calcMode="linear" dur="10s" repeatCount="indefinite"/>'
+                f'<animate attributeName="opacity" values="0;1;0" keyTimes="0;{p0};{p1}" calcMode="discrete" dur="10s" repeatCount="indefinite"/></g>')
         self.dots[v] = out
 
         # what can be selected
@@ -334,7 +326,7 @@ W, H = wide.W, wide.H
 
 head = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="title desc">
   <title id="title">How the demo runs a workflow over the GA4GH TES and DRS APIs</title>
-  <desc id="desc">Nextflow runs drs.nf with the nf-ga4gh plugin. 1: the plugin's DRS client asks drs-lite, a GA4GH DRS server on port 5000, for the object behind a drs:// input. 2: it reads the file from the object's access URL, and Nextflow copies it into the task's work directory. 3: the plugin's TES client posts the task to Funnel, a GA4GH TES server on port 8000. 4: Funnel runs it with nocontainer; it reads sequences.fa and writes sequences.gc.tsv in the work directory. 5: the plugin asks Funnel for the task until it is done. 6: Nextflow publishes the result to ~/drs/results, a folder that drs-lite serves, so it is a DRS object too. All of it runs in a browser tab, in unkernel.wasm: Alpine Linux on an emulated aarch64 CPU, restored from a snapshot of about 51 MiB.</desc>
+  <desc id="desc">Nextflow runs drs.nf with the nf-ga4gh plugin. 1: the plugin's DRS client asks drs-lite, a GA4GH DRS server on port 5000, for the object behind a drs:// input. 2: it reads the file from the object's access URL, and Nextflow copies it into the task's work directory. 3: the plugin's TES client posts the task to Funnel, a GA4GH TES server on port 8000. 4: Funnel runs it with nocontainer; it reads sequences.fa from the work directory. 5: it writes its output, sequences.gc.tsv, there too. 6: the plugin asks Funnel for the task until it is done. 7: Nextflow publishes the result to ~/drs/results, a folder that drs-lite serves, so it is a DRS object too. All of it runs in a browser tab, in unkernel.wasm: Alpine Linux on an emulated aarch64 CPU.</desc>
   <style>
     svg {{ --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }}
     @media (prefers-color-scheme: dark) {{ svg {{ --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }} }}
