@@ -203,11 +203,11 @@ dialog h3 + .hint { margin: 0 0 .4rem; font-size: .85rem; }
 dialog ul { margin: 0; padding-left: 1.2rem; }
 dialog li { margin: .35rem 0; }
 dialog .hint { font-size: .85rem; }
-.skip { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: center; margin: .6rem 0 0; font-size: .85rem; }
+.skip { display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: center; margin: .6rem 0 0; font-size: .85rem; }
 .skip label { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
 .skip input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
 .skip .hint { display: inline-flex; align-items: center; gap: .25rem; }
-.skip:not(:has(:checked)) .hint { visibility: hidden; } /* once it matters */
+.skip .icon { color: var(--fg); }
 .dialog-close { position: absolute; top: .75rem; right: .75rem; margin: 0; }
 .dialog-close .icon-button { border-color: transparent; }
 #about-versions { margin: .9rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; min-height: 1.5em; }
@@ -391,9 +391,9 @@ dialog details p { margin: .4rem 0; }
   .dialog-close .icon-button { width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center; }
   .dialog-close { top: .4rem; right: .4rem; }
   dialog summary { padding: .35rem 0; }
-  .skip .hint { display: none; }
   .skip label { min-height: 2.25rem; }
-  .skip { margin-top: .2rem; }
+  .skip { margin-top: .2rem; gap: 0 .4rem; font-size: .8rem; }
+  @media (max-width: 370px) { .skip .hint { margin: -.4rem 0 0 1.45rem; } } /* on a line of its own, under the words */
 }
 /* larger phones: from 500 px or so, Funnel's dashboard opens its menu over its tasks */
 @media (min-width: 396px) and (max-width: 500px) {
