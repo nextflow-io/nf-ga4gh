@@ -1,0 +1,845 @@
+diff --git a/cmd/root.go b/cmd/root.go
+index 8484131..ae5c17d 100644
+--- a/cmd/root.go
++++ b/cmd/root.go
+@@ -2,9 +2,7 @@
+ package cmd
+ 
+ import (
+-	"github.com/ohsu-comp-bio/funnel/cmd/aws"
+ 	"github.com/ohsu-comp-bio/funnel/cmd/examples"
+-	"github.com/ohsu-comp-bio/funnel/cmd/gce"
+ 	"github.com/ohsu-comp-bio/funnel/cmd/node"
+ 	"github.com/ohsu-comp-bio/funnel/cmd/run"
+ 	"github.com/ohsu-comp-bio/funnel/cmd/server"
+@@ -24,9 +22,7 @@ var RootCmd = &cobra.Command{
+ }
+ 
+ func init() {
+-	RootCmd.AddCommand(aws.Cmd)
+ 	RootCmd.AddCommand(examples.Cmd)
+-	RootCmd.AddCommand(gce.Cmd)
+ 	RootCmd.AddCommand(completionCmd)
+ 	RootCmd.AddCommand(genMarkdownCmd)
+ 	RootCmd.AddCommand(node.NewCommand())
+diff --git a/cmd/root_cloud.go b/cmd/root_cloud.go
+new file mode 100644
+index 0000000..70b93cd
+--- /dev/null
++++ b/cmd/root_cloud.go
+@@ -0,0 +1,14 @@
++//go:build !funnel_slim
++
++package cmd
++
++import (
++	"github.com/ohsu-comp-bio/funnel/cmd/aws"
++	"github.com/ohsu-comp-bio/funnel/cmd/gce"
++)
++
++// The cloud deployment helpers are left out of a funnel_slim build.
++func init() {
++	RootCmd.AddCommand(aws.Cmd)
++	RootCmd.AddCommand(gce.Cmd)
++}
+diff --git a/cmd/server/backends_full.go b/cmd/server/backends_full.go
+new file mode 100644
+index 0000000..0f49816
+--- /dev/null
++++ b/cmd/server/backends_full.go
+@@ -0,0 +1,104 @@
++//go:build !funnel_slim
++
++package server
++
++import (
++	"context"
++	"fmt"
++	"strings"
++
++	"github.com/ohsu-comp-bio/funnel/compute/aws_batch"
++	"github.com/ohsu-comp-bio/funnel/compute/gcp_batch"
++	"github.com/ohsu-comp-bio/funnel/compute/gridengine"
++	"github.com/ohsu-comp-bio/funnel/compute/htcondor"
++	"github.com/ohsu-comp-bio/funnel/compute/kubernetes"
++	"github.com/ohsu-comp-bio/funnel/compute/pbs"
++	"github.com/ohsu-comp-bio/funnel/compute/scheduler"
++	"github.com/ohsu-comp-bio/funnel/compute/slurm"
++	"github.com/ohsu-comp-bio/funnel/config"
++	"github.com/ohsu-comp-bio/funnel/database/datastore"
++	"github.com/ohsu-comp-bio/funnel/database/dynamodb"
++	"github.com/ohsu-comp-bio/funnel/database/elastic"
++	"github.com/ohsu-comp-bio/funnel/database/mongodb"
++	"github.com/ohsu-comp-bio/funnel/database/postgres"
++	"github.com/ohsu-comp-bio/funnel/events"
++	"github.com/ohsu-comp-bio/funnel/logger"
++	"github.com/ohsu-comp-bio/funnel/tes"
++)
++
++// extraDatabase opens a database other than the embedded ones (boltdb, badger).
++func extraDatabase(conf *config.Config) (Database, scheduler.SchedulerServiceServer, scheduler.TaskQueue, events.Writer, error) {
++	switch strings.ToLower(conf.Database) {
++	case "datastore":
++		d, err := datastore.NewDatastore(conf.Datastore)
++		if err != nil {
++			return nil, nil, nil, nil, dberr(err)
++		}
++		return d, nil, nil, d, nil
++	case "dynamodb":
++		d, err := dynamodb.NewDynamoDB(conf.DynamoDB)
++		if err != nil {
++			return nil, nil, nil, nil, dberr(err)
++		}
++		return d, nil, nil, d, nil
++	case "elastic":
++		e, err := elastic.NewElastic(conf.Elastic)
++		if err != nil {
++			return nil, nil, nil, nil, dberr(err)
++		}
++		return e, e, e, e, nil
++	case "mongodb":
++		m, err := mongodb.NewMongoDB(conf.MongoDB)
++		if err != nil {
++			return nil, nil, nil, nil, dberr(err)
++		}
++		return m, m, m, m, nil
++	case "postgres", "psql":
++		p, err := postgres.NewPostgres(conf.Postgres)
++		if err != nil {
++			return nil, nil, nil, nil, dberr(err)
++		}
++		return p, p, p, p, nil
++	}
++	return nil, nil, nil, nil, fmt.Errorf("unknown database: '%s'", conf.Database)
++}
++
++// extraEventWriter creates an event writer other than log, boltdb and badger.
++func extraEventWriter(ctx context.Context, name string, conf *config.Config) (events.Writer, error) {
++	switch name {
++	case "dynamodb":
++		return dynamodb.NewDynamoDB(conf.DynamoDB)
++	case "elastic":
++		return elastic.NewElastic(conf.Elastic)
++	case "kafka":
++		return events.NewKafkaWriter(ctx, conf.Kafka)
++	case "pubsub":
++		return events.NewPubSubWriter(ctx, conf.PubSub)
++	case "mongodb":
++		return mongodb.NewMongoDB(conf.MongoDB)
++	case "postgres", "psql":
++		return postgres.NewPostgres(conf.Postgres)
++	}
++	return nil, fmt.Errorf("unknown event writer: '%s'", name)
++}
++
++// extraCompute creates a compute backend other than local, manual and noop.
++func extraCompute(ctx context.Context, conf *config.Config, reader tes.ReadOnlyServer, writer events.Writer, log *logger.Logger) (events.Computer, error) {
++	switch strings.ToLower(conf.Compute) {
++	case "aws-batch", "aws", "amazon":
++		return aws_batch.NewBackend(ctx, conf.AWSBatch, reader, writer, log.Sub("aws-batch"))
++	case "gcp-batch", "gcp", "google":
++		return gcp_batch.NewBackend(ctx, conf.GCPBatch, reader, writer, log.Sub("gcp-batch"))
++	case "gridengine":
++		return gridengine.NewBackend(conf, reader, writer, log.Sub("gridengine"))
++	case "htcondor":
++		return htcondor.NewBackend(ctx, conf, reader, writer, log.Sub("htcondor"))
++	case "kubernetes":
++		return kubernetes.NewBackend(ctx, conf, reader, writer, log.Sub("kubernetes"))
++	case "pbs":
++		return pbs.NewBackend(ctx, conf, reader, writer, log.Sub("pbs"))
++	case "slurm":
++		return slurm.NewBackend(ctx, conf, reader, writer, log.Sub("slurm"))
++	}
++	return nil, fmt.Errorf("unknown compute backend: '%s'", conf.Compute)
++}
+diff --git a/cmd/server/backends_slim.go b/cmd/server/backends_slim.go
+new file mode 100644
+index 0000000..551ed3d
+--- /dev/null
++++ b/cmd/server/backends_slim.go
+@@ -0,0 +1,31 @@
++//go:build funnel_slim
++
++package server
++
++import (
++	"context"
++	"fmt"
++
++	"github.com/ohsu-comp-bio/funnel/compute/scheduler"
++	"github.com/ohsu-comp-bio/funnel/config"
++	"github.com/ohsu-comp-bio/funnel/events"
++	"github.com/ohsu-comp-bio/funnel/logger"
++	"github.com/ohsu-comp-bio/funnel/tes"
++)
++
++// A funnel_slim build has only the embedded databases (boltdb, badger)
++// and the local, manual and noop compute backends.
++
++const slimNote = "this Funnel was built with the funnel_slim tag"
++
++func extraDatabase(conf *config.Config) (Database, scheduler.SchedulerServiceServer, scheduler.TaskQueue, events.Writer, error) {
++	return nil, nil, nil, nil, fmt.Errorf("unknown database: '%s' (%s)", conf.Database, slimNote)
++}
++
++func extraEventWriter(ctx context.Context, name string, conf *config.Config) (events.Writer, error) {
++	return nil, fmt.Errorf("unknown event writer: '%s' (%s)", name, slimNote)
++}
++
++func extraCompute(ctx context.Context, conf *config.Config, reader tes.ReadOnlyServer, writer events.Writer, log *logger.Logger) (events.Computer, error) {
++	return nil, fmt.Errorf("unknown compute backend: '%s' (%s)", conf.Compute, slimNote)
++}
+diff --git a/cmd/server/run.go b/cmd/server/run.go
+index d4603da..6e35b19 100644
+--- a/cmd/server/run.go
++++ b/cmd/server/run.go
+@@ -5,24 +5,12 @@ import (
+ 	"fmt"
+ 	"strings"
+ 
+-	"github.com/ohsu-comp-bio/funnel/compute/aws_batch"
+-	"github.com/ohsu-comp-bio/funnel/compute/gcp_batch"
+-	"github.com/ohsu-comp-bio/funnel/compute/gridengine"
+-	"github.com/ohsu-comp-bio/funnel/compute/htcondor"
+-	"github.com/ohsu-comp-bio/funnel/compute/kubernetes"
+ 	"github.com/ohsu-comp-bio/funnel/compute/local"
+ 	"github.com/ohsu-comp-bio/funnel/compute/noop"
+-	"github.com/ohsu-comp-bio/funnel/compute/pbs"
+ 	"github.com/ohsu-comp-bio/funnel/compute/scheduler"
+-	"github.com/ohsu-comp-bio/funnel/compute/slurm"
+ 	"github.com/ohsu-comp-bio/funnel/config"
+ 	"github.com/ohsu-comp-bio/funnel/database/badger"
+ 	"github.com/ohsu-comp-bio/funnel/database/boltdb"
+-	"github.com/ohsu-comp-bio/funnel/database/datastore"
+-	"github.com/ohsu-comp-bio/funnel/database/dynamodb"
+-	"github.com/ohsu-comp-bio/funnel/database/elastic"
+-	"github.com/ohsu-comp-bio/funnel/database/mongodb"
+-	"github.com/ohsu-comp-bio/funnel/database/postgres"
+ 	"github.com/ohsu-comp-bio/funnel/events"
+ 	"github.com/ohsu-comp-bio/funnel/logger"
+ 	"github.com/ohsu-comp-bio/funnel/metrics"
+@@ -85,59 +73,13 @@ func NewServer(ctx context.Context, conf *config.Config, log *logger.Logger) (*S
+ 		reader = b
+ 		writers = append(writers, b)
+ 
+-	case "datastore":
+-		d, err := datastore.NewDatastore(conf.Datastore)
+-		if err != nil {
+-			return nil, dberr(err)
+-		}
+-		database = d
+-		reader = d
+-		writers = append(writers, d)
+-
+-	case "dynamodb":
+-		d, err := dynamodb.NewDynamoDB(conf.DynamoDB)
+-		if err != nil {
+-			return nil, dberr(err)
+-		}
+-		database = d
+-		reader = d
+-		writers = append(writers, d)
+-
+-	case "elastic":
+-		e, err := elastic.NewElastic(conf.Elastic)
+-		if err != nil {
+-			return nil, dberr(err)
+-		}
+-		database = e
+-		reader = e
+-		nodes = e
+-		queue = e
+-		writers = append(writers, e)
+-
+-	case "mongodb":
+-		m, err := mongodb.NewMongoDB(conf.MongoDB)
+-		if err != nil {
+-			return nil, dberr(err)
+-		}
+-		database = m
+-		reader = m
+-		nodes = m
+-		queue = m
+-		writers = append(writers, m)
+-
+-	case "postgres", "psql":
+-		p, err := postgres.NewPostgres(conf.Postgres)
++	default:
++		d, n, q, w, err := extraDatabase(conf)
+ 		if err != nil {
+-			return nil, dberr(err)
++			return nil, err
+ 		}
+-		database = p
+-		reader = p
+-		nodes = p
+-		queue = p
+-		writers = append(writers, p)
+-
+-	default:
+-		return nil, fmt.Errorf("unknown database: '%s'", conf.Database)
++		database, reader, nodes, queue = d, d, n, q
++		writers = append(writers, w)
+ 	}
+ 
+ 	// Initialize the Database
+@@ -169,20 +111,8 @@ func NewServer(ctx context.Context, conf *config.Config, log *logger.Logger) (*S
+ 			writer, err = boltdb.NewBoltDB(conf.BoltDB)
+ 		case "badger":
+ 			writer, err = badger.NewBadger(conf.Badger)
+-		case "dynamodb":
+-			writer, err = dynamodb.NewDynamoDB(conf.DynamoDB)
+-		case "elastic":
+-			writer, err = elastic.NewElastic(conf.Elastic)
+-		case "kafka":
+-			writer, err = events.NewKafkaWriter(ctx, conf.Kafka)
+-		case "pubsub":
+-			writer, err = events.NewPubSubWriter(ctx, conf.PubSub)
+-		case "mongodb":
+-			writer, err = mongodb.NewMongoDB(conf.MongoDB)
+-		case "postgres", "psql":
+-			writer, err = postgres.NewPostgres(conf.Postgres)
+ 		default:
+-			return nil, fmt.Errorf("unknown event writer: '%s'", e)
++			writer, err = extraEventWriter(ctx, e, conf)
+ 		}
+ 		if err != nil {
+ 			return nil, fmt.Errorf("error occurred while initializing the %s event writer: %v", e, err)
+@@ -218,36 +148,6 @@ func NewServer(ctx context.Context, conf *config.Config, log *logger.Logger) (*S
+ 		}
+ 		compute = events.Backend{}
+ 
+-	case "aws-batch", "aws", "amazon":
+-		compute, err = aws_batch.NewBackend(ctx, conf.AWSBatch, reader, writer, log.Sub("aws-batch"))
+-		if err != nil {
+-			return nil, err
+-		}
+-
+-	case "gcp-batch", "gcp", "google":
+-		compute, err = gcp_batch.NewBackend(ctx, conf.GCPBatch, reader, writer, log.Sub("gcp-batch"))
+-		if err != nil {
+-			return nil, err
+-		}
+-
+-	case "gridengine":
+-		compute, err = gridengine.NewBackend(conf, reader, writer, log.Sub("gridengine"))
+-		if err != nil {
+-			return nil, err
+-		}
+-
+-	case "htcondor":
+-		compute, err = htcondor.NewBackend(ctx, conf, reader, writer, log.Sub("htcondor"))
+-		if err != nil {
+-			return nil, err
+-		}
+-
+-	case "kubernetes":
+-		compute, err = kubernetes.NewBackend(ctx, conf, reader, writer, log.Sub("kubernetes"))
+-		if err != nil {
+-			return nil, err
+-		}
+-
+ 	case "local":
+ 		compute, err = local.NewBackend(ctx, conf, log.Sub("local"))
+ 		if err != nil {
+@@ -257,20 +157,11 @@ func NewServer(ctx context.Context, conf *config.Config, log *logger.Logger) (*S
+ 	case "noop":
+ 		compute = noop.NewBackend()
+ 
+-	case "pbs":
+-		compute, err = pbs.NewBackend(ctx, conf, reader, writer, log.Sub("pbs"))
+-		if err != nil {
+-			return nil, err
+-		}
+-
+-	case "slurm":
+-		compute, err = slurm.NewBackend(ctx, conf, reader, writer, log.Sub("slurm"))
++	default:
++		compute, err = extraCompute(ctx, conf, reader, writer, log)
+ 		if err != nil {
+ 			return nil, err
+ 		}
+-
+-	default:
+-		return nil, fmt.Errorf("unknown compute backend: '%s'", conf.Compute)
+ 	}
+ 
+ 	writer = &events.ErrLogger{Writer: writer, Log: log}
+diff --git a/cmd/worker/backends_full.go b/cmd/worker/backends_full.go
+new file mode 100644
+index 0000000..32413ab
+--- /dev/null
++++ b/cmd/worker/backends_full.go
+@@ -0,0 +1,56 @@
++//go:build !funnel_slim
++
++package worker
++
++import (
++	"context"
++	"fmt"
++	"strings"
++
++	"github.com/ohsu-comp-bio/funnel/config"
++	"github.com/ohsu-comp-bio/funnel/database/datastore"
++	"github.com/ohsu-comp-bio/funnel/database/dynamodb"
++	"github.com/ohsu-comp-bio/funnel/database/elastic"
++	"github.com/ohsu-comp-bio/funnel/database/mongodb"
++	"github.com/ohsu-comp-bio/funnel/database/postgres"
++	"github.com/ohsu-comp-bio/funnel/events"
++	"github.com/ohsu-comp-bio/funnel/tes"
++)
++
++// extraTaskDatabase opens a database the worker reads its task from directly.
++func extraTaskDatabase(conf *config.Config) (tes.ReadOnlyServer, error) {
++	switch strings.ToLower(conf.Database) {
++	case "datastore":
++		return datastore.NewDatastore(conf.Datastore)
++	case "dynamodb":
++		return dynamodb.NewDynamoDB(conf.DynamoDB)
++	case "elastic":
++		return elastic.NewElastic(conf.Elastic)
++	case "mongodb":
++		return mongodb.NewMongoDB(conf.MongoDB)
++	case "postgres":
++		return postgres.NewPostgres(conf.Postgres)
++	}
++	return nil, fmt.Errorf("unknown database: %s", conf.Database)
++}
++
++// extraEventWriter creates an event writer other than log and RPC.
++func extraEventWriter(ctx context.Context, name string, conf *config.Config) (events.Writer, error) {
++	switch name {
++	case "dynamodb":
++		return dynamodb.NewDynamoDB(conf.DynamoDB)
++	case "datastore":
++		return datastore.NewDatastore(conf.Datastore)
++	case "elastic":
++		return elastic.NewElastic(conf.Elastic)
++	case "kafka":
++		return events.NewKafkaWriter(ctx, conf.Kafka)
++	case "pubsub":
++		return events.NewPubSubWriter(ctx, conf.PubSub)
++	case "mongodb":
++		return mongodb.NewMongoDB(conf.MongoDB)
++	case "postgres", "psql":
++		return postgres.NewPostgres(conf.Postgres)
++	}
++	return nil, fmt.Errorf("unknown event writer: %s", name)
++}
+diff --git a/cmd/worker/backends_slim.go b/cmd/worker/backends_slim.go
+new file mode 100644
+index 0000000..2818252
+--- /dev/null
++++ b/cmd/worker/backends_slim.go
+@@ -0,0 +1,25 @@
++//go:build funnel_slim
++
++package worker
++
++import (
++	"context"
++	"fmt"
++
++	"github.com/ohsu-comp-bio/funnel/config"
++	"github.com/ohsu-comp-bio/funnel/events"
++	"github.com/ohsu-comp-bio/funnel/tes"
++)
++
++// A funnel_slim build reads tasks over RPC (boltdb, badger) and writes
++// events only to the log and over RPC.
++
++const slimNote = "this Funnel was built with the funnel_slim tag"
++
++func extraTaskDatabase(conf *config.Config) (tes.ReadOnlyServer, error) {
++	return nil, fmt.Errorf("unknown database: %s (%s)", conf.Database, slimNote)
++}
++
++func extraEventWriter(ctx context.Context, name string, conf *config.Config) (events.Writer, error) {
++	return nil, fmt.Errorf("unknown event writer: %s (%s)", name, slimNote)
++}
+diff --git a/cmd/worker/run.go b/cmd/worker/run.go
+index a7e5200..de3c780 100644
+--- a/cmd/worker/run.go
++++ b/cmd/worker/run.go
+@@ -6,11 +6,6 @@ import (
+ 	"strings"
+ 
+ 	"github.com/ohsu-comp-bio/funnel/config"
+-	"github.com/ohsu-comp-bio/funnel/database/datastore"
+-	"github.com/ohsu-comp-bio/funnel/database/dynamodb"
+-	"github.com/ohsu-comp-bio/funnel/database/elastic"
+-	"github.com/ohsu-comp-bio/funnel/database/mongodb"
+-	"github.com/ohsu-comp-bio/funnel/database/postgres"
+ 	"github.com/ohsu-comp-bio/funnel/events"
+ 	"github.com/ohsu-comp-bio/funnel/logger"
+ 	"github.com/ohsu-comp-bio/funnel/storage"
+@@ -107,24 +102,8 @@ func newTaskReader(ctx context.Context, conf *config.Config, opts *Options) (wor
+ 
+ 	switch strings.ToLower(conf.Database) {
+ 	// These readers will connect to the configured task database.
+-	case "datastore":
+-		db, err := datastore.NewDatastore(conf.Datastore)
+-		return newDatabaseTaskReader(opts.TaskID, db, err)
+-
+-	case "dynamodb":
+-		db, err := dynamodb.NewDynamoDB(conf.DynamoDB)
+-		return newDatabaseTaskReader(opts.TaskID, db, err)
+-
+-	case "elastic":
+-		db, err := elastic.NewElastic(conf.Elastic)
+-		return newDatabaseTaskReader(opts.TaskID, db, err)
+-
+-	case "mongodb":
+-		db, err := mongodb.NewMongoDB(conf.MongoDB)
+-		return newDatabaseTaskReader(opts.TaskID, db, err)
+-
+-	case "postgres":
+-		db, err := postgres.NewPostgres(conf.Postgres)
++	case "datastore", "dynamodb", "elastic", "mongodb", "postgres":
++		db, err := extraTaskDatabase(conf)
+ 		return newDatabaseTaskReader(opts.TaskID, db, err)
+ 
+ 	// These readers connect via RPC (because the database is embedded in the server).
+@@ -184,22 +163,8 @@ func (e *eventWriterBuilder) Add(ctx context.Context, name string, conf *config.
+ 		writer = &events.Logger{Log: log}
+ 	case "boltdb", "badger", "grpc", "rpc":
+ 		writer, err = events.NewRPCWriter(ctx, conf.RPCClient)
+-	case "dynamodb":
+-		writer, err = dynamodb.NewDynamoDB(conf.DynamoDB)
+-	case "datastore":
+-		writer, err = datastore.NewDatastore(conf.Datastore)
+-	case "elastic":
+-		writer, err = elastic.NewElastic(conf.Elastic)
+-	case "kafka":
+-		writer, err = events.NewKafkaWriter(ctx, conf.Kafka)
+-	case "pubsub":
+-		writer, err = events.NewPubSubWriter(ctx, conf.PubSub)
+-	case "mongodb":
+-		writer, err = mongodb.NewMongoDB(conf.MongoDB)
+-	case "postgres", "psql":
+-		writer, err = postgres.NewPostgres(conf.Postgres)
+ 	default:
+-		err = fmt.Errorf("unknown event writer: %s", name)
++		writer, err = extraEventWriter(ctx, name, conf)
+ 	}
+ 
+ 	if err != nil {
+diff --git a/events/kafka.go b/events/kafka.go
+index 1ecf1e8..8efc52c 100644
+--- a/events/kafka.go
++++ b/events/kafka.go
+@@ -1,3 +1,5 @@
++//go:build !funnel_slim
++
+ package events
+ 
+ import (
+diff --git a/events/pubsub.go b/events/pubsub.go
+index 9b2d6e8..24d6777 100644
+--- a/events/pubsub.go
++++ b/events/pubsub.go
+@@ -1,3 +1,5 @@
++//go:build !funnel_slim
++
+ package events
+ 
+ import (
+diff --git a/storage/amazon_s3.go b/storage/amazon_s3.go
+index db74787..e097bd9 100644
+--- a/storage/amazon_s3.go
++++ b/storage/amazon_s3.go
+@@ -1,3 +1,5 @@
++//go:build !funnel_slim
++
+ package storage
+ 
+ import (
+diff --git a/storage/anonymous_get_test.go b/storage/anonymous_get_test.go
+index 37f909a..a234947 100644
+--- a/storage/anonymous_get_test.go
++++ b/storage/anonymous_get_test.go
+@@ -1,3 +1,5 @@
++//go:build !funnel_slim
++
+ package storage
+ 
+ import (
+diff --git a/storage/generic_s3.go b/storage/generic_s3.go
+index 1648adb..bce3cdc 100644
+--- a/storage/generic_s3.go
++++ b/storage/generic_s3.go
+@@ -1,3 +1,5 @@
++//go:build !funnel_slim
++
+ package storage
+ 
+ import (
+diff --git a/storage/google_cloud.go b/storage/google_cloud.go
+index 5f2366b..7bf3640 100644
+--- a/storage/google_cloud.go
++++ b/storage/google_cloud.go
+@@ -1,3 +1,5 @@
++//go:build !funnel_slim
++
+ package storage
+ 
+ import (
+diff --git a/storage/mux.go b/storage/mux.go
+index fb23f5f..2dd8923 100644
+--- a/storage/mux.go
++++ b/storage/mux.go
+@@ -42,38 +42,8 @@ func NewMux(conf *config.Config) (*Mux, error) {
+ 		mux.Backends = append(mux.Backends, local)
+ 	}
+ 
+-	if conf.AmazonS3.Valid() {
+-		s3, err := NewAmazonS3(conf.AmazonS3)
+-		if err != nil {
+-			return mux, fmt.Errorf("failed to configure Amazon S3 storage backend: %s", err)
+-		}
+-		mux.Backends = append(mux.Backends, s3)
+-	}
+-
+-	if conf.GoogleStorage.Valid() {
+-		gs, nerr := NewGoogleCloud(conf.GoogleStorage)
+-		if nerr != nil {
+-			return mux, fmt.Errorf("failed to configure Google Storage backend: %s", nerr)
+-		}
+-		mux.Backends = append(mux.Backends, gs)
+-	}
+-
+-	if conf.Swift.Valid() {
+-		s, err := NewSwiftRetrier(conf.Swift)
+-		if err != nil {
+-			return mux, fmt.Errorf("failed to config Swift storage backend: %s", err)
+-		}
+-		mux.Backends = append(mux.Backends, s)
+-	}
+-
+-	for _, c := range conf.GenericS3 {
+-		if c.Valid() {
+-			s, err := NewGenericS3(c)
+-			if err != nil {
+-				return mux, fmt.Errorf("failed to config generic S3 storage backend: %s", err)
+-			}
+-			mux.Backends = append(mux.Backends, s)
+-		}
++	if err := addCloudBackends(mux, conf); err != nil {
++		return mux, err
+ 	}
+ 
+ 	if conf.HTTPStorage.Valid() {
+diff --git a/storage/mux_cloud.go b/storage/mux_cloud.go
+new file mode 100644
+index 0000000..1c06a14
+--- /dev/null
++++ b/storage/mux_cloud.go
+@@ -0,0 +1,48 @@
++//go:build !funnel_slim
++
++package storage
++
++import (
++	"fmt"
++
++	"github.com/ohsu-comp-bio/funnel/config"
++)
++
++// addCloudBackends adds the object stores (Amazon S3, Google Cloud Storage,
++// Swift and generic S3) that the configuration enables.
++func addCloudBackends(mux *Mux, conf *config.Config) error {
++	if conf.AmazonS3.Valid() {
++		s3, err := NewAmazonS3(conf.AmazonS3)
++		if err != nil {
++			return fmt.Errorf("failed to configure Amazon S3 storage backend: %s", err)
++		}
++		mux.Backends = append(mux.Backends, s3)
++	}
++
++	if conf.GoogleStorage.Valid() {
++		gs, nerr := NewGoogleCloud(conf.GoogleStorage)
++		if nerr != nil {
++			return fmt.Errorf("failed to configure Google Storage backend: %s", nerr)
++		}
++		mux.Backends = append(mux.Backends, gs)
++	}
++
++	if conf.Swift.Valid() {
++		s, err := NewSwiftRetrier(conf.Swift)
++		if err != nil {
++			return fmt.Errorf("failed to config Swift storage backend: %s", err)
++		}
++		mux.Backends = append(mux.Backends, s)
++	}
++
++	for _, c := range conf.GenericS3 {
++		if c.Valid() {
++			s, err := NewGenericS3(c)
++			if err != nil {
++				return fmt.Errorf("failed to config generic S3 storage backend: %s", err)
++			}
++			mux.Backends = append(mux.Backends, s)
++		}
++	}
++	return nil
++}
+diff --git a/storage/mux_cloud_slim.go b/storage/mux_cloud_slim.go
+new file mode 100644
+index 0000000..aa333ef
+--- /dev/null
++++ b/storage/mux_cloud_slim.go
+@@ -0,0 +1,13 @@
++//go:build funnel_slim
++
++package storage
++
++import "github.com/ohsu-comp-bio/funnel/config"
++
++// A funnel_slim build has no object-store backends (Amazon S3, Google Cloud
++// Storage, Swift, generic S3), so it skips them even when the configuration
++// enables them, as the default configuration does. A URL for one of them then
++// fails as having no storage backend.
++func addCloudBackends(mux *Mux, conf *config.Config) error {
++	return nil
++}
+diff --git a/storage/swift.go b/storage/swift.go
+index 7f92344..5c89985 100644
+--- a/storage/swift.go
++++ b/storage/swift.go
+@@ -1,3 +1,5 @@
++//go:build !funnel_slim
++
+ package storage
+ 
+ import (
+diff --git a/worker/kubernetes.go b/worker/kubernetes.go
+index 7900782..8999f06 100644
+--- a/worker/kubernetes.go
++++ b/worker/kubernetes.go
+@@ -1,3 +1,5 @@
++//go:build !funnel_slim
++
+ package worker
+ 
+ import (
+@@ -45,36 +47,6 @@ func shellQuote(s string) string {
+ 	return "\"" + strings.ReplaceAll(s, "'", `\\'`) + "\""
+ }
+ 
+-type K8sExecutorErr struct {
+-	ExitCode int
+-	Reason   string
+-	Message  string
+-	JobName  string
+-}
+-
+-type K8sSystemErr struct {
+-	Reason  string
+-	Message string
+-	Err     error
+-	error
+-}
+-
+-func (e *K8sExecutorErr) Error() string {
+-	return fmt.Sprintf("executor job %s failed with exit code %d (%s): %s",
+-		e.JobName, e.ExitCode, e.Reason, e.Message)
+-}
+-
+-func (e *K8sSystemErr) Error() string {
+-	if e.Err != nil {
+-		return fmt.Sprintf("kubernetes system error (%s): %s: %v", e.Reason, e.Message, e.Err)
+-	}
+-	return fmt.Sprintf("kubernetes system error (%s): %s", e.Reason, e.Message)
+-}
+-
+-func (e *K8sSystemErr) Unwrap() error {
+-	return e.Err
+-}
+-
+ // Create the Executor K8s job from kubernetes-executor-template.yaml
+ // Funnel Worker job is created in compute/kubernetes/backend.go#CreateResources
+ func (kcmd KubernetesCommand) Run(ctx context.Context) error {
+diff --git a/worker/kubernetes_errors.go b/worker/kubernetes_errors.go
+new file mode 100644
+index 0000000..3ebfa34
+--- /dev/null
++++ b/worker/kubernetes_errors.go
+@@ -0,0 +1,35 @@
++package worker
++
++import "fmt"
++
++// Errors from the Kubernetes executor, which the worker reports.
++
++type K8sExecutorErr struct {
++	ExitCode int
++	Reason   string
++	Message  string
++	JobName  string
++}
++
++type K8sSystemErr struct {
++	Reason  string
++	Message string
++	Err     error
++	error
++}
++
++func (e *K8sExecutorErr) Error() string {
++	return fmt.Sprintf("executor job %s failed with exit code %d (%s): %s",
++		e.JobName, e.ExitCode, e.Reason, e.Message)
++}
++
++func (e *K8sSystemErr) Error() string {
++	if e.Err != nil {
++		return fmt.Sprintf("kubernetes system error (%s): %s: %v", e.Reason, e.Message, e.Err)
++	}
++	return fmt.Sprintf("kubernetes system error (%s): %s", e.Reason, e.Message)
++}
++
++func (e *K8sSystemErr) Unwrap() error {
++	return e.Err
++}
+diff --git a/worker/kubernetes_slim.go b/worker/kubernetes_slim.go
+new file mode 100644
+index 0000000..93f04b2
+--- /dev/null
++++ b/worker/kubernetes_slim.go
+@@ -0,0 +1,36 @@
++//go:build funnel_slim
++
++package worker
++
++import (
++	"context"
++	"fmt"
++
++	"github.com/ohsu-comp-bio/funnel/tes"
++)
++
++// KubernetesCommand stands in for the Kubernetes executor, which a
++// funnel_slim build leaves out: running one fails.
++type KubernetesCommand struct {
++	TaskId         string
++	JobId          int
++	StdinFile      string
++	TaskTemplate   string
++	Namespace      string
++	JobsNamespace  string
++	NodeSelector   map[string]string
++	Tolerations    []map[string]interface{}
++	Resources      *tes.Resources
++	ResourceLimits *tes.Resources
++	ServiceAccount string
++	NeedsPVC       bool
++	Command
++}
++
++func (kcmd KubernetesCommand) Run(ctx context.Context) error {
++	return fmt.Errorf("the kubernetes executor is not in this Funnel (built with the funnel_slim tag)")
++}
++
++func (kcmd KubernetesCommand) Stop() error {
++	return nil
++}

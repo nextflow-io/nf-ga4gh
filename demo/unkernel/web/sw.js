@@ -1,0 +1,135 @@
+// The demo's service worker. It does two things.
+//
+// Cross-origin isolation: the machine's several CPUs need the page to be
+// cross-origin isolated, which takes two response headers (COOP and COEP).
+// Hosts that can't set headers, such as GitHub Pages, don't send them, so
+// this worker adds them to the site's pages, workers and scripts, as
+// coi-serviceworker does. The page reloads once, the first time, to get them.
+//
+// The Funnel dashboard, served from Funnel in the VM. Funnel serves its web
+// dashboard at the root of its own server: the page at /tasks, its script
+// under /static/, the TES API under /v1/. This worker answers those paths on
+// the demo's site by asking the demo page, which runs the VM, to fetch them
+// from Funnel (vm.fetch). Where the site is not at the root of its origin
+// (/nf-ga4gh/ on GitHub Pages, say), the dashboard opens at /nf-ga4gh/tasks,
+// which is in this worker's scope. The worker then gets all of that page's
+// requests, those to /static/ and /v1/ included.
+const BASE = new URL("./", self.location).pathname; // "/", or "/nf-ga4gh/"
+const FUNNEL = /^\/(tasks|nodes|service-info|v1\/|static\/|login\/token$|favicon\.ico$|manifest\.json$)/;
+const ISOLATE = new Set(["document", "iframe", "worker", "sharedworker", "script", "style"]);
+// A path as Funnel knows it: /nf-ga4gh/tasks is its /tasks.
+const funnelPath = (pathname) => (pathname.startsWith(BASE) ? pathname.slice(BASE.length - 1) : pathname);
+const isFunnel = (url) => FUNNEL.test(funnelPath(url.pathname));
+const kept = new Map(); // the dashboard's script and styles, fetched once
+
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (isFunnel(url)) event.respondWith(forward(request, url));
+  else if (request.mode === "navigate" || ISOLATE.has(request.destination)) event.respondWith(isolate(request));
+  // everything else (the machine's parts, the Alpine image) goes to the site as usual
+});
+
+async function isolate(request) {
+  const res = await fetch(request);
+  if (res.type === "opaque" || res.status === 0) return res;
+  const headers = new Headers(res.headers);
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Cross-Origin-Embedder-Policy", "require-corp");
+  headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+// The demo page: a window on this site that is not the dashboard itself.
+async function demoPage() {
+  const windows = await self.clients.matchAll({ type: "window" });
+  return windows.find((c) => !isFunnel(new URL(c.url)));
+}
+
+async function forward(request, url) {
+  const path = funnelPath(url.pathname) + url.search;
+  if (kept.has(path)) return respond(kept.get(path));
+  const page = await demoPage();
+  if (!page) return new Response("Open the demo page to see Funnel's dashboard.", { status: 503 });
+  const headers = [...request.headers].filter(([name]) => ["accept", "content-type", "authorization"].includes(name));
+  const body = ["GET", "HEAD"].includes(request.method) ? null : await request.arrayBuffer();
+  const { port1, port2 } = new MessageChannel();
+  const reply = new Promise((resolve) => (port1.onmessage = (e) => resolve(e.data)));
+  page.postMessage({ type: "funnel-fetch", path, method: request.method, headers, body }, [port2]);
+  const res = await reply;
+  if (res.error) return new Response(res.error, { status: 502 });
+  if (path.startsWith("/static/") && res.status === 200) kept.set(path, res);
+  if (headerOf(res, "content-type").startsWith("text/html")) res.body = forTheFrame(res.body);
+  return respond(res);
+}
+
+const headerOf = (res, name) => res.headers.find(([n]) => n === name)?.[1] ?? "";
+
+// Changes to the dashboard's page. It links Roboto and Material Icons from
+// Google Fonts: drop them, so that the demo still loads nothing from elsewhere
+// (system fonts stand in). And, as Create React App builds do, it unregisters
+// every service worker on the site when it starts, this one included: keep it.
+// Its one icon from that font (Tags' "add") becomes a plain +. Away from the
+// root of the origin, underBase runs before the dashboard's own script.
+function forTheFrame(body) {
+  const html = new TextDecoder().decode(body)
+    .replace(/<link[^>]*fonts\.googleapis\.com[^>]*>/g, "")
+    .replace(/<head>/, "<head><script>ServiceWorkerRegistration.prototype.unregister = async () => false;" +
+      (BASE === "/" ? "" : `(${underBase})(${JSON.stringify(BASE)});`) + "</script>" +
+      "<style>.material-icons { font-size: 0 !important } .material-icons::after { content: '+'; font-size: 1.5rem }</style>");
+  return new TextEncoder().encode(html);
+}
+
+// Runs in the dashboard's page. Its router expects to be at /tasks, but the
+// address has to stay under the site's base (/nf-ga4gh/tasks), or reloading the
+// page would leave the demo. So take the base off only while the router reads
+// the address (as it starts, and on Back and Forward), and put it on the
+// addresses the router sets.
+function underBase(base) {
+  const replace = history.replaceState.bind(history);
+  const push = history.pushState.bind(history);
+  const under = (to) => {
+    const url = new URL(to ?? location.href, location.href);
+    if (url.origin === location.origin && !url.pathname.startsWith(base)) url.pathname = base + url.pathname.slice(1);
+    return url.href;
+  };
+  const takeOff = () => {
+    const url = new URL(location.href);
+    if (url.pathname.startsWith(base)) url.pathname = url.pathname.slice(base.length - 1);
+    replace(history.state, "", url.href);
+  };
+  const putOn = () => replace(history.state, "", under());
+  history.pushState = (state, title, to) => push(state, title, under(to));
+  history.replaceState = (state, title, to) => replace(state, title, under(to));
+  takeOff();
+  // the router has read the address once the dashboard is drawn
+  new MutationObserver((_, observer) => {
+    if (!document.getElementById("root")?.firstChild) return;
+    observer.disconnect();
+    putOn();
+  }).observe(document, { childList: true, subtree: true });
+  // The router's links say /tasks/…. It doesn't read them when clicked, but a
+  // link opened in a new tab, or copied, needs the base: add it just before.
+  const fixLink = (event) => {
+    const link = event.target.closest?.("a[href]");
+    if (link) link.href = under(link.href);
+  };
+  for (const type of ["pointerdown", "keydown", "contextmenu"]) addEventListener(type, fixLink, true);
+  // this listener is the first, so it runs before the router's
+  addEventListener("popstate", () => {
+    takeOff();
+    setTimeout(putOn);
+  });
+}
+
+function respond({ status, headers, body }) {
+  const h = new Headers(headers.filter(([name]) => !["content-length", "transfer-encoding", "connection"].includes(name)));
+  // the page is cross-origin isolated, so a frame in it must say it may be embedded
+  h.set("Cross-Origin-Embedder-Policy", "require-corp");
+  h.set("Cross-Origin-Resource-Policy", "same-origin");
+  return new Response([204, 205, 304].includes(status) ? null : body, { status, headers: h });
+}

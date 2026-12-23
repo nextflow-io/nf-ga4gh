@@ -1,0 +1,464 @@
+# nf-ga4gh in the browser (prototype)
+
+A demo of nf-ga4gh that runs entirely in a browser tab: a Linux machine in
+WebAssembly ([unkernel](https://github.com/pithings/unkernel)) with Nextflow,
+the nf-ga4gh plugin and [Funnel](https://github.com/ohsu-comp-bio/funnel)
+as the TES server. Nextflow sends each task to Funnel over the TES API, and
+Funnel runs it on the same machine. A small DRS server, `drs-lite`, serves
+files on the machine as GA4GH DRS objects, for `drs.nf` to read and publish
+(see "DRS" below). Nothing is sent over the network.
+
+The machine is built once, warmed up and saved as a snapshot. A page
+downloads the snapshot and restores it in a few seconds, so visitors don't
+wait for packages to install or Java to start. The snapshot even holds a
+running, warmed-up Nextflow JVM, so `nextflow run hello.nf` takes 3–4 s
+instead of 45 s (see "Keeping Nextflow warm" below).
+
+![How the demo fits together: the page runs unkernel.wasm; in it, the terminal hands nextflow run to a warm Nextflow JVM with nf-ga4gh, which submits tasks to Funnel over the TES API; Funnel runs them with nocontainer; all of it restored from a snapshot](architecture.svg)
+
+This is a prototype, so there are three things to know:
+- Tasks run directly on the machine, not in containers, so a process's
+  `container` setting is ignored.
+- The guest has no network.
+- The visitor works as the guest's ordinary account, `user`. Funnel runs
+  as root, because the Docker stand-in needs it.
+
+This branch is based on `fix/tes-ansi-deadlock`. On the emulated machine,
+about one run in four hung with Nextflow's ANSI progress display on (the
+default in a terminal). The cause was a lock-order deadlock between that
+display and nf-ga4gh's logging, which can also happen on ordinary machines.
+
+## Contents
+
+| File | What it is |
+| --- | --- |
+| `fetch-assets.sh` | Gathers the inputs into `assets/`: Nextflow's jar, the nf-ga4gh plugin (built from this checkout), and a slim Funnel for linux/arm64 |
+| `build.mjs` | Builds the machine in unkernel, warms it up and saves `out/root.erofs` (its disk), `out/demo.snap.zst` and `out/demo.json` |
+| `versions.mjs` | Reads the Nextflow, Funnel and nf-ga4gh versions from `assets/`, and the commit being built, for the page's About dialog (`node versions.mjs` prints them) |
+| `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`) |
+| `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
+| `architecture.py` | Draws `architecture.svg`, the diagram above (`python3 architecture.py > architecture.svg`) |
+| `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
+| `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
+| `hello.nf`, `tes.config` | The demo workflow, and the TES and DRS settings in the machine's Nextflow config |
+| `drs.nf`, `drs/` | The DRS workflow; `drs-lite`, the demo's DRS server (Go, standard library only; see [`drs/README.md`](drs/README.md) to run it on its own); and its first object, `drs/inputs/sequences.fa` |
+| `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
+| `nextflow-java-args` | The `--add-opens` flags that Nextflow's own launcher gives Java |
+| `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |
+| `nocontainer` | A stand-in for `docker` that Funnel uses to run each task |
+| `funnel/funnel.yaml` | Funnel's config for the demo |
+| `funnel/funnel-slim.patch` | A patch to Funnel v0.11.8 that adds a `funnel_slim` build tag |
+
+## Building and trying it
+
+You need Node 24.20 or newer, curl, git, Go 1.26 or newer, and Java 17 or
+newer to run Gradle. The plugin itself compiles with a Java 21 toolchain:
+Gradle looks for an installed JDK 21 (on macOS, `brew install --cask
+temurin@21`) and fails with "Cannot find a Java installation … matching
+{languageVersion=21}" when there is none.
+
+```sh
+cd demo/unkernel
+npm ci &&
+./fetch-assets.sh &&  # about 2 minutes, the first time
+node build.mjs &&     # about 13 minutes
+node run.mjs &&       # restore and run hello.nf, a few seconds
+node site.mjs &&      # assemble the page in out/site, a minute or two
+node serve.mjs        # then open http://localhost:8080/
+```
+
+Each step needs the one before it, so stop at the first that fails: an
+error from `fetch-assets.sh` (such as Gradle's) is the one to fix.
+
+The page fills the window: the terminal on the left, Funnel's dashboard on
+the right, and the controls over the top of the terminal. While the machine
+downloads, the terminal is greyed out under the progress. Then:
+
+- **Run hello.nf**, **Show hello.nf**, **Run drs.nf** and **List TES tasks**
+  type a command into the terminal; **Stop** sends Ctrl-C.
+- The panel beside the terminal has two tabs: **TES tasks** (Funnel's
+  dashboard) and **DRS objects** (what `drs-lite` serves, with a count).
+- A short guide opens with the page (unless "Don't show this when the page
+  opens" is ticked), and the info button opens it again. It leads with two
+  buttons, **Run hello.nf** and **Run drs.nf**, which close it and run their
+  command, at once or as soon as the machine has started. **More to try**
+  (the APIs by hand, `vi`, `tmux`) and **How it works** (with
+  `architecture.svg`, inlined so it follows the page's theme) are folded
+  away. Esc or a click outside it closes it.
+- Commands from the buttons and the guide are typed only at the shell's
+  prompt: one clicked while another runs waits for it to finish.
+- `exit` or Ctrl-D starts a new shell in the same terminal; the machine,
+  Funnel and the files stay as they are. If shells keep ending as they
+  start, the page stops and waits for Enter.
+- The A− and A+ buttons change the terminal's text size, from 15 px to
+  start with (10 to 28; `?font=18` sets it from the URL).
+- The sun and moon button switches between the dark theme (the default) and
+  a light one after the Seqera site: its colours and shapes, but no logos and
+  no web fonts. `?theme=light` (or `dark`) picks one from the URL.
+- The panel button, or the panel's own ×, hides the dashboard and gives the
+  terminal the whole window. Drag the line between them (or focus it and use
+  the arrow keys) to resize the panel; double-click it to reset.
+- Links in the terminal open in a new tab, and the dashboard has a button to
+  open it in a tab of its own.
+
+The page remembers the text size, the theme, the panel's width and whether
+it is hidden.
+The icons are [Tabler](https://tabler.io/icons)'s (MIT), from the
+`@tabler/icons` package: `site.mjs` writes the ones the page uses to
+`icons.svg`.
+
+The machine has `curl` and `jq`, to try the TES API by hand
+(`curl -s localhost:8000/v1/tasks | jq`), and `tmux`, to split the terminal
+(`tmux`, then Ctrl-b % or Ctrl-b ").
+
+Funnel's dashboard is Funnel's own, served by Funnel in the
+machine: the tasks Nextflow sent it, and each task's details and logs. A
+service worker, `web/sw.js`, answers the dashboard's paths (`/tasks`,
+`/static/`, `/v1/`) by asking the page to fetch them from Funnel with
+`vm.fetch`, so the dashboard still loads nothing from elsewhere: the worker
+drops its Google Fonts links. The page reloads the dashboard when a task
+changes state, since the dashboard does not refresh itself. Where service
+workers are not available (Firefox in a private window, for one), a table of
+`GET /v1/tasks` stands in.
+
+Funnel's dashboard expects to be at the root of its site. Where the page is
+under a path, such as `/nf-ga4gh/` on GitHub Pages, the dashboard opens at
+`/nf-ga4gh/tasks`, and the worker adds a short script to it that hides the
+`/nf-ga4gh` from the dashboard's router (`underBase` in `web/sw.js`).
+Reloading, Back and Forward, and links opened in a new tab work there too.
+
+`build.mjs`, `run.mjs` and `site.mjs` take `--out DIR`, so variants can sit
+side by side, for example `node build.mjs --cpus 1 --out out-1cpu`.
+
+Behind a proxy that intercepts TLS, give `build.mjs` the proxy's
+certificate authority so the machine can install packages:
+`node build.mjs --ca proxy-ca.pem`.
+
+`run.mjs` takes any command, for example
+`node run.mjs sh -c 'wget -qO- localhost:8000/v1/tasks'`.
+
+## DRS
+
+`drs-lite` (`drs/main.go`) serves every file under `/home/user/drs` as a
+DRS 1.4 object, at `drs://localhost:5000/<path under ~/drs>`:
+
+- `GET /ga4gh/drs/v1/objects/{id}`: the object, with its size, times,
+  SHA-256 and two access methods: `https`, whose URL comes from
+  `GET /ga4gh/drs/v1/objects/{id}/access/https` (the second hop nf-ga4gh
+  takes), and `file`, a `file://` URL for a client on the same machine.
+- `GET /data/{id}`: the bytes. The access URL points here.
+- `GET /ga4gh/drs/v1/objects`: every object. DRS 1.4 has no such endpoint:
+  it is for the page's DRS objects tab.
+- `GET /ga4gh/drs/v1/service-info`.
+
+There is no authentication and no upload API: a file written under `~/drs`
+is an object at once. `drs.nf` reads `drs://localhost:5000/inputs/sequences.fa`,
+works out each sequence's GC content in a TES task, and publishes the
+table to `~/drs/results`, which makes it a DRS object too. The page's
+**Run drs.nf** button runs it; the panel's **DRS objects** tab lists the
+objects, and clicking one fetches it with `curl`.
+
+How the input reaches the task: nf-ga4gh resolves the `drs://` URI (the
+object, then its access URL, over plain HTTP: `drs.metadataScheme = 'http'`
+in `tes.config`), Nextflow copies the object into the work directory as a
+"foreign file", and Funnel gets an ordinary local path. Funnel has no DRS
+support of its own, so it never sees the `drs://` URI.
+
+Why not an existing DRS server: the plugin's CI uses
+[Syfon](https://github.com/calypr/syfon) with MinIO. Syfon is written in Go
+and has arm64 Alpine builds, but it needs SQLite through cgo, is about
+80 MB, and its downloads go through S3 (MinIO, another server) or local
+paths that nf-ga4gh can't open yet. Python servers (drs-filer, Gen3's
+indexd) and the Java GA4GH starter kit would each add a runtime and a
+database. `drs-lite` is a 5.5 MB static binary, about 2.4 MiB of the page's
+download.
+
+## How the machine is kept small
+
+Installed files live in the guest's memory, so they end up in the snapshot.
+The build trims each part of the machine:
+
+- **Java.** A runtime made with `jlink` holds only the 18 modules Nextflow
+  uses, plus a CDS archive. It is 83 MB, against about 200 MB for Alpine's
+  JRE. Its class files are stored uncompressed (see below), and the CDS
+  archive for heaps over 32 GB is left out.
+- **Nextflow.** `nextflow-slim` starts the jar directly. This drops the
+  38 MB launcher and the extra JVM that the launcher starts. It also exports
+  what the launcher would otherwise set (`NXF_PLUGINS_MODE=prod`,
+  `NXF_PLUGINS_DIR`); without those, Nextflow refuses to load plugins. It
+  runs Nextflow offline, with a CDS archive that its first run writes. The
+  jar is stored uncompressed (see below).
+- **Funnel.** The `funnel_slim` build tag from `funnel/funnel-slim.patch`
+  leaves out the cloud and HPC backends (AWS, Google Cloud, Kubernetes,
+  Slurm and the others), the external databases, and Kafka and Pub/Sub.
+  What remains is the local backend, BoltDB and Badger, and local, HTTP and
+  FTP storage. The binary is 23 MB, against 152 MB for the v0.11.8
+  release. Without the tag, Funnel builds and behaves as before. With the
+  slim Funnel, nf-ga4gh's TES conformance suite (`tests/tes-conformance`)
+  passes in full.
+- **System.** `bash` is added to Alpine, because Nextflow's task scripts
+  need it, and `curl`, `jq` and `tmux` for visitors (2.4 MiB of the
+  download). BusyBox's `unshare` and `mount` are enough for `nocontainer`.
+
+These are the measurements from 18 December 2026: 4 CPUs and 2 GiB of guest
+memory, on a 4-core cloud machine. The browser figures are from headless
+Chromium, with the page served locally.
+
+| | First image | This build |
+| --- | --- | --- |
+| Installed files (in guest memory) | 395 MB | 185 MB |
+| Snapshot, raw | 584 MiB | 347 MiB |
+| Snapshot, zstd -19 | 140 MiB | 100 MiB |
+| Snapshot, gzip (what the page downloads) | 177 MiB | 114 MiB |
+| Restore, in Node | 1.5 s | 1.2 s |
+| `nextflow run hello.nf` after a restore, in Node | 87 s | 40 s |
+| The same in the browser (three runs) | — | 44–48 s |
+
+The first image used Alpine's OpenJDK 21 JRE, the official Nextflow
+launcher, the Funnel v0.11.8 release binary, coreutils and util-linux.
+
+## Keeping Nextflow warm
+
+The snapshot saves the machine's whole memory, so a JVM that is running when
+it is taken comes back warm: its classes loaded and its hot code compiled.
+In a cold run in the emulator, 94% of the CPU goes to the JVM warming up:
+Groovy's bootstrap, compiling the config files and the script, and the JIT
+compiler. Funnel and the task itself take about 2%.
+
+So the build starts `nfwarm-server` in the visitor's home after the cold
+warm-ups. It runs hello.nf and drs.nf four times each in-process (the
+commands are given as `run hello.nf --and run drs.nf`), then waits on a fifo.
+Warming drs.nf too loads the DRS classes: its first run takes about 5.5 s
+instead of 9, for 2.1 MiB more download. A
+`nextflow run` started in the home folder hands the server its arguments and
+environment, and two fifos for its output. The server runs Nextflow's
+`Launcher` in-process and returns the exit status. Nextflow can run
+repeatedly in one JVM: each run sets up its own session, logger and plugin
+manager.
+
+- **Terminal output.** The ANSI progress display works: the client sets
+  `NXF_ANSI_LOG` and the width when its output is a terminal, and the server
+  runs with `jansi.passthrough`.
+- **Ctrl-C.** The client asks the server to abort the session, which kills
+  the run's tasks as Nextflow does on its own.
+- **Other commands.** `info`, `-version`, `-v`, `help`, `config`, `log`
+  and `list` go to the warm JVM too: 0.2–1.4 s, against 12 s or more in a
+  JVM of their own.
+- **Fallback.** Runs started in another folder, any other command, a second
+  run while one is in progress, and `NXF_WARM=false` all start a JVM as
+  before.
+- **Plugins.** Left to itself, Nextflow sets up its plugin system at the
+  start of each run and stops it at the end, so each run would load
+  nf-ga4gh's classes afresh, in a new class loader, and run them cold. The
+  server swaps Nextflow's plugin facade for one that is set up once and never
+  stopped (starting a started plugin does nothing, and executors are new
+  objects in each run). The build's tidy-up keeps `.nextflow/plr/`, where
+  that plugin manager links the plugin.
+- **Signals.** Each Nextflow run installs INT and TERM handlers for its own
+  session, and they outlive it. The server puts its own back after each run,
+  so it still stops on TERM.
+- **Memory.** The server uses the serial collector with a small young
+  generation, about 25 MB less than G1. Most of what remains (about 160 MB)
+  is the warm state itself: 53 MB of live heap, mostly Groovy's caches, plus
+  class metadata and compiled code. Before the snapshot, the server collects
+  with no free heap allowed, so the old generation hands the pages above its
+  live objects back to the kernel (the snapshot leaves out free pages), and
+  then fills the young generation with fresh, zeroed arrays, so the dead
+  objects there don't end up in the snapshot either.
+- **Caveats.** The JVM's working directory can't change, which is why runs
+  elsewhere start cold. Every visitor's first run gets the same run name,
+  because the random generator is in the snapshot too.
+
+`tes.config` also polls Funnel every 250 ms rather than every second, which
+saves about 0.7 s a run, and the page refreshes its task table every second.
+
+Measured on 19 December 2026, on the same machine as below:
+
+| | Cold JVM | Warm JVM | Warm JVM, serial GC, 250 ms polls |
+| --- | --- | --- | --- |
+| Snapshot, raw | 347 MiB | 509 MiB | 494 MiB |
+| Snapshot, zstd -19 | 100 MiB | 133 MiB | 130 MiB |
+| Snapshot, gzip (what the page downloads) | 114 MiB | 157 MiB | 153 MiB |
+| Restore, in Node | 1.2 s | 1.9 s | 1.9 s |
+| `nextflow run hello.nf`, in Node | 41.8 s | 8.5 s, then 6.3–7.4 s | 5.1–6.5 s |
+| The same in the browser | 44–48 s | 8.1 s, then 7.1 s | 6.1–7.1 s |
+
+`NXF_WARM=false nextflow run hello.nf` in the tuned build takes 42.8 s, as
+before.
+
+This branch also includes the TES client warm-up from #44. The plugin gets
+its HTTP client ready while Nextflow prepares the tasks, which halves the time
+from launching the first task to Funnel creating both. In a warm run that time
+falls from 1.1–1.3 s to 0.53–0.66 s, and a whole run takes 4.1–5.9 s in Node
+and 6.0–7.1 s in the browser. A cold run takes 38.5 s, and the page
+downloads 152 MiB. The one-CPU figures further down were measured before the warm JVM.
+
+## Shrinking the download
+
+The snapshot is compressed as a whole, so files that are already compressed
+cost the most. The build now:
+
+- stores Nextflow's jar and the Java runtime's class files uncompressed:
+  zstd does far better on class files than on what zip has already deflated
+  (the jar goes from 33 MiB to 18 MiB of download, the runtime's classes from
+  26 MiB to 13 MiB). They take 82 MB more of the guest's memory.
+- leaves out the CDS archives that the warm JVM doesn't use: Nextflow's
+  (written by the warm-up runs, it served only runs without the warm JVM)
+  and the Java runtime's archive for heaps over 32 GB. 10 MiB.
+- zeroes the warm JVM's young generation before the snapshot, and gives back
+  the free end of its old generation. 3 MiB, and another 1.5 MiB.
+
+And the page downloads zstd, not gzip. Browsers can't decompress zstd
+themselves, so the page brings fzstd (24 KB of JavaScript). `site.mjs`
+compresses the snapshot in 16 MiB pieces, each a file of its own; the page
+downloads four at a time and decompresses each in a Web Worker as soon as it
+arrives, so decompressing overlaps the download. The workers are given
+all of their code as a blob, since WebKit (every browser on iPhones) blocks a
+worker's own imports on a page isolated by a service worker. (fzstd's streaming decoder
+was three times slower, and so was giving it an output buffer.)
+
+Measured on 19 December 2026, as above; "page ready" is headless Chromium
+with its network throttled to 100 Mbit/s and 20 ms latency.
+
+| | Before | Now |
+| --- | --- | --- |
+| Snapshot, raw | 488 MiB | 538 MiB |
+| Snapshot, zstd -19 | 129 MiB | 89 MiB |
+| What the page downloads | 152 MiB (gzip) | 89 MiB (zstd) |
+| Page ready, at 100 Mbit/s | 17.3 s | 11.0 s |
+| Page ready, served locally | 2 s | 3 s |
+| `nextflow run hello.nf`, in Node | 4.1–5.9 s | 3.9–7.3 s |
+| The same in the browser | 6.0–7.1 s | 6.1–8.1 s |
+| `NXF_WARM=false nextflow run hello.nf` | 38.5 s | 58 s the first time (it writes the CDS archive), then 36 s |
+
+## Keeping the plugin loaded
+
+With the plugin system kept across runs (see "Plugins" above) and four
+warm-up runs instead of two, so the JIT compiler has seen the plugin's code
+more often:
+
+| | Before | Now |
+| --- | --- | --- |
+| Snapshot, zstd -19 (what the page downloads) | 89 MiB | 88 MiB |
+| `nextflow run hello.nf`, in Node | 3.9–7.3 s | 3.9 s, then 2.7–4.1 s |
+| Launch to Funnel creating both tasks | 0.49–0.73 s | 0.32–0.50 s |
+| The same run in the browser | 6.1–8.1 s | 4.8 s, 3.9 s, then 3.1 s |
+| `NXF_WARM=false nextflow run hello.nf` | 58 s | 61 s |
+
+The browser figures are from a page test that now checks every 100 ms rather
+than every second; part of the gap between Node and the browser in earlier
+tables was that coarser check.
+
+## Using less memory
+
+A phone's browser reloads a page that takes too much memory, on iPhones at
+somewhere around 1.5 GB, and this page took 2 GB: the snapshot as downloaded,
+unkernel's decoded copy, and the running machine. So:
+
+- The snapshot stays in the 16 MiB pieces it was downloaded in
+  (`snapshotFrom` in `web/main.js`), and unkernel copies them into the
+  machine's memory one at a time, freeing each. unkernel itself takes a
+  snapshot only as one buffer, so `patchUnkernel` in `site.mjs` changes two
+  places in the site's copy of it. Both rely on the pinned version of
+  unkernel and the layout of its snapshots: the build stops if the patches
+  don't fit, and the page if the layout doesn't.
+- The machine has 1 GiB of memory rather than 2; it uses about 430 MB.
+- The machine's files (Java, Nextflow, Funnel) are on a disk of its own,
+  `root.erofs`, not in its memory: `build.mjs` installs them in one machine,
+  saves that one's files as an image, and starts a second one from it, which
+  is the one that is saved. The page reads the image as it needs it, with
+  Range requests: about 10 MiB for `hello.nf`. mkfs.erofs in Alpine can't
+  write zstd, so it is compressed with lz4.
+- On touch screens, unkernel's JIT is off. In JavaScriptCore it took 70 MB
+  while `hello.nf` ran, to save 5% of the time.
+- The build leaves out Java's GUI code, and from Nextflow's jar the plugin
+  registry's client and an XML parser that nothing uses (see `build.mjs`).
+- It compacts the guest's memory before the snapshot, which holds each 64 KiB
+  block with a page in use.
+
+Measured on 22 December 2026, in headless Chromium (the memory of the page's
+process):
+
+| | Before | Now |
+| --- | --- | --- |
+| Snapshot, raw | 546 MiB | 298 MiB |
+| Snapshot, zstd -19 (what the page downloads) | 95 MiB | 51 MiB |
+| The page's memory, at its peak | 2.0 GB | 0.6–0.7 GB |
+| The page's memory, after `hello.nf` | 1.4 GB | 0.6 GB |
+
+Most of what remains is the machine's own memory. Bun has JSPI, so it can run
+the machine in JavaScriptCore, the engine of the browsers on iPhones: there the
+machine takes 0.45 GB at its peak, while `hello.nf` runs (0.67 GB with the files
+in memory and the JIT on).
+
+The browser keeps the snapshot's parts (`openKept` in `web/main.js`), so only
+the first visit after a new build downloads them.
+
+## Phones
+
+Up to 760 px wide, the page shows one view at a time, with tabs along the
+bottom, and its commands in a row above them. On touch screens:
+
+- Only a tap on the terminal opens the keyboard; the buttons don't. A row of
+  keys that phones' keyboards lack (Esc, Tab, Ctrl, arrows) shows over it.
+- xterm.js 6 doesn't scroll by touch, so `setUpTouchScroll` does.
+- The dashboard loads when it is first looked at, which saves memory.
+
+A browser that runs out of memory reloads the page, and would do so again and
+again. So the page leaves a note in `localStorage` while the machine starts,
+and one that finds such a note asks before it downloads anything again.
+
+All browsers on iPhones use WebKit. WebKitGTK shows how it lays the page out,
+but (as of 2.52) lacks JSPI, so the machine itself needs a real iPhone.
+
+## Hosting the page
+
+The page is static: `out/site` can go on any static host, with no server of
+its own, at the root of a domain or under a path such as GitHub Pages'
+`user.github.io/repo/`. Everything runs in the visitor's tab. These matter
+when choosing a host:
+
+- **Cross-origin isolation, for several CPUs.** A machine with several
+  CPUs runs them in Web Workers. That needs the
+  `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: require-corp` headers, as `serve.mjs` sends
+  them. `site.mjs` writes them to `out/site/_headers` too, which Netlify and
+  Cloudflare Pages read. Where the host can't set headers, as on GitHub
+  Pages, the page's service worker (`web/sw.js`) adds them, as
+  coi-serviceworker does: the page reloads itself once, on the first visit.
+  `node serve.mjs --plain` serves the site without the headers, to try that.
+  Only browsers that block service workers (some private windows) then
+  can't run it. A one-CPU machine (`node build.mjs --cpus 1`) needs neither
+  header, because the page then runs the kernel on its own thread, but it is
+  slower (measured before the warm JVM):
+
+  | | 4 CPUs, isolated | 1 CPU, no headers |
+  | --- | --- | --- |
+  | Snapshot, zstd -19 | 100 MiB | 95 MiB |
+  | `nextflow run hello.nf` in Node | 40 s | 69 s |
+  | The same in the browser | 44–48 s | 76 s |
+- **Range requests.** The machine's disk, `root.*.erofs` (79 MiB), is read in
+  pieces.
+- **The download size.** The snapshot is about 51 MiB, in zstd-compressed
+  parts of about 11 MB or less (GitHub refuses files over 100 MB). Serve the
+  `.zst` files as they are, without a `Content-Encoding` header: the page
+  decompresses them itself. A first visit downloads all of it, so mind the
+  host's bandwidth allowance: 1,000 first visits are about 65 GB.
+
+### On GitHub Pages
+
+`.github/workflows/demo.yml` builds the demo on every pull request that
+changes it, and on pushes to `main` publishes it on GitHub Pages. It takes
+about 20 minutes: it gathers the assets, builds the machine, checks that
+`hello.nf` runs, and assembles the site. To turn publishing on, set
+**Settings → Pages → Source** to **GitHub Actions**. It can also be run by
+hand from the Actions tab.
+
+The site is then at `https://nextflow-io.github.io/nf-ga4gh/`, or at a custom
+domain set in the same settings, with a CNAME record at its DNS provider.
+GitHub Pages has a soft bandwidth limit of 100 GB a month, about 1,500
+first visits; past that, a host such as Cloudflare Pages suits it better.
+
+A snapshot restores only with the same unkernel version, disk image, CPU
+count and memory size it was saved with. `demo.json` records them, so
+rebuild the snapshot after changing any of them.

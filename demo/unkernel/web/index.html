@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>nf-ga4gh in your browser</title>
+  <meta name="description" content="Nextflow, the nf-ga4gh plugin and a GA4GH TES server, running in your browser.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="xterm/xterm.css">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // before the first paint: the theme (?theme=light or dark, else the last
+    // one picked, else dark) and whether the dashboard panel is hidden
+    document.documentElement.dataset.theme =
+      (new URLSearchParams(location.search).get("theme") || localStorage.getItem("theme")) === "light" ? "light" : "dark";
+    document.documentElement.dataset.view = "terminal"; // on phones, which show one view at a time
+    if (localStorage.getItem("panel") === "hidden") document.documentElement.dataset.panel = "hidden";
+  </script>
+</head>
+<body>
+  <main class="panes" id="panes">
+    <section class="term-box" aria-label="Terminal">
+      <!-- the controls, over the top of the terminal -->
+      <header class="bar">
+        <h1>nf-ga4gh <span>in your browser</span></h1>
+        <div class="actions commands">
+          <button id="run-hello" class="primary" type="button" disabled title="Type nextflow run hello.nf">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span class="label">Run hello.nf</span></button>
+          <button id="show-hello" type="button" disabled title="Type cat hello.nf">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#file-code"/></svg><span class="label">Show hello.nf</span></button>
+          <button id="run-drs" type="button" disabled title="Type nextflow run drs.nf: a DRS object in, a DRS object out">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg><span class="label">Run drs.nf</span></button>
+          <button id="list-tasks" type="button" disabled title="Ask Funnel for its tasks over the TES API">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg><span class="label">List TES tasks</span></button>
+          <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
+        </div>
+        <span class="sep" aria-hidden="true"></span>
+        <div class="actions tools">
+          <button id="about-open" class="icon-only" type="button" aria-label="About this demo" title="About this demo">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#info-circle"/></svg></button>
+          <button id="font-smaller" class="icon-only" type="button" aria-label="Smaller terminal text" title="Smaller terminal text">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#text-decrease"/></svg></button>
+          <button id="font-larger" class="icon-only" type="button" aria-label="Larger terminal text" title="Larger terminal text">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#text-increase"/></svg></button>
+          <button id="theme" class="icon-only" type="button" aria-label="Switch to the light theme" title="Switch to the light theme">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#sun"/></svg></button>
+          <button id="panel" class="icon-only" type="button" aria-controls="tasks" aria-expanded="true"
+            aria-label="Hide the dashboard panel" title="Hide the dashboard panel">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#layout-sidebar-right-collapse"/></svg></button>
+        </div>
+      </header>
+
+      <div id="terminal" class="waiting"></div>
+
+      <!-- over the terminal until the machine has started -->
+      <div id="loading">
+        <div id="status" aria-live="polite">
+          <p id="status-text">Checking your browser…</p>
+          <progress id="progress" max="1" value="0" hidden aria-label="Download"></progress>
+          <button id="try-again" class="primary" type="button" hidden>Try again</button>
+        </div>
+      </div>
+
+      <!-- on touch screens, over the keyboard: the keys it doesn't have -->
+      <div id="keys" role="toolbar" aria-label="Terminal keys">
+        <button type="button" data-key="esc">Esc</button>
+        <button type="button" data-key="tab">Tab</button>
+        <button type="button" data-key="ctrl" aria-pressed="false">Ctrl</button>
+        <button type="button" data-key="left" aria-label="Left">←</button>
+        <button type="button" data-key="up" aria-label="Up">↑</button>
+        <button type="button" data-key="down" aria-label="Down">↓</button>
+        <button type="button" data-key="right" aria-label="Right">→</button>
+        <button type="button" data-key="done">Done</button>
+      </div>
+
+      <p id="toast" role="status" hidden></p>
+    </section>
+
+    <div id="splitter" role="separator" aria-orientation="vertical" aria-controls="tasks" tabindex="0"
+      aria-label="Resize the dashboard panel" title="Drag to resize; double-click to reset"></div>
+
+    <aside id="tasks" aria-label="Dashboard panel">
+      <div class="pane-head">
+        <div class="pane-tabs" role="tablist" aria-label="What the panel shows">
+          <button id="tab-tes" class="pane-tab" type="button" role="tab" aria-selected="true" aria-controls="tes-view">TES tasks</button>
+          <button id="tab-drs" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="drs-view">
+            DRS objects <span id="drs-count" class="count" hidden></span></button>
+        </div>
+        <div class="pane-actions">
+          <a id="dashboard-tab" class="icon-button" href="tasks" target="_blank" rel="noopener" hidden
+            aria-label="Open the dashboard in a new tab" title="Open the dashboard in a new tab">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg></a>
+          <button id="panel-close" class="icon-button" type="button" aria-controls="tasks"
+            aria-label="Hide the dashboard panel" title="Hide the dashboard panel">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+        </div>
+      </div>
+      <div id="tes-view" class="view" role="tabpanel" aria-labelledby="tab-tes">
+        <div id="dashboard-box">
+          <iframe id="dashboard" title="Funnel dashboard"></iframe>
+          <p id="dashboard-wait">Funnel's dashboard appears here once the machine has started.</p>
+        </div>
+        <div id="tasks-table" hidden>
+          <h2>TES tasks</h2>
+          <p class="hint">What Funnel reports at <code>GET /v1/tasks</code>, refreshed every second.</p>
+          <table>
+            <thead><tr><th scope="col">Task</th><th scope="col">Name</th><th scope="col">State</th></tr></thead>
+            <tbody id="tasks-body"><tr><td colspan="3">No tasks yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="drs-view" class="view" role="tabpanel" aria-labelledby="tab-drs" hidden>
+        <p class="hint">
+          The files under <code>~/drs</code>, which <code>drs-lite</code>, a
+          <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
+          server, serves at <code>drs://localhost:5000/</code>. <code>drs.nf</code> reads one and publishes
+          another. Pick one to fetch it over the DRS API.
+        </p>
+        <table>
+          <thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">SHA-256</th></tr></thead>
+          <tbody id="drs-body"><tr><td colspan="3">The objects appear here once the machine has started.</td></tr></tbody>
+        </table>
+      </div>
+    </aside>
+
+    <!-- on phones: one view at a time -->
+    <nav id="views" aria-label="Views">
+      <button type="button" data-view="terminal" aria-current="page">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#terminal-2"/></svg><span>Terminal</span></button>
+      <button type="button" data-view="tes">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg><span>TES tasks</span>
+        <span id="tes-badge" class="count" hidden></span></button>
+      <button type="button" data-view="drs">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg><span>DRS objects</span>
+        <span id="drs-badge" class="count" hidden></span></button>
+    </nav>
+  </main>
+
+  <!-- shown on load (unless turned off); closes with Esc, the ×, or a click outside it -->
+  <dialog id="about" aria-labelledby="about-title">
+    <div class="dialog-body">
+      <form method="dialog" class="dialog-close">
+        <button class="icon-button" aria-label="Close" title="Close (Esc)">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      </form>
+      <h2 id="about-title" tabindex="-1" autofocus>nf-ga4gh in your browser</h2>
+      <p class="lead">
+        A small Linux machine running in this tab, with Nextflow, the nf-ga4gh plugin,
+        a TES server and a DRS server. Nothing you do here leaves the tab.
+      </p>
+
+      <div id="about-load">
+        <p id="about-status" class="hint" aria-live="polite"></p>
+        <progress id="about-progress" max="1" value="0" hidden aria-label="Download"></progress>
+      </div>
+
+      <h3>Start here</h3>
+      <div class="starts">
+        <button type="button" class="start" data-cmd="nextflow run hello.nf">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg>
+          <span><b>Run hello.nf</b><span class="hint">Two tasks, sent to Funnel over the GA4GH TES API</span></span>
+        </button>
+        <button type="button" class="start" data-cmd="nextflow run drs.nf">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg>
+          <span><b>Run drs.nf</b><span class="hint">Reads a GA4GH DRS object and publishes a new one</span></span>
+        </button>
+      </div>
+      <p class="hint">Then watch <span class="not-phone">the panel beside the terminal: its</span><span class="phone">the results in the</span>
+        <b>TES tasks</b> and <b>DRS objects</b> tabs.</p>
+
+      <details>
+        <summary>More to try</summary>
+        <ul class="try">
+          <li><button type="button" class="cmd" data-cmd="curl -s localhost:8000/v1/tasks | jq"><code>curl -s localhost:8000/v1/tasks | jq</code></button>:
+            the TES API by hand.</li>
+          <li><button type="button" class="cmd" data-cmd="curl -s localhost:5000/ga4gh/drs/v1/objects/inputs/sequences.fa | jq"><code>curl -s localhost:5000/ga4gh/drs/v1/objects/inputs/sequences.fa | jq</code></button>:
+            a DRS object by hand.</li>
+          <li><button type="button" class="cmd" data-cmd="vi hello.nf"><code>vi hello.nf</code></button>:
+            change the workflow (<kbd>Esc</kbd> <code>:wq</code> saves and quits), then run it again.</li>
+          <li class="not-phone"><button type="button" class="cmd" data-cmd="tmux"><code>tmux</code></button>:
+            <kbd>Ctrl-b</kbd> <kbd>%</kbd> splits the terminal; <kbd>Ctrl-b</kbd> and an arrow key move between panes.</li>
+        </ul>
+        <p class="hint">A command runs as soon as the terminal is free. <code>exit</code> starts a new shell.</p>
+      </details>
+
+      <details id="how">
+        <summary>How it works</summary>
+        <p>
+          The page runs <a href="https://github.com/pithings/unkernel" target="_blank" rel="noopener">unkernel</a>,
+          Linux in WebAssembly, restored from a snapshot in which everything is already running.
+          <a href="https://www.nextflow.io/" target="_blank" rel="noopener">Nextflow</a> with
+          <a href="https://github.com/nextflow-io/nf-ga4gh" target="_blank" rel="noopener">nf-ga4gh</a> sends each task to
+          <a href="https://github.com/ohsu-comp-bio/funnel" target="_blank" rel="noopener">Funnel</a> over the
+          <a href="https://ga4gh.github.io/task-execution-schemas/" target="_blank" rel="noopener">TES API</a>,
+          and reads <code>drs://</code> inputs from <code>drs-lite</code>, a small
+          <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">DRS</a> server.
+        </p>
+        <figure class="diagram">
+          <div id="diagram" role="img" aria-label="How the demo fits together"></div>
+          <figcaption class="hint">
+            <a href="architecture.svg" target="_blank" rel="noopener">Open the diagram in a new tab</a>
+          </figcaption>
+        </figure>
+        <p class="hint">
+          Built by <code>demo/unkernel/build.mjs</code> in the nf-ga4gh repository. Icons from
+          <a href="https://tabler.io/icons" target="_blank" rel="noopener">Tabler</a>.
+        </p>
+      </details>
+
+      <p id="about-versions" class="hint" hidden>
+        <span id="about-runs"></span>
+        <span id="about-updated"></span>
+      </p>
+
+      <div class="dialog-foot">
+        <label><input type="checkbox" id="about-skip"> Don't show this when the page opens</label>
+        <span class="hint">The <svg class="icon" aria-label="info"><use href="icons.svg#info-circle"/></svg> button opens it again.</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

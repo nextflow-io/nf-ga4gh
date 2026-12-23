@@ -1,0 +1,129 @@
+// Assembles the browser demo into out/site: the page, unkernel, xterm.js,
+// the machine's disk and the saved machine, in zstd-compressed parts the page
+// decompresses as they arrive. Run build.mjs first.
+//
+//   node site.mjs [--out DIR]
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { zstdCompress, zstdDecompressSync, constants as zc } from "node:zlib";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs, promisify } from "node:util";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const { values: args } = parseArgs({ options: { out: { type: "string", default: join(here, "out") } } });
+const out = resolve(args.out);
+const site = join(out, "site");
+const mods = join(here, "node_modules");
+
+if (["demo.json", "demo.snap.zst", "root.erofs"].some((file) => !existsSync(join(out, file)))) {
+  console.error(`No snapshot in ${out}. Run node build.mjs first (with the same --out).`);
+  process.exit(1);
+}
+await rm(site, { recursive: true, force: true });
+await mkdir(join(site, "xterm"), { recursive: true });
+await cp(join(here, "web"), site, { recursive: true });
+await cp(join(here, "architecture.svg"), join(site, "architecture.svg")); // for the About dialog
+await cp(join(mods, "unkernel/dist"), join(site, "unkernel"), { recursive: true });
+await patchUnkernel();
+await cp(join(mods, "@xterm/xterm/lib/xterm.mjs"), join(site, "xterm/xterm.mjs"));
+await cp(join(mods, "@xterm/xterm/css/xterm.css"), join(site, "xterm/xterm.css"));
+await cp(join(mods, "@xterm/addon-fit/lib/addon-fit.mjs"), join(site, "xterm/addon-fit.mjs"));
+await cp(join(mods, "@xterm/addon-web-links/lib/addon-web-links.mjs"), join(site, "xterm/addon-web-links.mjs"));
+await cp(join(mods, "fzstd/esm/index.mjs"), join(site, "fzstd.mjs"));
+await writeIcons();
+// Cross-origin isolation, for the machine's several CPUs, on hosts that read
+// a _headers file (Netlify, Cloudflare Pages); serve.mjs sends the same
+await writeFile(join(site, "_headers"), `/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+`);
+
+const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
+// The names have a hash of what is in the files: a browser that has kept some
+// of them from an older machine can't mix them with this one's.
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 10);
+info.disk = `root.${info.distroSha256.slice(0, 10)}.erofs`;
+await cp(join(out, "root.erofs"), join(site, info.disk));
+const raw = zstdDecompressSync(await readFile(join(out, "demo.snap.zst")));
+// In parts, each a zstd frame of its own: the page fetches several at once and
+// decompresses each one in a worker as soon as it arrives, while the rest
+// download. Browsers have no zstd decoder of their own (gzip would be 18%
+// bigger), so the page brings one: fzstd, 24 KB of JavaScript.
+// Each part is whole records of the snapshot (see snapshotFrom in web/main.js),
+// after the header in the first one.
+const RECORD = 4 + 65536;
+const partBytes = 256 * RECORD; // 16 MiB
+const header = 12 + raw.readUInt32LE(8);
+const start = header + JSON.parse(raw.subarray(12, header)).inputBytes;
+const cuts = [0];
+for (let at = start + partBytes; at < raw.length; at += partBytes) cuts.push(at);
+const snapshotParts = await Promise.all(cuts.map(async (offset, i) => {
+  const slice = raw.subarray(offset, cuts[i + 1]);
+  const zst = await promisify(zstdCompress)(slice, { params: { [zc.ZSTD_c_compressionLevel]: 19 } });
+  const file = `demo.snap.${String(i).padStart(3, "0")}.${hash(zst)}.zst`;
+  await writeFile(join(site, file), zst);
+  return { file, offset, bytes: slice.length, size: zst.length };
+}));
+const compressedBytes = snapshotParts.reduce((sum, part) => sum + part.size, 0);
+await writeFile(join(site, "demo.json"), JSON.stringify({ ...info, snapshotParts, compressedBytes }, null, 2) + "\n");
+console.log(`site in ${site}`);
+
+// unkernel restores a snapshot from one buffer as big as the machine's memory,
+// next to the memory itself: twice over is more than a phone gives a page.
+// These let the page pass the snapshot in pieces (snapshot.memory.records),
+// which unkernel's worker copies into place one at a time, freeing each.
+// They fit the version package.json pins; one that no longer fits stops the
+// build here.
+async function patchUnkernel() {
+  const patch = async (file, find, replace) => {
+    const path = join(site, "unkernel", file);
+    const code = await readFile(path, "utf8");
+    if (code.split(find).length !== 2) throw new Error(`unkernel/${file} has changed: update patchUnkernel in site.mjs`);
+    await writeFile(path, code.replace(find, () => replace));
+  };
+  // the page gives the pieces to the worker, rather than copying them
+  await patch("_chunks/core.mjs",
+    "if (!(m.buffer instanceof ArrayBuffer)) return [sentSnapshot(s), []];",
+    "if (!(m.buffer instanceof ArrayBuffer)) return [sentSnapshot(s), (m.records ?? []).map((r) => r.buffer)];");
+  // the worker's restoreSnapshotMemory(memory, snapshot memory, end of what the
+  // kernel's module put there). The worker is in a string: no " or \ in here.
+  const restore = "function ms(e,t,n=e.byteLength){";
+  await patch("web.mjs", restore, restore + "if(t.records){" +
+    "e.fill(0,0,n);" +
+    "for(let r;r=t.records.shift();){" +
+    "const v=new DataView(r.buffer,r.byteOffset);" +
+    "for(let i=0;i<r.length;i+=65540)e.set(r.subarray(i+4,i+65540),v.getUint32(i,!0)*65536);" +
+    "r.buffer.transfer?.(0)}" +
+    "return}");
+}
+
+// The page's icons, from Tabler (MIT): one sprite the page uses with
+// <svg><use href="icons.svg#sun"/></svg>, so each icon takes the text colour,
+// and a favicon.
+async function writeIcons() {
+  const tabler = join(mods, "@tabler/icons");
+  const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
+    "external-link", "player-play", "player-stop", "file-code", "list-details", "x", "text-decrease", "text-increase", "database", "terminal-2"];
+  const inner = async (name) => (await readFile(join(tabler, "icons/outline", `${name}.svg`), "utf8"))
+    .replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, "").replace(/<\/svg>\s*$/, "").trim();
+  // on each symbol: an icon drawn through <use> doesn't inherit from the sprite's root
+  const strokes = `fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
+  const symbols = await Promise.all(names.map(async (name) => `  <symbol id="${name}" viewBox="0 0 24 24" ${strokes}>${await inner(name)}</symbol>`));
+  const { version } = JSON.parse(await readFile(join(tabler, "package.json"), "utf8"));
+  const license = (await readFile(join(tabler, "LICENSE"), "utf8")).replaceAll("--", "- -").trim();
+  await writeFile(join(site, "icons.svg"), `<svg xmlns="http://www.w3.org/2000/svg">
+<!-- Tabler Icons ${version}, https://tabler.io/icons
+
+${license}
+-->
+${symbols.join("\n")}
+</svg>
+`);
+  await writeFile(join(site, "favicon.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#22a06b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<!-- Tabler Icons ${version} (MIT): terminal-2 -->
+${await inner("terminal-2")}
+</svg>
+`);
+}

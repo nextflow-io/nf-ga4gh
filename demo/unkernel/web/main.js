@@ -1,0 +1,1011 @@
+// Restores the saved demo machine in this tab and connects a terminal to it.
+import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
+import { Terminal } from "./xterm/xterm.mjs";
+import { FitAddon } from "./xterm/addon-fit.mjs";
+import { WebLinksAddon } from "./xterm/addon-web-links.mjs";
+
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
+const phone = matchMedia("(max-width: 760px)"); // as in style.css: one view at a time
+const touch = matchMedia("(pointer: coarse)");
+
+// Focusing the terminal opens a touch screen's keyboard, over half of the
+// page, so there only a tap on the terminal does it.
+const focusTerminal = () => touch.matches || term?.focus();
+
+function status(text, { error = false } = {}) {
+  $("status-text").textContent = text;
+  $("status").classList.toggle("error", error);
+  $("about-status").textContent = text; // the About dialog may be over it
+  $("about-load").classList.toggle("error", error);
+}
+
+function progress(fraction) {
+  for (const bar of [$("progress"), $("about-progress")]) {
+    bar.hidden = fraction == null;
+    if (fraction != null) bar.value = fraction;
+  }
+}
+
+// Fetches a file of the site and reads it, trying again if either fails.
+async function get(file, read) {
+  for (let tries = 1; ; tries++) {
+    try {
+      const res = await fetch(file);
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      return await read(res);
+    } catch (err) {
+      if (tries === 4) throw new Error(`could not download ${file} (${err.message})`);
+      await new Promise((resolve) => setTimeout(resolve, tries * 1000));
+    }
+  }
+}
+
+const mib = (n) => (n / 2 ** 20).toFixed(0);
+
+// The snapshot that createKernel restores, made from its parts as they arrive.
+// The parts stay in pieces: unkernel, as site.mjs patches it, copies them into
+// the machine's memory one by one and frees each. Putting them together first
+// would take the machine's memory twice over, which is more than phones have.
+//
+// The first part starts with a header, then every part is whole records: a
+// block's number (4 bytes), and its 64 KiB of the machine's memory. unkernel
+// doesn't document that, and package.json pins its version: check this when
+// upgrading it.
+function snapshotFrom(parts) {
+  const [first] = parts;
+  const view = new DataView(first.buffer, first.byteOffset);
+  const at = 12 + view.getUint32(8, true);
+  const header = JSON.parse(new TextDecoder().decode(first.subarray(12, at)));
+  const start = at + header.inputBytes;
+  // unkernel reads the header, as that of a snapshot with no memory
+  const json = new TextEncoder().encode(JSON.stringify({ ...header, chunks: 0, memoryBytes: 0 }));
+  const empty = new Uint8Array(12 + json.length + header.inputBytes);
+  empty.set(first.subarray(0, 8));
+  new DataView(empty.buffer).setUint32(8, json.length, true);
+  empty.set(json, 12);
+  empty.set(first.subarray(at, start), 12 + json.length);
+  const records = parts.map((part, i) => (i ? part : part.subarray(start)));
+  if (records.reduce((sum, r) => sum + r.length, 0) !== header.chunks * (4 + 65536)) {
+    throw new Error("the snapshot is not in the expected format");
+  }
+  const byteLength = header.memoryBytes;
+  return { ...decodeSnapshot(empty), memory: { byteLength, buffer: { byteLength }, records } };
+}
+
+// Starts workers that decompress zstd (unzstd.js). Each is given all of its
+// code at once, as a blob: WebKit (Safari, and every browser on iPhones)
+// blocks a worker's own imports where the page is cross-origin isolated by
+// its service worker. `run` resolves to the decompressed bytes, and rejects if
+// the worker failed, even before it was given anything to do.
+async function startUnzstd(count) {
+  const code = await Promise.all(["fzstd.mjs", "unzstd.js"].map((file) => get(file, (res) => res.text())));
+  const url = URL.createObjectURL(new Blob([code.join("\n")], { type: "text/javascript" }));
+  return Array.from({ length: count }, () => {
+    const worker = new Worker(url, { type: "module" });
+    const failed = new Promise((_, reject) => {
+      worker.onerror = (e) => reject(new Error(`could not decompress the machine: ${e.message || "a worker did not start"}`));
+    });
+    failed.catch(() => {}); // reported by run
+    return {
+      run: (bytes, size) => Promise.race([failed, new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.out));
+        worker.postMessage({ bytes, size }, [bytes.buffer]);
+      })]),
+      stop: () => worker.terminate(),
+    };
+  });
+}
+
+// Download the snapshot's parts, a few at a time, and decompress each one in a
+// worker as soon as it arrives. Returns the snapshot, for createKernel.
+//
+// The browser keeps the parts, compressed, so that the next visit needn't
+// download them. Their names have a hash of what is in them, so a part that is
+// kept is the right one; those of an older machine are deleted. Where the
+// browser won't keep them (it is full, or the window is private), the page
+// downloads them each time.
+const KEPT = "machine";
+async function openKept(parts) {
+  try {
+    const kept = await caches.open(KEPT);
+    const names = new Set(parts.map((part) => new URL(part.file, location.href).href));
+    for (const request of await kept.keys()) if (!names.has(request.url)) await kept.delete(request);
+    return kept;
+  } catch {
+    return null;
+  }
+}
+
+async function download(parts, { compressedBytes }) {
+  const kept = await openKept(parts);
+  const decompressed = [];
+  const workers = await startUnzstd(Math.min(4, navigator.hardwareConcurrency || 1));
+  let got = 0;
+  let fetched = false; // whether any of it was not kept
+  let unpacked = 0;
+  let over = false; // done or failed: what is still downloading says no more
+  let next = 0;
+  const show = () => {
+    if (over) return;
+    progress(got / compressedBytes);
+    status(got < compressedBytes ? `${fetched ? "Downloading" : "Loading"} the machine: ${mib(got)} of ${mib(compressedBytes)} MiB`
+      : `Unpacking the machine: ${unpacked} of ${parts.length} parts`);
+  };
+  const keptPart = async (part) => {
+    const bytes = await kept?.match(part.file).then((res) => res?.arrayBuffer()).catch(() => null);
+    if (bytes?.byteLength !== part.size) return null;
+    got += part.size;
+    show();
+    return new Uint8Array(bytes);
+  };
+  const fetchPart = (part) => get(part.file, async (res) => {
+    fetched = true;
+    const bytes = new Uint8Array(part.size);
+    let at = 0;
+    try {
+      for (const reader = res.body.getReader(); ;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes.set(value, at);
+        at += value.byteLength;
+        got += value.byteLength;
+        show();
+      }
+      if (at !== part.size) throw new Error(`got ${at} of ${part.size} bytes`);
+    } catch (err) {
+      got -= at; // it starts again
+      throw err;
+    }
+    await kept?.put(part.file, new Response(bytes)).catch(() => {});
+    return bytes;
+  });
+  // Each worker decompresses one part at a time, in the order they arrive.
+  const queues = workers.map(() => Promise.resolve());
+  let turn = 0;
+  const unzstd = (part, bytes) => {
+    const i = turn++ % workers.length;
+    queues[i] = queues[i].then(() => workers[i].run(bytes, part.bytes)).then((data) => {
+      decompressed[parts.indexOf(part)] = data;
+      unpacked++;
+      show();
+    });
+    return queues[i];
+  };
+  // Four parts download at once; each is decompressed while the next ones download.
+  const lane = async () => {
+    const decoded = [];
+    while (next < parts.length) {
+      const part = parts[next++];
+      decoded.push(unzstd(part, (await keptPart(part)) ?? (await fetchPart(part))));
+    }
+    await Promise.all(decoded);
+  };
+  try {
+    await Promise.all([lane(), lane(), lane(), lane()]);
+  } finally {
+    over = true;
+    workers.forEach((w) => w.stop());
+  }
+  return snapshotFrom(decompressed);
+}
+
+// The machine was saved with a network device, so a restore needs one. This
+// one points at a Wisp proxy that is never there: the demo has no network.
+const offline = { kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/" } };
+
+function showTasks(tasks) {
+  const body = $("tasks-body");
+  body.replaceChildren();
+  if (!tasks.length) {
+    const row = body.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 3;
+    cell.textContent = "No tasks yet";
+    return;
+  }
+  for (const t of tasks) {
+    const row = body.insertRow();
+    row.insertCell().textContent = t.id.slice(-8);
+    row.insertCell().textContent = t.name ?? "";
+    const state = row.insertCell();
+    state.textContent = t.state ?? "UNKNOWN";
+    state.className = `state-${t.state}`;
+  }
+}
+
+// The light and dark toggle: the page's colours, and the terminal's to match.
+// It shows a sun on the dark theme (click for light) and a moon on the light.
+let term; // the terminal, once it exists
+
+function terminalTheme() {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name) => css.getPropertyValue(name).trim();
+  return { background: v("--term"), foreground: v("--term-fg"), cursor: v("--term-fg") };
+}
+
+function setIcon(button, name) {
+  button.querySelector("use").setAttribute("href", `icons.svg#${name}`);
+}
+
+function setLabel(button, label) {
+  button.setAttribute("aria-label", label);
+  button.title = label;
+}
+
+function setUpThemes() {
+  const toggle = $("theme");
+  const show = () => {
+    const light = document.documentElement.dataset.theme === "light";
+    setIcon(toggle, light ? "moon" : "sun");
+    setLabel(toggle, light ? "Switch to the dark theme" : "Switch to the light theme");
+  };
+  show();
+  toggle.onclick = () => {
+    const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("theme", theme);
+    show();
+    if (term) term.options.theme = terminalTheme();
+  };
+}
+
+// Hiding and resizing the dashboard panel; the page remembers both.
+function setUpPanel() {
+  const toggle = $("panel");
+  const show = () => {
+    const hidden = root.dataset.panel === "hidden";
+    setIcon(toggle, hidden ? "layout-sidebar-right-expand" : "layout-sidebar-right-collapse");
+    setLabel(toggle, hidden ? "Show the dashboard panel" : "Hide the dashboard panel");
+    toggle.setAttribute("aria-expanded", String(!hidden));
+  };
+  const set = (hidden) => {
+    if (hidden) root.dataset.panel = "hidden";
+    else delete root.dataset.panel;
+    localStorage.setItem("panel", hidden ? "hidden" : "shown");
+    show();
+    document.dispatchEvent(new Event("viewchange"));
+  };
+  show();
+  toggle.onclick = () => set(root.dataset.panel !== "hidden");
+  $("panel-close").onclick = () => {
+    set(true);
+    toggle.focus();
+  };
+
+  // The splitter: drag it, or use the arrow keys; a double-click resets it.
+  const splitter = $("splitter");
+  const width = (px) => {
+    const w = Math.round(Math.min(Math.max(px, 256), window.innerWidth - 320));
+    root.style.setProperty("--panel", `${w}px`);
+    localStorage.setItem("panelWidth", String(w));
+  };
+  const saved = Number(localStorage.getItem("panelWidth"));
+  if (saved) root.style.setProperty("--panel", `${saved}px`);
+  splitter.addEventListener("pointerdown", (e) => {
+    splitter.setPointerCapture(e.pointerId);
+    splitter.classList.add("dragging");
+    document.body.classList.add("resizing");
+  });
+  splitter.addEventListener("pointermove", (e) => {
+    if (splitter.hasPointerCapture(e.pointerId)) width(window.innerWidth - e.clientX - 3);
+  });
+  const stop = () => {
+    splitter.classList.remove("dragging");
+    document.body.classList.remove("resizing");
+  };
+  splitter.addEventListener("pointerup", stop);
+  splitter.addEventListener("pointercancel", stop);
+  splitter.addEventListener("dblclick", () => {
+    root.style.removeProperty("--panel");
+    localStorage.removeItem("panelWidth");
+  });
+  splitter.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 128 : 32;
+    const now = $("tasks").getBoundingClientRect().width;
+    if (e.key === "ArrowLeft") width(now + step);
+    else if (e.key === "ArrowRight") width(now - step);
+    else return;
+    e.preventDefault();
+  });
+}
+
+// The terminal's text size: 15 px to start with (12 on phones), 8 to 28 with the buttons
+// (or ?font=N in the URL); the page remembers it.
+// The panel's two views: Funnel's TES tasks, and the DRS objects drs-lite serves.
+function setUpPanelTabs() {
+  const tabs = [$("tab-tes"), $("tab-drs")];
+  const select = (tab, focus = false) => {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute("aria-controls")).hidden = !on;
+    }
+    $("tasks").dataset.view = tab === tabs[1] ? "drs" : "tes";
+    localStorage.setItem("panelTab", $("tasks").dataset.view);
+    document.dispatchEvent(new Event("viewchange"));
+    if (focus) tab.focus();
+  };
+  for (const t of tabs) {
+    t.onclick = () => select(t);
+    t.onkeydown = (e) => {
+      const i = tabs.indexOf(t);
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        select(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length], true);
+      }
+    };
+  }
+  select(localStorage.getItem("panelTab") === "drs" ? tabs[1] : tabs[0]);
+}
+
+// Phones show one view at a time: the terminal, or either of the panel's.
+function setUpViews() {
+  const buttons = [...$("views").children];
+  showView = (view) => {
+    root.dataset.view = view;
+    for (const b of buttons) {
+      if (b.dataset.view === view) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    }
+    if (view === "terminal") document.dispatchEvent(new Event("viewchange"));
+    else $(`tab-${view}`).click();
+  };
+  for (const b of buttons) b.onclick = () => showView(b.dataset.view);
+  showView("terminal");
+}
+let showView;
+
+// Whether Funnel's tasks are on the screen.
+const tasksShown = () => $("tasks").dataset.view === "tes" &&
+  (phone.matches ? root.dataset.view === "tes" : root.dataset.panel !== "hidden");
+
+// A touch screen's keyboard: the page takes the height it leaves, and a row
+// of keys that it doesn't have shows over it.
+let ctrl = false; // Ctrl was tapped: it goes with the next key
+function setCtrl(on) {
+  ctrl = on;
+  $("keys").querySelector("[data-key=ctrl]").setAttribute("aria-pressed", String(on));
+}
+
+function setUpKeyboard(send) {
+  const typing = () => {
+    const on = touch.matches && document.activeElement === term.textarea;
+    root.toggleAttribute("data-typing", on);
+    if (!on) setCtrl(false);
+  };
+  term.textarea.addEventListener("focus", typing);
+  term.textarea.addEventListener("blur", typing);
+
+  const visible = window.visualViewport;
+  const fitVisible = () => {
+    // not for a pinch zoom, which also makes the visible part smaller
+    const covered = visible.scale === 1 && window.innerHeight - visible.height > 100;
+    if (covered) root.style.setProperty("--visible", `${Math.round(visible.height)}px`);
+    else root.style.removeProperty("--visible");
+    if (covered) window.scrollTo(0, 0); // iPhones push the page up for the keyboard
+  };
+  visible?.addEventListener("resize", fitVisible);
+
+  const arrow = (letter) => (term.modes.applicationCursorKeysMode ? "\x1bO" : "\x1b[") + letter;
+  const keys = {
+    esc: () => send("\x1b"),
+    tab: () => send("\t"),
+    ctrl: () => setCtrl(!ctrl),
+    up: () => send(arrow("A")),
+    down: () => send(arrow("B")),
+    right: () => send(arrow("C")),
+    left: () => send(arrow("D")),
+    done: () => term.blur(),
+  };
+  for (const button of $("keys").children) {
+    button.addEventListener("mousedown", (e) => e.preventDefault()); // the terminal keeps the keyboard
+    button.onclick = () => keys[button.dataset.key]();
+  }
+}
+
+// xterm.js doesn't scroll by touch: drag the terminal's text, or flick it.
+function setUpTouchScroll() {
+  const box = $("terminal");
+  let y = null; // where the finger was
+  let speed = 0; // pixels a millisecond
+  let when = 0;
+  let rest = 0; // pixels short of a whole line
+  let coasting = 0;
+  const scroll = (px) => {
+    const line = box.querySelector(".xterm-screen").clientHeight / term.rows;
+    rest += px;
+    const lines = Math.trunc(rest / line);
+    rest -= lines * line;
+    if (lines) term.scrollLines(lines);
+  };
+  box.addEventListener("touchstart", (e) => {
+    cancelAnimationFrame(coasting);
+    y = e.touches.length === 1 ? e.touches[0].clientY : null;
+    speed = rest = 0;
+    when = e.timeStamp;
+  }, { passive: true });
+  box.addEventListener("touchmove", (e) => {
+    if (y === null || e.touches.length !== 1) return;
+    const moved = y - e.touches[0].clientY;
+    y = e.touches[0].clientY;
+    speed = moved / Math.max(1, e.timeStamp - when);
+    when = e.timeStamp;
+    scroll(moved);
+  }, { passive: true });
+  box.addEventListener("touchend", (e) => {
+    y = null;
+    if (e.timeStamp - when > 60) return; // the finger had stopped
+    let last = performance.now();
+    const coast = (now) => {
+      scroll(speed * (now - last));
+      speed *= 0.997 ** (now - last);
+      last = now;
+      if (Math.abs(speed) > 0.05) coasting = requestAnimationFrame(coast);
+    };
+    coasting = requestAnimationFrame(coast);
+  });
+}
+
+// A browser that runs out of memory reloads the page, which would then start
+// the machine, and run out, again and again. So the page leaves a note of what
+// it is doing, while it starts the machine or a command runs, and takes it back
+// when that is done or the page is left the usual way. A page that finds a
+// note asks before trying again.
+const DOING = "doing";
+const note = (what) => localStorage.setItem(DOING, JSON.stringify({ what, at: Date.now() }));
+const clearNote = () => localStorage.removeItem(DOING);
+window.addEventListener("pagehide", clearNote);
+
+// What the page was doing when the browser closed it, if it did.
+function closedWhile() {
+  const { what, at } = JSON.parse(localStorage.getItem(DOING) ?? "{}");
+  clearNote();
+  return Date.now() - at < 10 * 60 * 1000 ? what : null;
+}
+
+async function askToTryAgain(what) {
+  status(`The browser closed the page while it was ${what}, probably because it ran out of memory. ` +
+    "Closing other tabs can help, or try another browser, or a computer.", { error: true });
+  const button = $("try-again");
+  button.hidden = false;
+  await new Promise((resolve) => (button.onclick = resolve));
+  button.hidden = true;
+}
+
+const human = (n) => n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 2 ** 20).toFixed(1)} MiB`;
+let drsSeen = null; // the object ids last shown; null before the first look
+
+function showDrsObjects(objects) {
+  const body = $("drs-body");
+  const now = objects.map((o) => `${o.id}:${o.checksums?.[0]?.checksum}`);
+  if (drsSeen && now.join() === drsSeen.join()) return; // nothing changed
+  body.replaceChildren();
+  if (!objects.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = 3;
+    cell.textContent = "No objects: ~/drs is empty.";
+  }
+  objects.forEach((o, i) => {
+    const row = body.insertRow();
+    if (drsSeen && !drsSeen.includes(now[i])) {
+      row.className = "fresh";
+      row.onanimationend = () => row.classList.remove("fresh"); // once, not on every return to the tab
+    }
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "object";
+    link.textContent = o.id;
+    link.title = `${o.self_uri}: fetch it over the DRS API`;
+    link.onclick = () => run(`curl -s localhost:5000/ga4gh/drs/v1/objects/${o.id} | jq`);
+    row.insertCell().append(link);
+    row.insertCell().textContent = human(o.size);
+    const sum = o.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "";
+    const cell = row.insertCell();
+    cell.textContent = sum.slice(0, 12);
+    cell.title = sum;
+  });
+  for (const badge of [$("drs-count"), $("drs-badge")]) {
+    badge.textContent = objects.length;
+    badge.hidden = false;
+  }
+  drsSeen = now;
+}
+
+const FONT = { default: phone.matches ? 12 : 15, min: 8, max: 28 };
+
+function fontSize() {
+  const asked = Number(new URLSearchParams(location.search).get("font") || localStorage.getItem("fontSize"));
+  return asked >= FONT.min && asked <= FONT.max ? asked : FONT.default;
+}
+
+function setUpFontSize(fit) {
+  const show = () => {
+    const size = term.options.fontSize;
+    $("font-smaller").disabled = size <= FONT.min;
+    $("font-larger").disabled = size >= FONT.max;
+    for (const [id, word] of [["font-smaller", "Smaller"], ["font-larger", "Larger"]]) {
+      setLabel($(id), `${word} terminal text (now ${size} px)`);
+    }
+  };
+  const change = (by) => {
+    const size = Math.min(FONT.max, Math.max(FONT.min, term.options.fontSize + by));
+    term.options.fontSize = size;
+    if (size === FONT.default) localStorage.removeItem("fontSize");
+    else localStorage.setItem("fontSize", String(size));
+    fit.fit(); // the same box holds more or fewer rows and columns now
+    show();
+    focusTerminal();
+  };
+  $("font-smaller").onclick = () => change(-1);
+  $("font-larger").onclick = () => change(+1);
+  show();
+}
+
+// "About this demo", and a short message at the bottom of the terminal.
+// Opens on load unless "Don't show this when the page opens" was ticked.
+// Esc closes it (the browser does that for a modal dialog), as do the × and
+// a click outside it. Its commands run in the terminal: at once if the
+// machine is up, else as soon as it is.
+let runCommand = null; // set once the terminal takes commands
+let pending = null;
+
+function run(command) {
+  showView("terminal");
+  if (runCommand) runCommand(command);
+  else {
+    pending = command;
+    toast(`“${command}” will run as soon as the machine has started.`, 4);
+  }
+}
+
+function setUpAbout() {
+  const about = $("about");
+  const skip = $("about-skip");
+  $("about-open").onclick = () => about.showModal();
+  about.addEventListener("close", focusTerminal);
+  // the dialog element is only its backdrop and frame: its content is in .dialog-body
+  about.addEventListener("click", (e) => {
+    if (e.target === about) about.close();
+  });
+  for (const link of about.querySelectorAll("[data-cmd]")) {
+    link.addEventListener("click", () => {
+      about.close();
+      run(link.dataset.cmd);
+    });
+  }
+  // the diagram goes in inline, not as an <img>, so it follows the page's
+  // theme rather than the system's; fetched the first time it is shown
+  $("how").addEventListener("toggle", async () => {
+    const box = $("diagram");
+    if (!$("how").open || box.childElementCount) return;
+    try {
+      const res = await fetch("architecture.svg");
+      if (!res.ok) throw new Error(res.statusText);
+      box.innerHTML = await res.text();
+      const svg = box.querySelector("svg");
+      svg.removeAttribute("width");
+      svg.removeAttribute("height");
+    } catch {
+      box.textContent = "The diagram could not be loaded.";
+    }
+  });
+  skip.checked = localStorage.getItem("about") === "skip";
+  skip.onchange = () => {
+    if (skip.checked) localStorage.setItem("about", "skip");
+    else localStorage.removeItem("about");
+  };
+  return () => skip.checked || about.showModal();
+}
+
+function toast(text, seconds = 6) {
+  const el = $("toast");
+  el.textContent = text;
+  el.hidden = false;
+  el.classList.remove("fading");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => {
+    el.classList.add("fading");
+    toast.timer = setTimeout(() => (el.hidden = true), 400);
+  }, seconds * 1000);
+}
+
+// Funnel's web dashboard in a frame, through sw.js: the worker passes the
+// dashboard's requests here, and this page fetches them from Funnel in the VM.
+// The worker starts while the machine downloads; the frame opens once the
+// machine is running (startDashboard). Where there are no service workers
+// (Firefox in a private window, for one), a table of tasks stands in.
+let machineStarted;
+const machine = new Promise((resolve) => (machineStarted = resolve));
+
+// The service worker (sw.js): cross-origin isolation where the host doesn't
+// send the headers for it, and the dashboard's requests. Resolves to whether
+// it is running.
+async function startWorker() {
+  if (!("serviceWorker" in navigator)) return false;
+  try {
+    await navigator.serviceWorker.register("sw.js");
+    const late = new Promise((_, fail) => setTimeout(() => fail(new Error("the service worker did not start")), 10_000));
+    await Promise.race([navigator.serviceWorker.ready, late]);
+    return true;
+  } catch (err) {
+    console.warn("No service worker:", err);
+    return false;
+  }
+}
+
+// Reloads the page if it isn't cross-origin isolated: the worker adds the
+// headers once it runs, which it doesn't for a first visit or a forced reload.
+// Returns true if the page is reloading. Gives up after three times in half a
+// minute. That goes by the time, as an isolated page can't clear the list:
+// browsers give it a session storage of its own.
+const RELOADS = "isolationReloads";
+function reloadForIsolation(worker) {
+  if (crossOriginIsolated || !worker) return false;
+  const recent = JSON.parse(sessionStorage.getItem(RELOADS) ?? "[]").filter((at) => Date.now() - at < 30_000);
+  if (recent.length >= 3) return false;
+  sessionStorage.setItem(RELOADS, JSON.stringify([...recent, Date.now()]));
+  location.reload();
+  return true;
+}
+
+// Under an error: a button that starts the page afresh, without what the
+// browser kept of it (its worker, and its download).
+function offerReload() {
+  const button = $("try-again");
+  button.hidden = false;
+  button.onclick = async () => {
+    button.disabled = true;
+    sessionStorage.removeItem(RELOADS);
+    await globalThis.caches?.delete(KEPT).catch(() => {});
+    const workers = await navigator.serviceWorker?.getRegistrations().catch(() => []) ?? [];
+    await Promise.all(workers.map((w) => w.unregister().catch(() => {})));
+    location.reload();
+  };
+}
+
+async function setUpDashboard(worker) {
+  if (!(await worker)) return false;
+  navigator.serviceWorker.addEventListener("message", async (event) => {
+    if (event.data?.type !== "funnel-fetch") return;
+    const { path, method, headers, body } = event.data;
+    const port = event.ports[0];
+    try {
+      const vm = await machine;
+      const res = await vm.fetch("http://localhost:8000" + path, { method, headers, body });
+      const bytes = await res.arrayBuffer();
+      port.postMessage({ status: res.status, headers: [...res.headers], body: bytes }, [bytes]);
+    } catch (err) {
+      port.postMessage({ error: String(err?.message ?? err) });
+    }
+  });
+  return true;
+}
+
+// Returns the dashboard's frame, or null where the table stands in.
+async function startDashboard(ready) {
+  if (!(await ready)) {
+    $("dashboard-box").hidden = true;
+    $("tasks-table").hidden = false;
+    return null;
+  }
+  $("dashboard-tab").hidden = false;
+  return $("dashboard");
+}
+
+async function main() {
+  setUpThemes();
+  setUpPanel();
+  setUpPanelTabs();
+  setUpViews();
+  const openAbout = setUpAbout();
+  const closed = closedWhile();
+  if (!closed) openAbout();
+  const worker = startWorker();
+  const dashboardReady = setUpDashboard(worker);
+
+  // The terminal shows at once, greyed out, with the download's progress over it.
+  term = new Terminal({ fontSize: fontSize(), cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme() });
+  const fit = new FitAddon();
+  term.loadAddon(fit);
+  // links in the terminal open in a new tab (Funnel's localhost:8000 ones don't
+  // lead anywhere outside the machine, so they are left alone)
+  term.loadAddon(new WebLinksAddon((event, uri) => {
+    if (!/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(uri)) window.open(uri, "_blank", "noopener");
+  }));
+  term.open($("terminal"));
+  fit.fit();
+  setUpFontSize(fit);
+  setUpTouchScroll();
+  // the terminal follows its box: the window, the splitter, the panel hidden or shown
+  new ResizeObserver(() => fit.fit()).observe($("terminal"));
+
+  let pty = null;
+  let atPrompt = false;
+  const send = (data) => {
+    if (data.includes("\r")) setTimeout(busy, 300); // unless the prompt is back by then
+    if (ctrl && data.length === 1) {
+      data = String.fromCharCode(data.toUpperCase().charCodeAt(0) & 31);
+      setCtrl(false);
+    }
+    pty?.write(data);
+  };
+  const busy = () => { // is a command running?
+    root.toggleAttribute("data-busy", !atPrompt);
+    if (atPrompt) clearNote();
+    else note("running a command");
+  };
+  setUpKeyboard(send);
+
+  const support = await checkSupport().catch(() => null);
+  if (support && support.ok === false) {
+    status(`This browser can't run the demo (${support.problems?.join("; ") || "it is missing features"}). ` +
+      "Update it (on an iPhone or iPad, update iOS), or try Chrome, Edge or Firefox on a computer.", { error: true });
+    return;
+  }
+
+  const info = await get("demo.json", (res) => res.json());
+  showVersions(info);
+  if (info.cpus > 1 && reloadForIsolation(await worker)) {
+    status("Setting up the page…");
+    return;
+  }
+  if (info.cpus > 1 && !crossOriginIsolated) {
+    console.error("Not cross-origin isolated: serve the page with the COOP and COEP headers, or allow its service worker");
+    status("The page couldn't finish setting itself up. Try again, or if this is a private window, " +
+      "open the page in a normal one (the demo needs a service worker, which some browsers block there).", { error: true });
+    offerReload();
+    return;
+  }
+
+  if (closed) await askToTryAgain(closed);
+  note("starting the machine");
+  const t0 = performance.now();
+  const snapshot = await download(info.snapshotParts, info);
+  status("Starting the machine…");
+  progress(null);
+  const vm = await createKernel({
+    distro: {
+      kind: "http",
+      url: new URL(info.disk, location.href).href,
+      readOnly: true,
+      sha256: info.distroSha256, // the snapshot knows the image by it
+      ignoreValidator: true, // GitHub Pages' edge nodes disagree on ETags
+    },
+    memoryMiB: info.memoryMiB,
+    cpus: info.cpus,
+    restore: snapshot,
+    net: offline,
+    // Several CPUs run in Web Workers, which needs a cross-origin isolated
+    // page. Without isolation (one CPU), the kernel runs on this thread.
+    worker: crossOriginIsolated,
+    transferRestore: true,
+    // unkernel compiles the machine's busiest code to WebAssembly as it runs.
+    // That takes 70 MB while Nextflow runs, in WebKit, to save it 5% of the
+    // time: phones do without.
+    jit: !touch.matches,
+    log: () => {},
+  }).catch((err) => {
+    throw new Error(`the machine did not start (${err.message})`, { cause: err });
+  });
+  machineStarted(vm);
+
+  // The buttons and the About dialog's commands type into the shell, but only
+  // at its prompt. So watch the output for the prompt ("~ ⇒ ").
+  let prompted;
+  const prompt = new Promise((resolve) => (prompted = resolve));
+  let queued = null;
+  let echoed = null; // gets the output while `enter` types a command
+  const plain = (text) => text.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b./g, "");
+
+  // One shell at a time in the terminal. When it ends (`exit` or Ctrl-D),
+  // a new one starts in its place: the machine, Funnel and the files stay
+  // as they are. Shells that keep ending at once stop the loop.
+  let quickExits = 0;
+  async function startShell() {
+    const started = performance.now();
+    const shell = await vm.spawn(undefined, undefined, { cols: term.cols, rows: term.rows });
+    pty = shell;
+    atPrompt = false;
+    const decoder = new TextDecoder();
+    shell.output.pipeTo(new WritableStream({
+      write: (chunk) => {
+        term.write(chunk);
+        const text = plain(decoder.decode(chunk, { stream: true }));
+        if (echoed) return echoed(text);
+        if (text) atPrompt = /⇒ $/.test(text);
+        if (atPrompt) {
+          prompted();
+          busy();
+          if (queued) {
+            const line = queued;
+            queued = null;
+            type(line);
+          }
+        }
+      },
+    })).catch(() => {});
+    shell.ended.then(
+      (end) => shellEnded(end, performance.now() - started),
+      (err) => shellEnded({ type: "lost", err }, performance.now() - started),
+    );
+  }
+  function shellEnded(end, lifetime) {
+    if (pty === null) return;
+    pty = null;
+    atPrompt = false;
+    const dim = (text) => term.write(`\r\n\x1b[2m${text}\x1b[0m\r\n`);
+    if (end.type === "lost") {
+      // The connection or the machine is gone: a new shell would fail too.
+      dim("The shell lost its connection to the machine. Reload the page to start again.");
+      return;
+    }
+    quickExits = lifetime < 2000 ? quickExits + 1 : 0;
+    if (quickExits >= 3) {
+      dim("The shell keeps ending as it starts. Press Enter to try again.");
+      const once = term.onData((data) => {
+        if (data !== "\r") return;
+        once.dispose();
+        quickExits = 0;
+        startShell().catch(shellFailed);
+      });
+      return;
+    }
+    const how = end.type === "exit" ? `exited (${end.code})` : `ended by signal ${end.signal}`;
+    dim(`The shell ${how}. Starting a new one…`);
+    startShell().catch(shellFailed);
+  }
+  function shellFailed(err) {
+    console.error(err);
+    term.write(`\r\n\x1b[31mCould not start a new shell: ${err.message ?? err}. Reload the page to start again.\x1b[0m\r\n`);
+  }
+  term.onData(send);
+  term.onResize(({ cols, rows }) => pty?.resize(cols, rows));
+  await startShell();
+
+  await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))]);
+
+  // The machine is up: the terminal comes to life.
+  clearNote();
+  const seconds = ((performance.now() - t0) / 1000).toFixed(0);
+  $("loading").hidden = true;
+  $("terminal").classList.remove("waiting");
+  term.options.disableStdin = false;
+  term.options.cursorBlink = true;
+  for (const id of ["run-hello", "run-drs", "show-hello", "list-tasks", "stop"]) $(id).disabled = false;
+  if (!pending) toast(`Ready in ${seconds} s. Try “Run hello.nf” or “Run drs.nf”.`);
+  $("about-status").textContent = `The machine is ready (${seconds} s).`;
+  focusTerminal();
+
+  function type(line) {
+    focusTerminal();
+    if (!atPrompt) {
+      queued = line;
+      toast(`“${line}” will run when the current command finishes.`, 4);
+      return;
+    }
+    atPrompt = false;
+    $("toast").hidden = true;
+    enter(line);
+  }
+  // The shell drops some or all of what arrives as it takes the terminal back,
+  // around its prompt. So press Enter only once the whole line shows, and if
+  // it doesn't, clear it (Ctrl-U) and type it again.
+  async function enter(line) {
+    const bare = (text) => text.replace(/[\s\x00-\x1f]/g, ""); // however the terminal wraps it
+    for (let i = 0; i < 5; i++) {
+      let shown = "";
+      const whole = await new Promise((resolve) => {
+        setTimeout(() => resolve(false), 1000);
+        echoed = (text) => {
+          shown += bare(text);
+          if (shown.includes(bare(line))) resolve(true);
+        };
+        pty?.write((i ? "\x15" : "") + line);
+      });
+      if (whole) break;
+    }
+    echoed = null;
+    send("\r");
+  }
+  runCommand = type;
+  if (pending) type(pending);
+  $("run-hello").onclick = () => type("nextflow run hello.nf");
+  $("run-drs").onclick = () => type("nextflow run drs.nf");
+  $("show-hello").onclick = () => type("cat hello.nf");
+  $("list-tasks").onclick = () => type("curl -s 'localhost:8000/v1/tasks?view=MINIMAL' | jq");
+  $("stop").onclick = () => {
+    pty?.write("\x03"); // Ctrl-C
+    focusTerminal();
+  };
+
+  // The TES side: Funnel's dashboard, or a table of what it reports where the
+  // dashboard can't be shown.
+  const dashboard = await startDashboard(dashboardReady);
+  let seen = "";
+  let reloaded = 0;
+  let current = ""; // the tasks and their states
+  // The dashboard loads when it is first looked at, and doesn't refresh
+  // itself: reload it when a task has changed, at most every 2 seconds.
+  const showDashboard = () => {
+    if (!dashboard || !tasksShown()) return;
+    if (!dashboard.src) {
+      dashboard.src = "tasks"; // beside this page, in the worker's scope
+      $("dashboard-wait").hidden = true;
+    } else if (current !== seen && Date.now() - reloaded > 2000) dashboard.contentWindow?.location.reload();
+    else return;
+    seen = current;
+    reloaded = Date.now();
+  };
+  document.addEventListener("viewchange", showDashboard);
+  showDashboard();
+  const poll = async () => {
+    try {
+      const res = await vm.fetch("http://localhost:8000/v1/tasks?view=BASIC");
+      if (res.ok) {
+        const tasks = (await res.json()).tasks ?? [];
+        showTasks(tasks);
+        current = tasks.map((t) => `${t.id}:${t.state}`).join();
+        const badge = $("tes-badge");
+        badge.textContent = tasks.length;
+        badge.hidden = !tasks.length;
+        badge.classList.toggle("busy", tasks.some((t) => !t.state || /^(QUEUED|INITIALIZING|RUNNING|UNKNOWN)$/.test(t.state)));
+        showDashboard();
+      }
+    } catch {
+      // Funnel is busy or restarting; try again on the next tick.
+    }
+    setTimeout(poll, 1000);
+  };
+  poll();
+
+  // The DRS side: what drs-lite serves, every 2 seconds.
+  const pollDrs = async () => {
+    try {
+      const res = await vm.fetch("http://localhost:5000/ga4gh/drs/v1/objects");
+      if (res.ok) showDrsObjects((await res.json()).objects ?? []);
+    } catch {
+      // drs-lite is busy; try again on the next tick.
+    }
+    setTimeout(pollDrs, 2000);
+  };
+  pollDrs();
+  window.demo = { vm, term, get pty() { return pty; } };
+}
+
+main().catch((err) => {
+  console.error(err);
+  clearNote(); // it failed, but the browser didn't close the page
+  status(`Something went wrong: ${err.message}`, { error: true });
+  offerReload();
+  progress(null);
+});
+
+// The About dialog's footer: what the machine runs, and the commit it was built from
+// (both in demo.json, from versions.mjs). Snapshots built before it have neither.
+function showVersions(info) {
+  const link = (href, text) => {
+    const a = document.createElement("a");
+    Object.assign(a, { href, textContent: text, target: "_blank", rel: "noopener" });
+    return a;
+  };
+  const runs = [
+    info.nextflow && ["Nextflow", info.nextflow, `https://github.com/nextflow-io/nextflow/releases/tag/v${info.nextflow}`],
+    info.nfGa4gh && ["nf-ga4gh", info.nfGa4gh, info.commit ? info.commit.url.replace("/commit/", "/tree/") : "https://github.com/nextflow-io/nf-ga4gh"],
+    info.funnel && ["Funnel", info.funnel, `https://github.com/ohsu-comp-bio/funnel/releases/tag/v${info.funnel}`],
+  ].filter(Boolean);
+  const el = $("about-runs");
+  runs.forEach(([name, version, href], i) => el.append(i ? " · " : "", `${name} `, link(href, version)));
+
+  const c = info.commit;
+  if (c) {
+    const date = new Date(c.date).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    const sha = document.createElement("code");
+    sha.textContent = c.sha.slice(0, 7);
+    const shaLink = link(c.url, "");
+    shaLink.append(sha);
+    $("about-updated").append("Last updated on ", link(c.url, date), " (", shaLink, c.dirty ? ", with local changes)" : ")");
+  }
+  $("about-versions").hidden = !runs.length && !c;
+}

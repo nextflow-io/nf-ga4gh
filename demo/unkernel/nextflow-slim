@@ -1,0 +1,12 @@
+#!/bin/sh
+# Starts Nextflow straight from its jar on the jlink'd runtime, with the
+# settings the official launcher would otherwise export, and a CDS archive
+# (written by the first run) for a faster start.
+export NXF_HOME="${NXF_HOME:-/opt/nextflow/home}"
+export NXF_PLUGINS_MODE="${NXF_PLUGINS_MODE:-prod}" NXF_PLUGINS_DIR="${NXF_PLUGINS_DIR:-$NXF_HOME/plugins}"
+export NXF_OFFLINE="${NXF_OFFLINE:-true}"   # the demo machine has no network
+# `nextflow run` goes to the warm JVM when it can (see nfwarm/); NXF_WARM=false skips it
+[ -f /opt/nextflow/nfwarm-client.sh ] && . /opt/nextflow/nfwarm-client.sh
+exec /opt/jre/bin/java @/opt/nextflow/java-args -XX:+AutoCreateSharedArchive -XX:SharedArchiveFile=/opt/nextflow/nf.jsa \
+  -XX:TieredStopAtLevel=1 -Djava.awt.headless=true -Dfile.encoding=UTF-8 $NXF_OPTS \
+  -jar /opt/nextflow/nextflow.jar "$@"

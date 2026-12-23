@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 732" width="800" height="732" role="img" aria-labelledby="title desc">
+  <title id="title">How the nf-ga4gh browser demo fits together</title>
+  <desc id="desc">The demo page runs unkernel.wasm, Linux on an emulated aarch64 CPU in WebAssembly, restored from a snapshot of about 94 MiB in which a Nextflow JVM with the nf-ga4gh plugin, the Funnel TES server and the drs-lite DRS server are already running. Typing nextflow run in the page's terminal hands the run to the warm JVM over fifos; nf-ga4gh submits each task to Funnel over the TES API on port 8000; Funnel runs the tasks with nocontainer, and their output returns to the terminal. For drs:// inputs, nf-ga4gh asks drs-lite on port 5000, which serves the files under ~/drs as DRS objects. The page's panel shows Funnel's tasks and drs-lite's objects. Nothing leaves the browser tab.</desc>
+  <style>
+    svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
+    @media (prefers-color-scheme: dark) { svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; } }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: var(--text); }
+    .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .tag { font-size: 10.5px; font-weight: 600; letter-spacing: 1.2px; }
+    .title { font-size: 17px; font-weight: 600; }
+    .sub { font-size: 13px; fill: var(--muted); }
+    .small { font-size: 11.5px; fill: var(--muted); }
+    .card { fill: var(--card); stroke: var(--stroke); stroke-width: 1; }
+    .pill { fill: var(--pill); stroke: var(--pillstroke); stroke-width: 1; }
+    .module { fill: url(#module); stroke: var(--modstroke); stroke-width: 1; }
+    .wire { stroke: var(--line); stroke-width: 1.5; fill: none; }
+    .head { stroke: var(--line); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .shadow { flood-color: #0f172a; flood-opacity: var(--shadow); }
+    .mod1 { stop-color: var(--mod1); } .mod2 { stop-color: var(--mod2); }
+    .badge { stroke-width: 1; fill-opacity: 0.12; stroke-opacity: 0.45; }
+    .badge-text { font-size: 11.5px; font-weight: 600; }
+    text.green { fill: var(--green); } rect.green { fill: var(--green); stroke: var(--green); }
+    text.amber { fill: var(--amber); } rect.amber { fill: var(--amber); stroke: var(--amber); }
+    text.blue { fill: var(--blue); } rect.blue { fill: var(--blue); stroke: var(--blue); }
+    .dot { fill: var(--dot); }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
+  </style>
+  <defs>
+    <filter id="shadow" x="-5%" y="-10%" width="110%" height="130%">
+      <feDropShadow class="shadow" dx="0" dy="1" stdDeviation="2"/>
+    </filter>
+    <linearGradient id="module" x1="0" y1="0" x2="1" y2="1">
+      <stop class="mod1" offset="0"/><stop class="mod2" offset="1"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M1,1 L9,5 L1,9"/>
+    </marker>
+  </defs>
+  <!-- Browser tab -->
+  <rect class="card" x="40" y="20" width="720" height="104" rx="14" filter="url(#shadow)"/>
+  <text class="tag blue" x="400.0" y="48" text-anchor="middle">YOUR BROWSER TAB</text>
+  <text class="title" x="400.0" y="72" text-anchor="middle">The demo page</text>
+  <rect class="pill" x="79.2" y="86" width="136.5" height="26" rx="13.0"/>
+  <text class="small" x="147.5" y="103" text-anchor="middle">xterm.js terminal</text>
+  <rect class="pill" x="223.8" y="86" width="188.5" height="26" rx="13.0"/>
+  <text class="small" x="318.0" y="103" text-anchor="middle">TES tasks and DRS objects</text>
+  <rect class="pill" x="420.2" y="86" width="227.5" height="26" rx="13.0"/>
+  <text class="small" x="534.0" y="103" text-anchor="middle">snapshot decoded in Web Workers</text>
+  <rect class="pill" x="655.8" y="86" width="65.0" height="26" rx="13.0"/>
+  <text class="small" x="688.2" y="103" text-anchor="middle">themes</text>
+
+  <!-- unkernel.wasm: Linux and an aarch64 CPU in WebAssembly -->
+  <rect class="module" x="40" y="164" width="720" height="408" rx="16"/>
+  <text class="title mono" x="64" y="198" font-size="16">unkernel.wasm</text>
+  <text class="sub" x="736" y="198" text-anchor="end">Alpine Linux on an emulated aarch64 CPU</text>
+  <rect class="card" x="64" y="222" width="188" height="176" rx="12" filter="url(#shadow)"/>
+  <text class="tag green" x="84" y="250">TERMINAL</text>
+  <text class="title mono" x="84" y="274" font-size="15">nextflow run</text>
+  <text class="sub" x="84" y="300">bash in a pty</text>
+  <text class="sub" x="84" y="320">a small client hands</text>
+  <text class="sub" x="84" y="340">the run to the JVM</text>
+  <text class="sub" x="84" y="360">over fifos</text>
+  <rect class="card" x="306" y="222" width="188" height="176" rx="12" filter="url(#shadow)"/>
+  <text class="tag amber" x="326" y="250">WARM JVM</text>
+  <rect class="badge amber" x="422" y="235" width="56" height="22" rx="11"/>
+  <text class="badge-text amber" x="450.0" y="250" text-anchor="middle">warm</text>
+  <text class="title" x="326" y="274" font-size="15">Nextflow</text>
+  <text class="sub" x="326" y="300">+ the nf-ga4gh plugin</text>
+  <text class="sub" x="326" y="320">kept in the snapshot</text>
+  <text class="sub" x="326" y="340">plugin loaded once</text>
+  <text class="sub" x="326" y="360">submits TES tasks</text>
+  <rect class="card" x="548" y="222" width="188" height="176" rx="12" filter="url(#shadow)"/>
+  <text class="tag blue" x="568" y="250">TES SERVER</text>
+  <text class="title" x="568" y="274" font-size="15">Funnel</text>
+  <text class="sub" x="568" y="300">slim build</text>
+  <text class="sub" x="568" y="320">local backend, BoltDB</text>
+  <text class="sub" x="568" y="340">runs each task with</text>
+  <text class="sub" x="568" y="360">nocontainer</text>
+  <path class="wire" d="M254,286 L302,286" marker-end="url(#arrow)"/>
+  <text class="small" x="279.0" y="278" text-anchor="middle">fifo</text>
+  <path class="wire" d="M496,286 L544,286" marker-end="url(#arrow)"/>
+  <text class="small" x="521.0" y="278" text-anchor="middle">TES</text>
+  <text class="small" x="521.0" y="302" text-anchor="middle">:8000</text>
+  <path class="wire" d="M400.0,400 L400.0,420" marker-end="url(#arrow)"/>
+  <text class="small" x="408.0" y="415">drs:// :5000</text>
+  <rect class="card" x="306" y="424" width="188" height="44" rx="10"/>
+  <text class="tag blue" x="322" y="451">DRS</text>
+  <text class="small mono" x="358" y="451">drs-lite, ~/drs</text>
+  <path class="wire" d="M642.0,400 L642.0,480" marker-end="url(#arrow)"/>
+  <rect class="card" x="306" y="484" width="430" height="44" rx="10"/>
+  <text class="tag green" x="326" y="511">TASKS</text>
+  <text class="small mono" x="386" y="511">SAY (1), SAY (2): bash .command.run, no container</text>
+  <rect class="card" x="64" y="484" width="188" height="44" rx="10"/>
+  <text class="small mono" x="84" y="511">hello wasm, hello linux</text>
+  <path class="wire" d="M302,506 L256,506" marker-end="url(#arrow)"/>
+  <path class="wire" d="M158.0,126 L158.0,218" marker-end="url(#arrow)"/>
+  <rect class="pill" x="98.2" y="133" width="119.5" height="22" rx="11"/>
+  <text class="small" x="158.0" y="148" text-anchor="middle">keys and output</text>
+  <path class="wire" d="M642.0,126 L642.0,218" marker-end="url(#arrow)"/>
+  <rect class="pill" x="588.8" y="133" width="106.5" height="22" rx="11"/>
+  <text class="small" x="642.0" y="148" text-anchor="middle">GET /v1/tasks</text>
+
+  <!-- The snapshot -->
+  <path class="wire" d="M400,608 L400,576" marker-end="url(#arrow)"/>
+  <rect class="pill" x="346.8" y="581.0" width="106.5" height="22" rx="11"/>
+  <text class="small" x="400.0" y="596.0" text-anchor="middle">restored from</text>
+  <rect class="card" x="40" y="612" width="720" height="100" rx="14" filter="url(#shadow)"/>
+  <text class="tag blue" x="400.0" y="640" text-anchor="middle">SNAPSHOT</text>
+  <text class="title" x="400.0" y="664" text-anchor="middle" font-size="15">demo.snap.zst: the whole machine, already running</text>
+  <rect class="pill" x="82.5" y="676" width="104.0" height="26" rx="13.0"/>
+  <text class="small" x="134.5" y="693" text-anchor="middle">about 94 MiB</text>
+  <rect class="pill" x="194.5" y="676" width="162.5" height="26" rx="13.0"/>
+  <text class="small" x="275.8" y="693" text-anchor="middle">restores in about 2 s</text>
+  <rect class="pill" x="365.0" y="676" width="175.5" height="26" rx="13.0"/>
+  <text class="small" x="452.8" y="693" text-anchor="middle">servers and JVM running</text>
+  <rect class="pill" x="548.5" y="676" width="169.0" height="26" rx="13.0"/>
+  <text class="small" x="633.0" y="693" text-anchor="middle">nothing leaves the tab</text>
+
+  <!-- flow -->
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M158.0,126 L158.0,222" keyPoints="0;0;1;1" keyTimes="0;0.0;0.1;1" calcMode="linear" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.0;0.1" calcMode="discrete" dur="6s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M252,286 L306,286" keyPoints="0;0;1;1" keyTimes="0;0.12;0.25;1" calcMode="linear" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.12;0.25" calcMode="discrete" dur="6s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M494,286 L548,286" keyPoints="0;0;1;1" keyTimes="0;0.28;0.42;1" calcMode="linear" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.28;0.42" calcMode="discrete" dur="6s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M642.0,398 L642.0,484" keyPoints="0;0;1;1" keyTimes="0;0.45;0.55;1" calcMode="linear" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.45;0.55" calcMode="discrete" dur="6s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M306,506 L252,506" keyPoints="0;0;1;1" keyTimes="0;0.6;0.72;1" calcMode="linear" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.6;0.72" calcMode="discrete" dur="6s" repeatCount="indefinite"/></g>
+</svg>
