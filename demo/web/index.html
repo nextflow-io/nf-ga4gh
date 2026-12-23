@@ -18,6 +18,84 @@
   </script>
 </head>
 <body>
+  <!-- the guide, shown on load (unless turned off); closes with Esc, the ×, or a click outside it.
+       It comes first, and the script after it opens it, so that nothing shows before it -->
+  <dialog id="about" aria-labelledby="about-title">
+    <div class="dialog-body">
+      <form method="dialog" class="dialog-close">
+        <button class="icon-button" aria-label="Close" title="Close (Esc)">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      </form>
+      <h2 id="about-title" tabindex="-1" autofocus>nf-ga4gh in your browser</h2>
+      <p class="skip">
+        <label><input type="checkbox" id="about-skip"> Don't show this when the page opens</label>
+        <span class="hint">The <svg class="icon" aria-label="info"><use href="icons.svg#info-circle"/></svg> button opens it again.</span>
+      </p>
+      <p class="lead">
+        A small Linux machine running in this tab, with Nextflow, the nf-ga4gh plugin,
+        a TES server and a DRS server. Nothing you do here leaves the tab.
+      </p>
+
+      <div id="about-load">
+        <p id="about-status" class="hint" role="status"><span>Getting ready…</span> <span aria-hidden="true"></span></p>
+        <progress id="about-progress" max="1" value="0" aria-label="Loading the machine"></progress>
+      </div>
+
+      <h3>Start here</h3>
+      <div class="starts">
+        <button type="button" class="start" data-cmd="nextflow run hello.nf">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg>
+          <span><b>Run hello.nf</b><span class="hint">Two tasks, sent to Funnel over the GA4GH TES API</span></span>
+        </button>
+        <button type="button" class="start" data-cmd="nextflow run drs.nf">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg>
+          <span><b>Run drs.nf</b><span class="hint">Reads a GA4GH DRS object and publishes a new one</span></span>
+        </button>
+      </div>
+      <p class="hint">Then watch <span class="not-phone">the panel beside the terminal: its</span><span class="phone">the results in the</span>
+        <b>TES tasks</b> and <b>DRS objects</b> tabs.</p>
+
+      <details id="how" open>
+        <summary>How it works</summary>
+        <p>
+          The page runs <a href="https://github.com/pithings/unkernel" target="_blank" rel="noopener">unkernel</a>,
+          Linux in WebAssembly, restored from a snapshot in which everything is already running.
+          <a href="https://www.nextflow.io/" target="_blank" rel="noopener">Nextflow</a> with
+          <a href="https://github.com/nextflow-io/nf-ga4gh" target="_blank" rel="noopener">nf-ga4gh</a> sends each task to
+          <a href="https://github.com/ohsu-comp-bio/funnel" target="_blank" rel="noopener">Funnel</a> over the
+          <a href="https://ga4gh.github.io/task-execution-schemas/" target="_blank" rel="noopener">TES API</a>,
+          and reads <code>drs://</code> inputs from <code>drs-lite</code>, a small
+          <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">DRS</a> server.
+        </p>
+        <figure class="diagram">
+          <div id="diagram"></div>
+          <figcaption id="diagram-player" hidden>
+            <button id="diagram-play" class="icon-button" type="button"></button>
+            <div class="timeline">
+              <div class="scrubber" role="slider" tabindex="0" aria-label="Timeline of the run"><div class="track"></div><div class="handle"></div></div>
+              <div class="chapters"></div>
+            </div>
+            <button id="diagram-back" class="icon-button" type="button" aria-label="Show the whole diagram" title="Show the whole diagram" hidden>
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg></button>
+          </figcaption>
+        </figure>
+      </details>
+
+      <p id="about-versions" class="hint" hidden>
+        <span id="about-runs"></span>
+        <span id="about-updated"></span>
+      </p>
+    </div>
+  </dialog>
+  <script>
+    // not after a crash: main.js asks about that first
+    if (localStorage.getItem("about") !== "skip" && !localStorage.getItem("doing")) {
+      const about = document.getElementById("about");
+      about.showModal();
+      about.dataset.shown = "";
+    }
+  </script>
+
   <main class="panes" id="panes">
     <section class="term-box" aria-label="Terminal">
       <!-- the controls, over the top of the terminal -->
@@ -53,11 +131,10 @@
 
       <div id="terminal" class="waiting"></div>
 
-      <!-- over the terminal until the machine has started -->
+      <!-- greys out the terminal until the machine has started; and what went wrong, if it didn't -->
       <div id="loading">
-        <div id="status" aria-live="polite">
-          <p id="status-text">Checking your browser…</p>
-          <progress id="progress" max="1" value="0" hidden aria-label="Download"></progress>
+        <div id="error" role="alert" hidden>
+          <p id="error-text"></p>
           <button id="try-again" class="primary" type="button" hidden>Try again</button>
         </div>
       </div>
@@ -74,7 +151,12 @@
         <button type="button" data-key="done">Done</button>
       </div>
 
-      <p id="toast" role="status" hidden></p>
+      <!-- how far the machine has got, and later, short messages -->
+      <div id="toast" class="loading">
+        <p id="toast-text" role="status"><span>Getting ready…</span> <span aria-hidden="true"></span></p>
+        <progress id="progress" max="1" value="0" aria-label="Loading the machine"></progress>
+        <p id="toast-next" hidden></p>
+      </div>
     </section>
 
     <div id="splitter" role="separator" aria-orientation="vertical" aria-controls="tasks" tabindex="0"
@@ -136,76 +218,6 @@
         <span id="drs-badge" class="count" hidden></span></button>
     </nav>
   </main>
-
-  <!-- shown on load (unless turned off); closes with Esc, the ×, or a click outside it -->
-  <dialog id="about" aria-labelledby="about-title">
-    <div class="dialog-body">
-      <form method="dialog" class="dialog-close">
-        <button class="icon-button" aria-label="Close" title="Close (Esc)">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
-      </form>
-      <h2 id="about-title" tabindex="-1" autofocus>nf-ga4gh in your browser</h2>
-      <p class="lead">
-        A small Linux machine running in this tab, with Nextflow, the nf-ga4gh plugin,
-        a TES server and a DRS server. Nothing you do here leaves the tab.
-      </p>
-
-      <div id="about-load">
-        <p id="about-status" class="hint" aria-live="polite"></p>
-        <progress id="about-progress" max="1" value="0" hidden aria-label="Download"></progress>
-      </div>
-
-      <h3>Start here</h3>
-      <div class="starts">
-        <button type="button" class="start" data-cmd="nextflow run hello.nf">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg>
-          <span><b>Run hello.nf</b><span class="hint">Two tasks, sent to Funnel over the GA4GH TES API</span></span>
-        </button>
-        <button type="button" class="start" data-cmd="nextflow run drs.nf">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg>
-          <span><b>Run drs.nf</b><span class="hint">Reads a GA4GH DRS object and publishes a new one</span></span>
-        </button>
-      </div>
-      <p class="hint">Then watch <span class="not-phone">the panel beside the terminal: its</span><span class="phone">the results in the</span>
-        <b>TES tasks</b> and <b>DRS objects</b> tabs.</p>
-
-      <details id="how" open>
-        <summary>How it works</summary>
-        <p>
-          The page runs <a href="https://github.com/pithings/unkernel" target="_blank" rel="noopener">unkernel</a>,
-          Linux in WebAssembly, restored from a snapshot in which everything is already running.
-          <a href="https://www.nextflow.io/" target="_blank" rel="noopener">Nextflow</a> with
-          <a href="https://github.com/nextflow-io/nf-ga4gh" target="_blank" rel="noopener">nf-ga4gh</a> sends each task to
-          <a href="https://github.com/ohsu-comp-bio/funnel" target="_blank" rel="noopener">Funnel</a> over the
-          <a href="https://ga4gh.github.io/task-execution-schemas/" target="_blank" rel="noopener">TES API</a>,
-          and reads <code>drs://</code> inputs from <code>drs-lite</code>, a small
-          <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">DRS</a> server.
-        </p>
-        <figure class="diagram">
-          <div id="diagram"></div>
-          <figcaption id="diagram-player" hidden>
-            <button id="diagram-play" class="icon-button" type="button"></button>
-            <div class="timeline">
-              <div class="scrubber" role="slider" tabindex="0" aria-label="Timeline of the run"><div class="track"></div><div class="handle"></div></div>
-              <div class="chapters"></div>
-            </div>
-            <button id="diagram-back" class="icon-button" type="button" aria-label="Show the whole diagram" title="Show the whole diagram" hidden>
-              <svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg></button>
-          </figcaption>
-        </figure>
-      </details>
-
-      <p id="about-versions" class="hint" hidden>
-        <span id="about-runs"></span>
-        <span id="about-updated"></span>
-      </p>
-
-      <div class="dialog-foot">
-        <label><input type="checkbox" id="about-skip"> Don't show this when the page opens</label>
-        <span class="hint">The <svg class="icon" aria-label="info"><use href="icons.svg#info-circle"/></svg> button opens it again.</span>
-      </div>
-    </div>
-  </dialog>
 
   <script type="module" src="main.js"></script>
 </body>

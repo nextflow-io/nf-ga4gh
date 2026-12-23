@@ -14,18 +14,29 @@ const touch = matchMedia("(pointer: coarse)");
 // page, so there only a tap on the terminal does it.
 const focusTerminal = () => touch.matches || term?.focus();
 
-function status(text, { error = false } = {}) {
-  $("status-text").textContent = text;
-  $("status").classList.toggle("error", error);
-  $("about-status").textContent = text; // the About dialog may be over it
-  $("about-load").classList.toggle("error", error);
-}
-
-function progress(fraction) {
-  for (const bar of [$("progress"), $("about-progress")]) {
-    bar.hidden = fraction == null;
-    if (fraction != null) bar.value = fraction;
+// How far the machine has got: in the pill at the bottom of the terminal, and in
+// the guide, which may be over it. Each keeps its size, so nothing around it
+// moves. Screen readers get the stage, not each change of the detail.
+function status(stage, detail = "") {
+  $("error").hidden = true;
+  $("toast").hidden = false;
+  $("about-load").classList.remove("error");
+  for (const line of [$("toast-text"), $("about-status")]) {
+    if (line.children[0].textContent !== stage) line.children[0].textContent = stage;
+    line.children[1].textContent = detail;
   }
+}
+// One bar for all of it, which stays full once the machine is ready.
+function progress(fraction) {
+  for (const bar of [$("progress"), $("about-progress")]) bar.value = fraction;
+}
+// What went wrong has the middle of the terminal, and as much room as it needs.
+function failed(text) {
+  status(text);
+  $("toast").hidden = true;
+  $("about-load").classList.add("error");
+  $("error-text").textContent = text;
+  $("error").hidden = false;
 }
 
 // Fetches a file of the site and reads it, trying again if either fails.
@@ -129,9 +140,11 @@ async function download(parts, { compressedBytes }) {
   let next = 0;
   const show = () => {
     if (over) return;
-    progress(got / compressedBytes);
-    status(got < compressedBytes ? `${fetched ? "Downloading" : "Loading"} the machine: ${mib(got)} of ${mib(compressedBytes)} MiB`
-      : `Unpacking the machine: ${unpacked} of ${parts.length} parts`);
+    // starting it is the last tenth
+    progress(0.8 * got / compressedBytes + 0.1 * unpacked / parts.length);
+    if (got === compressedBytes) status("Unpacking the machine…");
+    else if (fetched) status("Downloading the machine…", `${mib(got)} of ${mib(compressedBytes)} MiB`);
+    else status("Loading the machine…");
   };
   const keptPart = async (part) => {
     const bytes = await kept?.match(part.file).then((res) => res?.arrayBuffer()).catch(() => null);
@@ -467,12 +480,13 @@ function closedWhile() {
 }
 
 async function askToTryAgain(what) {
-  status(`The browser closed the page while it was ${what}, probably because it ran out of memory. ` +
-    "Closing other tabs can help, or try another browser, or a computer.", { error: true });
+  failed(`The browser closed the page while it was ${what}, probably because it ran out of memory. ` +
+    "Closing other tabs can help, or try another browser, or a computer.");
   const button = $("try-again");
   button.hidden = false;
   await new Promise((resolve) => (button.onclick = resolve));
   button.hidden = true;
+  status("Getting ready…");
 }
 
 const human = (n) => n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 2 ** 20).toFixed(1)} MiB`;
@@ -557,7 +571,8 @@ function run(command) {
   if (runCommand) runCommand(command);
   else {
     pending = command;
-    toast(`“${command}” will run as soon as the machine has started.`, 4);
+    $("toast-next").textContent = `Next: ${command}`;
+    $("toast-next").hidden = false;
   }
 }
 
@@ -599,12 +614,15 @@ function setUpAbout() {
     if (skip.checked) localStorage.setItem("about", "skip");
     else localStorage.removeItem("about");
   };
-  return () => skip.checked || open();
+  // the page has opened it already, before this script came, unless it was in doubt
+  const shown = "shown" in about.dataset || skip.checked;
+  return () => (shown ? drawDiagram() : open());
 }
 
 function toast(text, seconds = 6) {
   const el = $("toast");
-  el.textContent = text;
+  $("toast-text").children[0].textContent = text;
+  $("toast-text").children[1].textContent = "";
   el.hidden = false;
   el.classList.remove("fading");
   clearTimeout(toast.timer);
@@ -708,7 +726,7 @@ async function main() {
   const worker = startWorker();
   const dashboardReady = setUpDashboard(worker);
 
-  // The terminal shows at once, greyed out, with the download's progress over it.
+  // The terminal shows at once, greyed out, with how far the machine has got under it.
   term = new Terminal({ fontSize: fontSize(), cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme() });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -743,21 +761,20 @@ async function main() {
 
   const support = await checkSupport().catch(() => null);
   if (support && support.ok === false) {
-    status(`This browser can't run the demo (${support.problems?.join("; ") || "it is missing features"}). ` +
-      "Update it (on an iPhone or iPad, update iOS), or try Chrome, Edge or Firefox on a computer.", { error: true });
+    failed(`This browser can't run the demo (${support.problems?.join("; ") || "it is missing features"}). ` +
+      "Update it (on an iPhone or iPad, update iOS), or try Chrome, Edge or Firefox on a computer.");
     return;
   }
 
   const info = await get("demo.json", (res) => res.json());
   showVersions(info);
   if (info.cpus > 1 && reloadForIsolation(await worker)) {
-    status("Setting up the page…");
     return;
   }
   if (info.cpus > 1 && !crossOriginIsolated) {
     console.error("Not cross-origin isolated: serve the page with the COOP and COEP headers, or allow its service worker");
-    status("The page couldn't finish setting itself up. Try again, or if this is a private window, " +
-      "open the page in a normal one (the demo needs a service worker, which some browsers block there).", { error: true });
+    failed("The page couldn't finish setting itself up. Try again, or if this is a private window, " +
+      "open the page in a normal one (the demo needs a service worker, which some browsers block there).");
     offerReload();
     return;
   }
@@ -767,7 +784,7 @@ async function main() {
   const t0 = performance.now();
   const snapshot = await download(info.snapshotParts, info);
   status("Starting the machine…");
-  progress(null);
+  progress(0.9);
   const vm = await createKernel({
     distro: {
       kind: "http",
@@ -800,6 +817,7 @@ async function main() {
   const prompt = new Promise((resolve) => (prompted = resolve));
   let queued = null;
   let echoed = null; // gets the output while `enter` types a command
+  let entered = null; // called at the next new line, while `enter` waits for one
   const plain = (text) => text.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b./g, "");
 
   // One shell at a time in the terminal. When it ends (`exit` or Ctrl-D),
@@ -817,6 +835,7 @@ async function main() {
         term.write(chunk);
         const text = plain(decoder.decode(chunk, { stream: true }));
         if (echoed) return echoed(text);
+        if (text.includes("\n")) entered?.();
         if (text) atPrompt = /⇒ $/.test(text);
         if (atPrompt) {
           prompted();
@@ -877,8 +896,11 @@ async function main() {
   term.options.disableStdin = false;
   term.options.cursorBlink = true;
   for (const id of ["run-hello", "run-drs", "show-hello", "list-tasks", "stop"]) $(id).disabled = false;
+  progress(1);
+  status(`Ready in ${seconds} s`);
+  $("toast").classList.remove("loading");
+  $("toast-next").hidden = true;
   if (!pending) toast(`Ready in ${seconds} s. Try “Run hello.nf” or “Run drs.nf”.`);
-  $("about-status").textContent = `The machine is ready (${seconds} s).`;
   focusTerminal();
 
   function type(line) {
@@ -894,7 +916,8 @@ async function main() {
   }
   // The shell drops some or all of what arrives as it takes the terminal back,
   // around its prompt. So press Enter only once the whole line shows, and if
-  // it doesn't, clear it (Ctrl-U) and type it again.
+  // it doesn't, clear it (Ctrl-U) and type it again. Enter can be dropped too:
+  // press it until the shell goes to a new line.
   async function enter(line) {
     const bare = (text) => text.replace(/[\s\x00-\x1f]/g, ""); // however the terminal wraps it
     for (let i = 0; i < 5; i++) {
@@ -910,7 +933,15 @@ async function main() {
       if (whole) break;
     }
     echoed = null;
-    send("\r");
+    for (let i = 0; i < 5; i++) {
+      const taken = new Promise((resolve) => {
+        entered = () => resolve(true);
+        setTimeout(() => resolve(false), 1000);
+      });
+      send("\r");
+      if (await taken) break;
+    }
+    entered = null;
   }
   runCommand = type;
   if (pending) type(pending);
@@ -980,9 +1011,8 @@ async function main() {
 main().catch((err) => {
   console.error(err);
   clearNote(); // it failed, but the browser didn't close the page
-  status(`Something went wrong: ${err.message}`, { error: true });
+  failed(`Something went wrong: ${err.message}`);
   offerReload();
-  progress(null);
 });
 
 // The About dialog's footer: what the machine runs, and the commit the page is from

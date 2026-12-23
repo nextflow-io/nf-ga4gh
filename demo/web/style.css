@@ -94,26 +94,29 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 @container (max-width: 460px) { .bar h1 { display: none; } }
 }
 
-/* Greyed out, under the download's progress, until the machine has started */
+/* Greyed out until the machine has started */
 #terminal.waiting { filter: grayscale(1); pointer-events: none; }
 #loading {
   position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
-  padding: 1.5rem; text-align: center; color: var(--term-fg); background: rgb(128 128 128 / .3);
+  padding: 1.5rem; text-align: center; color: var(--term-fg); background: rgb(128 128 128 / .2);
 }
 #loading[hidden] { display: none; }
-#status-text { margin: 0 0 .75rem; }
-#status.error #status-text { color: #ff8a80; }
-progress { width: min(100%, 24rem); height: .75rem; accent-color: var(--accent); }
+#error { max-width: 34rem; }
+#error-text { margin: 0 0 .75rem; color: #ff8a80; }
+/* one bar that fills up and stays, in the pill and in the guide */
+progress { display: block; width: 100%; height: .4rem; border: 0; border-radius: 1rem; overflow: hidden; -webkit-appearance: none; appearance: none; background: var(--line); }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; transition: width .3s; }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 1rem; }
 #try-again { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #try-again[hidden] { display: none; }
 #about-load { margin: .9rem 0 0; }
-#about-load p { margin: 0 0 .3rem; }
-#about-load progress { display: block; width: 100%; }
-#about-load progress[hidden] { display: none; }
+#about-load p { margin: 0 0 .35rem; min-height: 1.5em; font-variant-numeric: tabular-nums; }
 #about-load.error p { color: #c62828; }
 :root:not([data-theme="light"]) #about-load.error p { color: #ff8a80; }
 
-/* "Ready in 3 s", for a few seconds, at the bottom of the terminal */
+/* The pill at the bottom of the terminal: how far the machine has got, then
+   "Ready in 3 s" for a few seconds, and other short messages */
 #toast {
   position: absolute; z-index: 2; left: 50%; bottom: 1rem; transform: translateX(-50%);
   margin: 0; padding: .45rem .9rem; border-radius: 1.2rem; font-size: .85rem; text-align: center;
@@ -121,7 +124,17 @@ progress { width: min(100%, 24rem); height: .75rem; accent-color: var(--accent);
   background: var(--accent); color: var(--accent-fg); box-shadow: 0 4px 16px rgb(0 0 0 / .3);
   transition: opacity .4s;
 }
+#toast p { margin: 0; }
 #toast.fading { opacity: 0; }
+#toast:not(.loading) progress, #toast [hidden] { display: none; }
+#toast.loading {
+  width: 21rem; padding: .6rem 1.1rem .75rem; border-radius: 1rem; font-variant-numeric: tabular-nums;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+}
+#toast.loading progress { margin-top: .4rem; }
+#toast-next { margin-top: .4rem !important; color: var(--muted); }
+/* the guide over it says the same */
+body:has(#about[open]) #toast { visibility: hidden; }
 
 /* The splitter: drag it, or use the arrow keys, to resize the panel */
 #splitter { cursor: col-resize; background: var(--line); touch-action: none; }
@@ -182,6 +195,8 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 /* About this demo: a click on the backdrop (the dialog element outside
    .dialog-body) closes it */
 dialog {
+  /* from the top, not centred, so that nothing in it moves if it grows */
+  margin: min(5vh, 3rem) auto auto; max-height: calc(100% - 2 * min(5vh, 3rem));
   width: min(42rem, calc(100vw - 2rem)); max-width: none; padding: 0; border: 1px solid var(--line);
   border-radius: calc(var(--radius) * 2); background: var(--bg); color: var(--fg); box-shadow: 0 16px 48px rgb(0 0 0 / .4);
 }
@@ -193,10 +208,15 @@ dialog h3 + .hint { margin: 0 0 .4rem; font-size: .85rem; }
 dialog ul { margin: 0; padding-left: 1.2rem; }
 dialog li { margin: .35rem 0; }
 dialog .hint { font-size: .85rem; }
+.skip { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: center; margin: -.5rem 0 .75rem; font-size: .85rem; color: var(--muted); }
+.skip label { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
+.skip input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
+.skip .hint { display: inline-flex; align-items: center; gap: .25rem; }
+.skip:not(:has(:checked)) .hint { visibility: hidden; } /* once it matters */
 .dialog-close { position: absolute; top: .75rem; right: .75rem; margin: 0; }
 .dialog-close .icon-button { border-color: transparent; }
-#about-status:empty { display: none; }
-#about-versions { margin: .9rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; }
+#about-versions { margin: .9rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; min-height: 1.5em; }
+#about-versions[hidden] { visibility: hidden; } /* its place is kept until it is known */
 dialog .lead { margin: 0; color: var(--muted); }
 /* the two ways in: large buttons that run their command */
 .starts { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .5rem 0 .4rem; }
@@ -215,8 +235,11 @@ dialog summary { cursor: pointer; font-weight: 600; }
 dialog summary:hover { color: var(--link); }
 dialog details[open] > summary { margin-bottom: .4rem; }
 dialog details p { margin: .4rem 0; }
-.diagram { margin: .6rem 0 0; }
+.diagram { margin: .6rem 0 0; container-type: inline-size; }
 #diagram { position: relative; }
+/* its place is kept while it loads: the two sizes in architecture.py */
+#diagram:empty { aspect-ratio: 728 / 496; }
+@container (max-width: 519px) { #diagram:empty { aspect-ratio: 384 / 506; } }
 #diagram .hit { fill: transparent; stroke: transparent; stroke-width: 2; cursor: pointer; outline: none; }
 #diagram .hit:focus-visible { stroke: var(--blue); }
 @media (hover: hover) { #diagram .hit:hover { stroke: var(--dot); } }
@@ -257,8 +280,8 @@ dialog details p { margin: .4rem 0; }
 .callout i { display: inline-block; width: 1.15rem; height: 1.15rem; line-height: 1.15rem; border-radius: 50%; text-align: center; font-size: .7rem; font-weight: 700; font-style: normal; color: #fff; background: var(--step); }
 .stem { position: absolute; z-index: 1; pointer-events: none; background: var(--step); opacity: 0; }
 /* the player: a chapter for each step, in its colour, and a handle to drag */
-#diagram-player { margin-top: .6rem; display: flex; gap: .75rem; }
-#diagram-player[hidden] { display: none; }
+#diagram-player { margin-top: .6rem; min-height: 4.6rem; display: flex; gap: .75rem; }
+#diagram-player[hidden] { visibility: hidden; }
 #diagram-player .icon-button { flex: none; width: 2rem; height: 2rem; padding: 0; justify-content: center; border-color: transparent; color: var(--muted); }
 #diagram-back[hidden] { visibility: hidden; } /* its place is kept, so the timeline stays put */
 .timeline { position: relative; flex: 1; min-width: 0; }
@@ -279,13 +302,6 @@ dialog details p { margin: .4rem 0; }
 .announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (hover: hover) { .chapters button:hover, #diagram-player .icon-button:hover { background: var(--line); color: inherit; } }
 @media (max-width: 560px) { #diagram-player { gap: .4rem; } .chapters button { font-size: .66rem; } }
-.dialog-foot {
-  display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; justify-content: space-between;
-  margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--line); font-size: .85rem;
-}
-.dialog-foot label { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
-.dialog-foot .hint { display: inline-flex; align-items: center; gap: .25rem; }
-.dialog-foot input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
 /* the dashboard's own tab only goes with the TES view */
 #tasks[data-view="drs"] #dashboard-tab { display: none; }
 /* the dialog opens with its heading focused, so Tab starts at the first button */
@@ -349,7 +365,7 @@ dialog details p { margin: .4rem 0; }
   /* Stop takes the place of Run hello.nf while a command runs */
   :root:not([data-busy]) #stop, :root[data-busy] #run-hello { display: none; }
   .bar .commands #stop { order: -1; border-color: #e5484d; }
-  #toast { bottom: 4.6rem; border-radius: .9rem; }
+  #toast, #toast.loading { bottom: 4.6rem; border-radius: .9rem; }
 
   /* the keyboard takes most of the screen: only the terminal and its keys */
   :root[data-typing] .bar, :root[data-typing] #views { display: none; }
@@ -378,6 +394,8 @@ dialog details p { margin: .4rem 0; }
   .dialog-close .icon-button { width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center; }
   .dialog-close { top: .4rem; right: .4rem; }
   dialog summary { padding: .35rem 0; }
+  .skip .hint { display: none; }
+  .skip label { min-height: 2.25rem; }
 }
 /* larger phones: from 500 px or so, Funnel's dashboard opens its menu over its tasks */
 @media (min-width: 396px) and (max-width: 500px) {

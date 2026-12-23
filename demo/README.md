@@ -72,7 +72,8 @@ error from `fetch-assets.sh` (such as Gradle's) is the one to fix.
 
 The page fills the window: the terminal on the left, Funnel's dashboard on
 the right, and the controls over the top of the terminal. While the machine
-downloads, the terminal is greyed out under the progress. Then:
+downloads and starts, the terminal is greyed out, and a pill at the bottom of
+it shows how far it has got, with one bar for all of it. Then:
 
 - **Run hello.nf**, **Show hello.nf**, **Run drs.nf** and **List TES tasks**
   type a command into the terminal; **Stop** sends Ctrl-C.
