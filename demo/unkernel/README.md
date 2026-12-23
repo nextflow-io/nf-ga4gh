@@ -81,11 +81,10 @@ downloads, the terminal is greyed out under the progress. Then:
 - A short guide opens with the page (unless "Don't show this when the page
   opens" is ticked), and the info button opens it again. It leads with two
   buttons, **Run hello.nf** and **Run drs.nf**, which close it and run their
-  command, at once or as soon as the machine has started. **More to try**
-  (the APIs by hand, `vi`, `tmux`) and **How it works** (with
-  the diagram above, in which selecting a part expands it: `web/diagram.js`;
-  and a tour of the run on it, step by step, with a timeline: `web/tour.js`)
-  are folded away. Esc or a click outside it closes it.
+  command, at once or as soon as the machine has started. **How it works**
+  under them has the diagram above, in which selecting a part expands it
+  (`web/diagram.js`), and a tour of the run on it, step by step, with a
+  timeline (`web/tour.js`). Esc or a click outside it closes it.
 - Commands from the buttons and the guide are typed only at the shell's
   prompt: one clicked while another runs waits for it to finish.
 - `exit` or Ctrl-D starts a new shell in the same terminal; the machine,

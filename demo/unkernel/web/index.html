@@ -169,22 +169,7 @@
       <p class="hint">Then watch <span class="not-phone">the panel beside the terminal: its</span><span class="phone">the results in the</span>
         <b>TES tasks</b> and <b>DRS objects</b> tabs.</p>
 
-      <details>
-        <summary>More to try</summary>
-        <ul class="try">
-          <li><button type="button" class="cmd" data-cmd="curl -s localhost:8000/v1/tasks | jq"><code>curl -s localhost:8000/v1/tasks | jq</code></button>:
-            the TES API by hand.</li>
-          <li><button type="button" class="cmd" data-cmd="curl -s localhost:5000/ga4gh/drs/v1/objects/inputs/sequences.fa | jq"><code>curl -s localhost:5000/ga4gh/drs/v1/objects/inputs/sequences.fa | jq</code></button>:
-            a DRS object by hand.</li>
-          <li><button type="button" class="cmd" data-cmd="vi hello.nf"><code>vi hello.nf</code></button>:
-            change the workflow (<kbd>Esc</kbd> <code>:wq</code> saves and quits), then run it again.</li>
-          <li class="not-phone"><button type="button" class="cmd" data-cmd="tmux"><code>tmux</code></button>:
-            <kbd>Ctrl-b</kbd> <kbd>%</kbd> splits the terminal; <kbd>Ctrl-b</kbd> and an arrow key move between panes.</li>
-        </ul>
-        <p class="hint">A command runs as soon as the terminal is free. <code>exit</code> starts a new shell.</p>
-      </details>
-
-      <details id="how">
+      <details id="how" open>
         <summary>How it works</summary>
         <p>
           The page runs <a href="https://github.com/pithings/unkernel" target="_blank" rel="noopener">unkernel</a>,
@@ -208,10 +193,6 @@
               <svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg></button>
           </figcaption>
         </figure>
-        <p class="hint">
-          Built by <code>demo/unkernel/build.mjs</code> in the nf-ga4gh repository. Icons from
-          <a href="https://tabler.io/icons" target="_blank" rel="noopener">Tabler</a>.
-        </p>
       </details>
 
       <p id="about-versions" class="hint" hidden>

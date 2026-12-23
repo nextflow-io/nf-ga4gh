@@ -564,7 +564,11 @@ function run(command) {
 function setUpAbout() {
   const about = $("about");
   const skip = $("about-skip");
-  $("about-open").onclick = () => about.showModal();
+  const open = () => {
+    about.showModal();
+    drawDiagram();
+  };
+  $("about-open").onclick = open;
   about.addEventListener("close", focusTerminal);
   // the dialog element is only its backdrop and frame: its content is in .dialog-body
   about.addEventListener("click", (e) => {
@@ -576,23 +580,26 @@ function setUpAbout() {
       run(link.dataset.cmd);
     });
   }
+  let drawn = false;
   // the diagram goes in inline, not as an <img>, so it follows the page's
   // theme rather than the system's; fetched the first time it is shown
-  $("how").addEventListener("toggle", async () => {
+  const drawDiagram = async () => {
     const box = $("diagram");
-    if (!$("how").open || box.childElementCount) return;
+    if (drawn || !about.open || !$("how").open) return;
+    drawn = true;
     try {
       await showDiagram(box, $("diagram-player"), $("diagram-back"));
     } catch {
       box.textContent = "The diagram could not be loaded.";
     }
-  });
+  };
+  $("how").addEventListener("toggle", drawDiagram);
   skip.checked = localStorage.getItem("about") === "skip";
   skip.onchange = () => {
     if (skip.checked) localStorage.setItem("about", "skip");
     else localStorage.removeItem("about");
   };
-  return () => skip.checked || about.showModal();
+  return () => skip.checked || open();
 }
 
 function toast(text, seconds = 6) {

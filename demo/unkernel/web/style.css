@@ -38,8 +38,7 @@
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--fg); overflow: hidden; }
 a { color: var(--link); }
-code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
-kbd { padding: 0 .3em; border: 1px solid var(--line); border-radius: 3px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
 .hint { color: var(--muted); }
 .icon { width: 1.15em; height: 1.15em; flex: none; }
 .icon-only .icon, .icon-button .icon { width: 1.25rem; height: 1.25rem; }
@@ -196,13 +195,6 @@ dialog li { margin: .35rem 0; }
 dialog .hint { font-size: .85rem; }
 .dialog-close { position: absolute; top: .75rem; right: .75rem; margin: 0; }
 .dialog-close .icon-button { border-color: transparent; }
-/* the commands: links that run themselves in the terminal */
-button.cmd {
-  display: inline; padding: 0; border: 0; background: none; color: var(--link); font: inherit;
-  cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
-}
-button.cmd code { color: inherit; }
-button.cmd:hover { text-decoration-thickness: 2px; }
 #about-status:empty { display: none; }
 #about-versions { margin: .9rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; }
 dialog .lead { margin: 0; color: var(--muted); }
@@ -217,7 +209,7 @@ button.start .icon { width: 1.3rem; height: 1.3rem; margin-top: .1rem; color: va
 button.start b { display: block; font-weight: 600; }
 button.start .hint { display: block; font-size: .8rem; line-height: 1.35; margin-top: .15rem; }
 @media (max-width: 520px) { .starts { grid-template-columns: 1fr; } }
-/* the rest, folded away */
+/* how it works, which can be folded away */
 dialog details { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .6rem; }
 dialog summary { cursor: pointer; font-weight: 600; }
 dialog summary:hover { color: var(--link); }
@@ -385,7 +377,6 @@ dialog details p { margin: .4rem 0; }
   .dialog-close .icon-button { width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center; }
   .dialog-close { top: .4rem; right: .4rem; }
   dialog summary { padding: .35rem 0; }
-  button.cmd { overflow-wrap: anywhere; text-align: left; }
 }
 /* larger phones: from 500 px or so, Funnel's dashboard opens its menu over its tasks */
 @media (min-width: 396px) and (max-width: 500px) {
