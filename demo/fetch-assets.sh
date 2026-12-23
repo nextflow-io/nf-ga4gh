@@ -13,7 +13,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-repo="$(cd "$here/../.." && pwd)"
+repo="$(cd "$here/.." && pwd)"
 assets="$here/assets"
 NXF_VER="${NXF_VER:-25.10.4}"
 FUNNEL_REPO="${FUNNEL_REPO:-https://github.com/calypr/funnel}"

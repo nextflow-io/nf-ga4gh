@@ -58,7 +58,7 @@ temurin@21`) and fails with "Cannot find a Java installation … matching
 {languageVersion=21}" when there is none.
 
 ```sh
-cd demo/unkernel
+cd demo
 npm ci &&
 ./fetch-assets.sh &&  # about 2 minutes, the first time
 node build.mjs &&     # about 13 minutes

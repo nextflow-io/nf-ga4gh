@@ -1,5 +1,5 @@
 name: Browser demo
-# Builds the in-browser demo (demo/unkernel) and publishes it on GitHub Pages.
+# Builds the in-browser demo (demo/) and publishes it on GitHub Pages.
 # Pull requests that change the demo build it without publishing. Publishing
 # needs Settings > Pages > Source set to "GitHub Actions".
 on:
@@ -7,11 +7,11 @@ on:
     branches:
       - 'main'
     paths:
-      - 'demo/unkernel/**'
+      - 'demo/**'
       - '.github/workflows/demo.yml'
   pull_request:
     paths:
-      - 'demo/unkernel/**'
+      - 'demo/**'
       - '.github/workflows/demo.yml'
   workflow_dispatch:
 
@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
-        working-directory: demo/unkernel
+        working-directory: demo
 
     steps:
       - name: Checkout
@@ -57,7 +57,7 @@ jobs:
         with:
           node-version: 24
           cache: 'npm'
-          cache-dependency-path: demo/unkernel/package-lock.json
+          cache-dependency-path: demo/package-lock.json
 
       - name: Gather Nextflow, the plugin and Funnel
         run: ./fetch-assets.sh
@@ -80,7 +80,7 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # ratchet:actions/upload-pages-artifact@v5.0.1
         with:
-          path: demo/unkernel/out/site
+          path: demo/out/site
 
   deploy:
     name: Publish on GitHub Pages
