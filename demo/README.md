@@ -78,8 +78,12 @@ over a pill that fills up. Then:
 
 - **Run hello.nf**, **Show hello.nf**, **Run drs.nf** and **List TES tasks**
   type a command into the terminal; **Stop** sends Ctrl-C.
-- The panel beside the terminal has two tabs: **TES tasks** (Funnel's
-  dashboard) and **DRS objects** (what `drs-lite` serves, with a count).
+- The panel beside the terminal has three tabs: **TES tasks** (Funnel's
+  dashboard), **DRS objects** (what `drs-lite` serves, with a count) and
+  **Diagram**: the last `nextflow run`, of any workflow, drawn as it goes, with
+  its own DRS objects, tasks, states and files, and a replay (`web/live.js`).
+  What it shows comes from Nextflow's log, Funnel's TES API and `drs-lite`; it
+  is read only while the tab is open.
 - A short guide opens with the page (unless "Don't show this when the page
   opens" is ticked), and the info button opens it again. It leads with two
   buttons, **Run hello.nf** and **Run drs.nf**, which close it and run their

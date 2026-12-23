@@ -1,5 +1,6 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { showDiagram } from "./diagram.js";
+import { setUpLive } from "./live.js";
 import { startLoading } from "./loading.js";
 import { steady } from "./steady.js";
 import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
@@ -328,9 +329,10 @@ function setUpPanel() {
 
 // The terminal's text size: 15 px to start with (14 on phones), 8 to 28 with the buttons
 // (or ?font=N in the URL); the page remembers it.
-// The panel's two views: Funnel's TES tasks, and the DRS objects drs-lite serves.
+// The panel's views: Funnel's TES tasks, the DRS objects drs-lite serves, and the
+// diagram of the last run.
 function setUpPanelTabs() {
-  const tabs = [$("tab-tes"), $("tab-drs")];
+  const tabs = [$("tab-tes"), $("tab-drs"), $("tab-live")];
   const select = (tab, focus = false) => {
     for (const t of tabs) {
       const on = t === tab;
@@ -338,7 +340,7 @@ function setUpPanelTabs() {
       t.tabIndex = on ? 0 : -1;
       $(t.getAttribute("aria-controls")).hidden = !on;
     }
-    $("tasks").dataset.view = tab === tabs[1] ? "drs" : "tes";
+    $("tasks").dataset.view = tab.id.slice(4);
     localStorage.setItem("panelTab", $("tasks").dataset.view);
     document.dispatchEvent(new Event("viewchange"));
     if (focus) tab.focus();
@@ -353,10 +355,10 @@ function setUpPanelTabs() {
       }
     };
   }
-  select(localStorage.getItem("panelTab") === "drs" ? tabs[1] : tabs[0]);
+  select(tabs.find((t) => t.id === `tab-${localStorage.getItem("panelTab")}`) ?? tabs[0]);
 }
 
-// Phones show one view at a time: the terminal, or either of the panel's.
+// Phones show one view at a time: the terminal, or one of the panel's.
 function setUpViews() {
   const buttons = [...$("views").children];
   showView = (view) => {
@@ -373,9 +375,9 @@ function setUpViews() {
 }
 let showView;
 
-// Whether Funnel's tasks are on the screen.
-const tasksShown = () => $("tasks").dataset.view === "tes" &&
-  (phone.matches ? root.dataset.view === "tes" : root.dataset.panel !== "hidden");
+// Whether one of the panel's views is on the screen.
+const shown = (view) => $("tasks").dataset.view === view &&
+  (phone.matches ? root.dataset.view === view : root.dataset.panel !== "hidden");
 
 // A touch screen's keyboard: the page takes the height it leaves, and a row
 // of keys that it doesn't have shows over it.
@@ -569,8 +571,8 @@ function setUpFontSize(fit) {
 let runCommand = null; // set once the terminal takes commands
 let pending = null;
 
-function run(command) {
-  showView("terminal");
+function run(command, stay = false) {
+  if (!stay) showView("terminal");
   if (runCommand) runCommand(command);
   else {
     pending = command;
@@ -728,6 +730,7 @@ async function main() {
   setUpPanel();
   setUpPanelTabs();
   setUpViews();
+  const live = setUpLive($("live-view"), run);
   const openAbout = setUpAbout();
   const closed = closedWhile();
   if (!closed) openAbout();
@@ -835,6 +838,7 @@ async function main() {
   // One shell at a time in the terminal. When it ends (`exit` or Ctrl-D),
   // a new one starts in its place: the machine, Funnel and the files stay
   // as they are. Shells that keep ending at once stop the loop.
+  let prompts = 0; // how many times the prompt has shown
   let quickExits = 0;
   async function startShell() {
     const started = performance.now();
@@ -852,6 +856,7 @@ async function main() {
         if (PROMPT.test(raw)) atPrompt = true;
         else if (text) atPrompt = false;
         if (atPrompt) {
+          prompts++;
           prompted();
           busy();
           if (queued) {
@@ -976,7 +981,7 @@ async function main() {
   // The dashboard loads when it is first looked at, and doesn't refresh
   // itself: reload it when a task has changed, at most every 2 seconds.
   const showDashboard = () => {
-    if (!dashboard || !tasksShown()) return;
+    if (!dashboard || !shown("tes")) return;
     if (!dashboard.src) {
       dashboard.src = "tasks"; // beside this page, in the worker's scope
       $("dashboard-wait").hidden = true;
@@ -1018,6 +1023,33 @@ async function main() {
     setTimeout(pollDrs, 2000);
   };
   pollDrs();
+
+  // The diagram of the last run, while it is looked at: every second during a
+  // run, else when it comes into view, a task has changed or a command has ended.
+  let drew = null;
+  let drawing = false;
+  const drawLive = async () => {
+    const now = `${current} ${drsSeen} ${prompts}`;
+    const running = root.hasAttribute("data-busy");
+    if (drawing || !shown("live") || (!running && live.over && drew === now)) return;
+    drawing = true;
+    try {
+      const get = async (url) => (await vm.fetch(url)).json();
+      const [tasks, drs] = await Promise.all([
+        get("http://localhost:8000/v1/tasks?view=FULL"), get("http://localhost:5000/ga4gh/drs/v1/objects")]);
+      await live.update(tasks.tasks ?? [], drs.objects ?? [], async (command) => (await vm.exec("sh", ["-c", command])).stdout, () => shown("live"));
+      drew = now;
+    } catch (err) {
+      console.debug("diagram:", err); // busy; try again on the next tick
+    }
+    drawing = false;
+  };
+  setInterval(drawLive, 1000);
+  document.addEventListener("viewchange", () => {
+    drew = null;
+    drawLive();
+  });
+  drawLive();
   window.demo = { vm, term, get pty() { return pty; } };
 }
 

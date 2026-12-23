@@ -48,7 +48,7 @@
         </button>
       </div>
       <p class="hint">Then watch <span class="not-phone">the panel beside the terminal: its</span><span class="phone">the results in the</span>
-        <b>TES tasks</b> and <b>DRS objects</b> tabs.</p>
+        <b>TES tasks</b>, <b>DRS objects</b> and <b>Diagram</b> tabs.</p>
 
       <details id="how" open>
         <summary>How it works</summary>
@@ -163,6 +163,7 @@
           <button id="tab-tes" class="pane-tab" type="button" role="tab" aria-selected="true" aria-controls="tes-view">TES tasks</button>
           <button id="tab-drs" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="drs-view">
             DRS objects <span id="drs-count" class="count" hidden></span></button>
+          <button id="tab-live" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="live-view">Diagram</button>
         </div>
         <div class="pane-actions">
           <a id="dashboard-tab" class="icon-button" href="tasks" target="_blank" rel="noopener" hidden
@@ -199,6 +200,7 @@
           <tbody id="drs-body"><tr><td colspan="3">The objects appear here once the machine has started.</td></tr></tbody>
         </table>
       </div>
+      <div id="live-view" class="view" role="tabpanel" aria-labelledby="tab-live" hidden></div>
     </aside>
 
     <!-- on phones: one view at a time -->
@@ -211,6 +213,8 @@
       <button type="button" data-view="drs">
         <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg><span>DRS objects</span>
         <span id="drs-badge" class="count" hidden></span></button>
+      <button type="button" data-view="live">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#sitemap"/></svg><span>Diagram</span></button>
     </nav>
   </main>
 
