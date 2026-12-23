@@ -102,15 +102,12 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
   padding: 1.5rem; text-align: center; color: var(--term-fg);
 }
 #loading[hidden] { display: none; }
-#animation { position: absolute; inset: 3.25rem 0 0; width: 100%; height: calc(100% - 3.25rem); transition: opacity .4s; }
-#animation.done { opacity: 0; }
+#animation { position: absolute; inset: 3.25rem 0 0; width: 100%; height: calc(100% - 3.25rem); }
 #animation[hidden] { display: none; }
 #error { max-width: 34rem; }
 #error-text { margin: 0 0 .75rem; color: #ff8a80; }
 #try-again { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #try-again[hidden] { display: none; }
-#compare { position: absolute; z-index: 1; top: 3.75rem; font-size: .9rem; }
-#compare select { font: inherit; padding: .3rem .5rem; margin-left: .35rem; }
 
 /* The pill at the bottom of the terminal: it fills up as the machine loads, says
    "Ready in 3 s" for a few seconds, and later has other short messages */
@@ -350,7 +347,6 @@ dialog details p { margin: .4rem 0; }
   #terminal, :root[data-typing] #terminal { grid-area: term; position: relative; inset: auto; margin: .25rem .25rem .25rem .6rem; min-width: 0; min-height: 0; }
   #loading { grid-area: term; position: relative; }
   #animation { inset: 0; height: 100%; }
-  #compare { top: .75rem; }
   .commands {
     grid-area: commands; margin: 0; padding: .5rem .6rem; gap: .5rem; min-width: 0;
     overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;

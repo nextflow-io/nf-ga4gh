@@ -43,7 +43,7 @@ function failed(text) {
 }
 function animate() {
   $("animation").hidden = false;
-  loading = startLoading($("animation"), undefined, () => $("about").open);
+  loading = startLoading($("animation"), () => $("about").open);
 }
 
 // Fetches a file of the site and reads it, trying again if either fails.
@@ -733,15 +733,6 @@ async function main() {
   setUpPanelTabs();
   setUpViews();
   const openAbout = setUpAbout();
-  if (new URLSearchParams(location.search).has("compare")) {
-    $("about").close();
-    const { compare } = await import("./compare.js");
-    const loads = (...how) => {
-      $("toast").classList.add("loading");
-      status(...how);
-    };
-    return compare({ canvas: $("animation"), box: $("loading"), status: loads, progress, ready });
-  }
   const closed = closedWhile();
   if (!closed) openAbout();
   animate();
