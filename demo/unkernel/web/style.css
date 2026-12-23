@@ -224,11 +224,68 @@ dialog summary:hover { color: var(--link); }
 dialog details[open] > summary { margin-bottom: .4rem; }
 dialog details p { margin: .4rem 0; }
 .diagram { margin: .6rem 0 0; }
-.diagram figcaption { margin-top: .2rem; text-align: right; }
+#diagram { position: relative; }
+#diagram .hit { fill: transparent; stroke: transparent; stroke-width: 2; cursor: pointer; outline: none; }
+#diagram .hit:focus-visible { stroke: var(--blue); }
+@media (hover: hover) { #diagram .hit:hover { stroke: var(--dot); } }
 #diagram svg { display: block; width: 100%; height: auto; }
 /* the diagram's own colours follow the system; make them follow the page */
 #diagram svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
 :root:not([data-theme="light"]) #diagram svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }
+/* a step's colours: --step for lines and fills, --name for text; and the light and dark versions of the diagram's */
+[data-color="green"] { --step: #15803d; } [data-color="blue"] { --step: #2563eb; } [data-color="amber"] { --step: #b45309; }
+.callout .green { --name: #4ade80; } .callout .blue { --name: #93c5fd; } .callout .amber { --name: #fbbf24; }
+:root[data-theme="light"] .callout .green { --name: #15803d; } :root[data-theme="light"] .callout .blue { --name: #1d4ed8; } :root[data-theme="light"] .callout .amber { --name: #b45309; }
+#diagram [data-color="green"], #diagram [data-box="drs"], #diagram [data-sign="drs"] { --own: var(--green); }
+#diagram [data-color="amber"], #diagram [data-box="nextflow"], #diagram [data-sign="nextflow"] { --own: var(--amber); }
+#diagram [data-color="blue"], #diagram [data-box="tes"], #diagram [data-sign="tes"], #diagram [data-box="task"], #diagram [data-sign="task"] { --own: var(--blue); }
+/* what can be selected: an outline in its colour, and a sign on its corner */
+#diagram .card[data-box]:not([data-box="work"]) { stroke: color-mix(in srgb, var(--own) 55%, var(--card)); stroke-width: 1.75; transition: stroke .25s, stroke-width .25s; }
+#diagram .sign { stroke: var(--own); pointer-events: none; }
+#diagram .sign circle { fill: var(--card); stroke-width: 1.5; }
+#diagram .sign path { stroke-width: 1.8; stroke-linecap: round; }
+#diagram .sign.open .up { display: none; }
+/* the step under way: its arrow, its number, and the two boxes it is between */
+#diagram svg[data-color="green"] { --now: var(--green); } #diagram svg[data-color="blue"] { --now: var(--blue); } #diagram svg[data-color="amber"] { --now: var(--amber); }
+#diagram .card[data-box].on:not([data-box="work"]) { stroke: var(--now); stroke-width: 3; }
+#diagram .part[data-box] { transition: stroke-opacity .25s, stroke-width .25s, fill-opacity .25s; }
+#diagram .part[data-box].on { stroke-width: 2.5; stroke-opacity: 1; fill-opacity: .16; }
+#diagram .wire.on { stroke: var(--now); stroke-width: 2.5; }
+#diagram .head.green { stroke: var(--green); fill: none; } #diagram .head.blue { stroke: var(--blue); fill: none; } #diagram .head.amber { stroke: var(--amber); fill: none; }
+#diagram g.on > circle { stroke: var(--card); stroke-width: 1.5; }
+#diagram g.on > .small { fill: var(--text); font-weight: 600; }
+#diagram .message { stroke: var(--own); color: var(--own); }
+#diagram .message rect { fill: var(--card); stroke-width: 1.4; }
+#diagram .message text { font-size: 10px; stroke: none; }
+/* the caption, and the line to its arrow */
+.callout { position: absolute; z-index: 2; pointer-events: none; width: max-content; max-width: min(235px, 66%); padding: .4rem .6rem; border: 1.5px solid var(--step); border-radius: 9px;
+  background: var(--bg); font-size: .8rem; line-height: 1.35; box-shadow: 0 4px 14px rgb(0 0 0 / .18); opacity: 0; }
+.callout b { font-weight: 600; white-space: nowrap; color: var(--name); }
+.callout i { display: inline-block; width: 1.15rem; height: 1.15rem; line-height: 1.15rem; border-radius: 50%; text-align: center; font-size: .7rem; font-weight: 700; font-style: normal; color: #fff; background: var(--step); }
+.stem { position: absolute; z-index: 1; pointer-events: none; background: var(--step); opacity: 0; }
+/* the player: a chapter for each step, in its colour, and a handle to drag */
+#diagram-player { margin-top: .6rem; display: flex; gap: .75rem; }
+#diagram-player[hidden] { display: none; }
+#diagram-player .icon-button { flex: none; width: 2rem; height: 2rem; padding: 0; justify-content: center; border-color: transparent; color: var(--muted); }
+#diagram-back[hidden] { visibility: hidden; } /* its place is kept, so the timeline stays put */
+.timeline { position: relative; flex: 1; min-width: 0; }
+.scrubber { position: relative; padding: .75rem 0 .5rem; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; outline: none; }
+.track { display: flex; gap: 3px; height: 6px; transition: height .15s, margin .15s; }
+.track span { overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--step) 22%, var(--bg)); }
+.track i { display: block; height: 100%; background: var(--step); transform-origin: left; transform: scaleX(0); }
+.scrubber:hover .track, .scrubber.held .track { height: 8px; margin: -1px 0; }
+.handle { position: absolute; top: calc(.75rem + 3px); width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 3px solid var(--bg); border-radius: 50%; background: var(--step); box-shadow: 0 0 0 1.5px var(--step), 0 1px 5px rgb(0 0 0 / .35); transition: scale .15s; }
+.scrubber.held { cursor: grabbing; }
+.scrubber.held .handle { scale: 1.3; }
+.scrubber:focus-visible .handle { outline: 2px solid var(--accent); outline-offset: 4px; }
+.chapters { display: flex; gap: 3px; }
+.chapters button { min-width: 0; justify-content: center; gap: .35rem; padding: .15rem 0 .25rem; border: 0; font-size: .8rem; color: var(--muted); }
+.chapters b { width: 1.25rem; height: 1.25rem; line-height: 1.25rem; border-radius: 50%; font-size: .72rem; background: color-mix(in srgb, var(--step) 22%, var(--bg)); }
+.chapters [aria-current] { color: inherit; font-weight: 600; }
+.chapters [aria-current] b { background: var(--step); color: #fff; }
+.announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (hover: hover) { .chapters button:hover, #diagram-player .icon-button:hover { background: var(--line); color: inherit; } }
+@media (max-width: 560px) { #diagram-player { gap: .4rem; } .chapters button { flex-direction: column; gap: .15rem; font-size: .66rem; } }
 .dialog-foot {
   display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; justify-content: space-between;
   margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--line); font-size: .85rem;

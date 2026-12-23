@@ -37,7 +37,7 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `versions.mjs` | Reads the Nextflow, Funnel and nf-ga4gh versions from `assets/`, and the commit being built, for the page's About dialog (`node versions.mjs` prints them) |
 | `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`) |
 | `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
-| `architecture.py` | Draws `architecture.svg`, the diagram above (`python3 architecture.py > architecture.svg`) |
+| `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES and DRS settings in the machine's Nextflow config |
@@ -83,8 +83,9 @@ downloads, the terminal is greyed out under the progress. Then:
   buttons, **Run hello.nf** and **Run drs.nf**, which close it and run their
   command, at once or as soon as the machine has started. **More to try**
   (the APIs by hand, `vi`, `tmux`) and **How it works** (with
-  `architecture.svg`, inlined so it follows the page's theme) are folded
-  away. Esc or a click outside it closes it.
+  the diagram above, in which selecting a part expands it: `web/diagram.js`;
+  and a tour of the run on it, step by step, with a timeline: `web/tour.js`)
+  are folded away. Esc or a click outside it closes it.
 - Commands from the buttons and the guide are typed only at the shell's
   prompt: one clicked while another runs waits for it to finish.
 - `exit` or Ctrl-D starts a new shell in the same terminal; the machine,

@@ -1,4 +1,5 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
+import { showDiagram } from "./diagram.js";
 import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
@@ -581,12 +582,7 @@ function setUpAbout() {
     const box = $("diagram");
     if (!$("how").open || box.childElementCount) return;
     try {
-      const res = await fetch("architecture.svg");
-      if (!res.ok) throw new Error(res.statusText);
-      box.innerHTML = await res.text();
-      const svg = box.querySelector("svg");
-      svg.removeAttribute("width");
-      svg.removeAttribute("height");
+      await showDiagram(box, $("diagram-player"), $("diagram-back"));
     } catch {
       box.textContent = "The diagram could not be loaded.";
     }
