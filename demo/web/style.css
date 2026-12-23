@@ -94,47 +94,42 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 @container (max-width: 460px) { .bar h1 { display: none; } }
 }
 
-/* Greyed out until the machine has started */
-#terminal.waiting { filter: grayscale(1); pointer-events: none; }
+/* Until the machine has started: an animation (loading.js), then the terminal */
+#terminal { transition: opacity .5s; }
+#terminal.waiting { opacity: 0; pointer-events: none; }
 #loading {
   position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
-  padding: 1.5rem; text-align: center; color: var(--term-fg); background: rgb(128 128 128 / .2);
+  padding: 1.5rem; text-align: center; color: var(--term-fg);
 }
 #loading[hidden] { display: none; }
+#animation { position: absolute; inset: 3.25rem 0 0; width: 100%; height: calc(100% - 3.25rem); transition: opacity .4s; }
+#animation.done { opacity: 0; }
+#animation[hidden] { display: none; }
 #error { max-width: 34rem; }
 #error-text { margin: 0 0 .75rem; color: #ff8a80; }
-/* one bar that fills up and stays, in the pill and in the guide */
-progress { display: block; width: 100%; height: .4rem; border: 0; border-radius: 1rem; overflow: hidden; -webkit-appearance: none; appearance: none; background: var(--line); }
-progress::-webkit-progress-bar { background: var(--line); }
-progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; transition: width .3s; }
-progress::-moz-progress-bar { background: var(--accent); border-radius: 1rem; }
 #try-again { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #try-again[hidden] { display: none; }
-#about-load { margin: .9rem 0 0; }
-#about-load p { margin: 0 0 .35rem; min-height: 1.5em; font-variant-numeric: tabular-nums; }
-#about-load.error p { color: #c62828; }
-:root:not([data-theme="light"]) #about-load.error p { color: #ff8a80; }
+#compare { position: absolute; z-index: 1; top: 3.75rem; font-size: .9rem; }
+#compare select { font: inherit; padding: .3rem .5rem; margin-left: .35rem; }
 
-/* The pill at the bottom of the terminal: how far the machine has got, then
-   "Ready in 3 s" for a few seconds, and other short messages */
+/* The pill at the bottom of the terminal: it fills up as the machine loads, says
+   "Ready in 3 s" for a few seconds, and later has other short messages */
 #toast {
-  position: absolute; z-index: 2; left: 50%; bottom: 1rem; transform: translateX(-50%);
-  margin: 0; padding: .45rem .9rem; border-radius: 1.2rem; font-size: .85rem; text-align: center;
+  position: absolute; z-index: 2; left: 50%; bottom: 1rem; transform: translateX(-50%); overflow: hidden;
+  padding: .45rem .9rem; border-radius: 1.2rem; font-size: .85rem; text-align: center;
   width: max-content; max-width: calc(100% - 2rem);
   background: var(--accent); color: var(--accent-fg); box-shadow: 0 4px 16px rgb(0 0 0 / .3);
   transition: opacity .4s;
 }
-#toast p { margin: 0; }
+#toast[hidden], #toast:not(.loading) progress { display: none; }
 #toast.fading { opacity: 0; }
-#toast:not(.loading) progress, #toast [hidden] { display: none; }
-#toast.loading {
-  width: 21rem; padding: .6rem 1.1rem .75rem; border-radius: 1rem; font-variant-numeric: tabular-nums;
-  background: var(--bg); color: var(--fg); border: 1px solid var(--line);
-}
-#toast.loading progress { margin-top: .4rem; }
-#toast-next { margin-top: .4rem !important; color: var(--muted); }
-/* the guide over it says the same */
-body:has(#about[open]) #toast { visibility: hidden; }
+#toast p { position: relative; margin: 0; }
+#toast.loading { width: 21rem; font-variant-numeric: tabular-nums; }
+#toast progress { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; -webkit-appearance: none; appearance: none; background: var(--unfilled); }
+#toast { --unfilled: color-mix(in srgb, var(--accent) 45%, #fff); }
+#toast progress::-webkit-progress-bar { background: var(--unfilled); }
+#toast progress::-webkit-progress-value { background: var(--accent); transition: width .3s; }
+#toast progress::-moz-progress-bar { background: var(--accent); }
 
 /* The splitter: drag it, or use the arrow keys, to resize the panel */
 #splitter { cursor: col-resize; background: var(--line); touch-action: none; }
@@ -208,7 +203,7 @@ dialog h3 + .hint { margin: 0 0 .4rem; font-size: .85rem; }
 dialog ul { margin: 0; padding-left: 1.2rem; }
 dialog li { margin: .35rem 0; }
 dialog .hint { font-size: .85rem; }
-.skip { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: center; margin: -.5rem 0 .75rem; font-size: .85rem; color: var(--muted); }
+.skip { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: center; margin: .6rem 0 0; font-size: .85rem; }
 .skip label { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
 .skip input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
 .skip .hint { display: inline-flex; align-items: center; gap: .25rem; }
@@ -353,7 +348,9 @@ dialog details p { margin: .4rem 0; }
   .tools { grid-area: tools; padding: .15rem .25rem; gap: 0; }
   .bar .tools button { width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center; border-color: transparent; }
   #terminal, :root[data-typing] #terminal { grid-area: term; position: relative; inset: auto; margin: .25rem .25rem .25rem .6rem; min-width: 0; min-height: 0; }
-  #loading { grid-area: term; position: static; }
+  #loading { grid-area: term; position: relative; }
+  #animation { inset: 0; height: 100%; }
+  #compare { top: .75rem; }
   .commands {
     grid-area: commands; margin: 0; padding: .5rem .6rem; gap: .5rem; min-width: 0;
     overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
@@ -365,7 +362,7 @@ dialog details p { margin: .4rem 0; }
   /* Stop takes the place of Run hello.nf while a command runs */
   :root:not([data-busy]) #stop, :root[data-busy] #run-hello { display: none; }
   .bar .commands #stop { order: -1; border-color: #e5484d; }
-  #toast, #toast.loading { bottom: 4.6rem; border-radius: .9rem; }
+  #toast { bottom: 4.6rem; border-radius: .9rem; }
 
   /* the keyboard takes most of the screen: only the terminal and its keys */
   :root[data-typing] .bar, :root[data-typing] #views { display: none; }
@@ -396,6 +393,7 @@ dialog details p { margin: .4rem 0; }
   dialog summary { padding: .35rem 0; }
   .skip .hint { display: none; }
   .skip label { min-height: 2.25rem; }
+  .skip { margin-top: .2rem; }
 }
 /* larger phones: from 500 px or so, Funnel's dashboard opens its menu over its tasks */
 @media (min-width: 396px) and (max-width: 500px) {

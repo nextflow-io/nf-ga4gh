@@ -27,19 +27,14 @@
           <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
       </form>
       <h2 id="about-title" tabindex="-1" autofocus>nf-ga4gh in your browser</h2>
-      <p class="skip">
-        <label><input type="checkbox" id="about-skip"> Don't show this when the page opens</label>
-        <span class="hint">The <svg class="icon" aria-label="info"><use href="icons.svg#info-circle"/></svg> button opens it again.</span>
-      </p>
       <p class="lead">
         A small Linux machine running in this tab, with Nextflow, the nf-ga4gh plugin,
         a TES server and a DRS server. Nothing you do here leaves the tab.
       </p>
-
-      <div id="about-load">
-        <p id="about-status" class="hint" role="status"><span>Getting ready…</span> <span aria-hidden="true"></span></p>
-        <progress id="about-progress" max="1" value="0" aria-label="Loading the machine"></progress>
-      </div>
+      <p class="skip">
+        <label><input type="checkbox" id="about-skip"> Don't show this when the page opens</label>
+        <span class="hint">The <svg class="icon" aria-label="info"><use href="icons.svg#info-circle"/></svg> button opens it again.</span>
+      </p>
 
       <h3>Start here</h3>
       <div class="starts">
@@ -131,8 +126,9 @@
 
       <div id="terminal" class="waiting"></div>
 
-      <!-- greys out the terminal until the machine has started; and what went wrong, if it didn't -->
+      <!-- over the terminal until the machine has started: an animation, or what went wrong -->
       <div id="loading">
+        <canvas id="animation" aria-hidden="true"></canvas>
         <div id="error" role="alert" hidden>
           <p id="error-text"></p>
           <button id="try-again" class="primary" type="button" hidden>Try again</button>
@@ -153,9 +149,8 @@
 
       <!-- how far the machine has got, and later, short messages -->
       <div id="toast" class="loading">
-        <p id="toast-text" role="status"><span>Getting ready…</span> <span aria-hidden="true"></span></p>
         <progress id="progress" max="1" value="0" aria-label="Loading the machine"></progress>
-        <p id="toast-next" hidden></p>
+        <p id="toast-text" role="status"><span>Getting ready…</span> <span aria-hidden="true"></span></p>
       </div>
     </section>
 

@@ -72,8 +72,9 @@ error from `fetch-assets.sh` (such as Gradle's) is the one to fix.
 
 The page fills the window: the terminal on the left, Funnel's dashboard on
 the right, and the controls over the top of the terminal. While the machine
-downloads and starts, the terminal is greyed out, and a pill at the bottom of
-it shows how far it has got, with one bar for all of it. Then:
+downloads and starts, an animation has the terminal's place (`web/loading.js`;
+`?compare` in the URL plays them all, to choose from), over a pill that fills
+up. Then:
 
 - **Run hello.nf**, **Show hello.nf**, **Run drs.nf** and **List TES tasks**
   type a command into the terminal; **Stop** sends Ctrl-C.
@@ -92,7 +93,7 @@ it shows how far it has got, with one bar for all of it. Then:
   Funnel and the files stay as they are. If shells keep ending as they
   start, the page stops and waits for Enter.
 - The A− and A+ buttons change the terminal's text size, from 15 px to
-  start with (10 to 28; `?font=18` sets it from the URL).
+  start with, 14 on phones (8 to 28; `?font=18` sets it from the URL).
 - The sun and moon button switches between the dark theme (the default) and
   a light one after the Seqera site: its colours and shapes, but no logos and
   no web fonts. `?theme=light` (or `dark`) picks one from the URL.

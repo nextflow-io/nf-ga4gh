@@ -1,5 +1,6 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { showDiagram } from "./diagram.js";
+import { startLoading } from "./loading.js";
 import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
@@ -14,29 +15,35 @@ const touch = matchMedia("(pointer: coarse)");
 // page, so there only a tap on the terminal does it.
 const focusTerminal = () => touch.matches || term?.focus();
 
-// How far the machine has got: in the pill at the bottom of the terminal, and in
-// the guide, which may be over it. Each keeps its size, so nothing around it
-// moves. Screen readers get the stage, not each change of the detail.
+// How far the machine has got: the pill at the bottom of the terminal fills up,
+// and the animation over it comes together. Screen readers get the stage, not
+// each change of the detail.
+let loading = null; // the animation, until the machine has started
 function status(stage, detail = "") {
   $("error").hidden = true;
   $("toast").hidden = false;
-  $("about-load").classList.remove("error");
-  for (const line of [$("toast-text"), $("about-status")]) {
-    if (line.children[0].textContent !== stage) line.children[0].textContent = stage;
-    line.children[1].textContent = detail;
-  }
+  if (pending) [stage, detail] = [`Up next: ${pending}`, ""];
+  const [first, second] = $("toast-text").children;
+  if (first.textContent !== stage) first.textContent = stage;
+  second.textContent = detail;
 }
-// One bar for all of it, which stays full once the machine is ready.
 function progress(fraction) {
-  for (const bar of [$("progress"), $("about-progress")]) bar.value = fraction;
+  $("progress").value = fraction;
+  loading?.progress(fraction);
 }
-// What went wrong has the middle of the terminal, and as much room as it needs.
+// What went wrong has the terminal to itself, and as much room as it needs.
 function failed(text) {
-  status(text);
+  loading?.stop();
+  loading = null;
+  $("animation").hidden = true;
   $("toast").hidden = true;
-  $("about-load").classList.add("error");
+  $("about").close(); // it would be over the message
   $("error-text").textContent = text;
   $("error").hidden = false;
+}
+function animate() {
+  $("animation").hidden = false;
+  loading = startLoading($("animation"), undefined, () => $("about").open);
 }
 
 // Fetches a file of the site and reads it, trying again if either fails.
@@ -324,7 +331,7 @@ function setUpPanel() {
   });
 }
 
-// The terminal's text size: 15 px to start with (12 on phones), 8 to 28 with the buttons
+// The terminal's text size: 15 px to start with (14 on phones), 8 to 28 with the buttons
 // (or ?font=N in the URL); the page remembers it.
 // The panel's two views: Funnel's TES tasks, and the DRS objects drs-lite serves.
 function setUpPanelTabs() {
@@ -486,6 +493,7 @@ async function askToTryAgain(what) {
   button.hidden = false;
   await new Promise((resolve) => (button.onclick = resolve));
   button.hidden = true;
+  animate();
   status("Getting ready…");
 }
 
@@ -528,7 +536,7 @@ function showDrsObjects(objects) {
   drsSeen = now;
 }
 
-const FONT = { default: phone.matches ? 12 : 15, min: 8, max: 28 };
+const FONT = { default: phone.matches ? 14 : 15, min: 8, max: 28 };
 
 function fontSize() {
   const asked = Number(new URLSearchParams(location.search).get("font") || localStorage.getItem("fontSize"));
@@ -571,8 +579,7 @@ function run(command) {
   if (runCommand) runCommand(command);
   else {
     pending = command;
-    $("toast-next").textContent = `Next: ${command}`;
-    $("toast-next").hidden = false;
+    status();
   }
 }
 
@@ -619,13 +626,18 @@ function setUpAbout() {
   return () => (shown ? drawDiagram() : open());
 }
 
+const ready = (seconds) => toast(`Ready in ${seconds} s. Try “Run hello.nf” or “Run drs.nf”.`);
+
 function toast(text, seconds = 6) {
   const el = $("toast");
+  el.classList.remove("loading");
   $("toast-text").children[0].textContent = text;
   $("toast-text").children[1].textContent = "";
   el.hidden = false;
   el.classList.remove("fading");
   clearTimeout(toast.timer);
+  // under the guide it waits to be seen
+  if ($("about").open) return $("about").addEventListener("close", () => el.hidden || toast(text, seconds), { once: true });
   toast.timer = setTimeout(() => {
     el.classList.add("fading");
     toast.timer = setTimeout(() => (el.hidden = true), 400);
@@ -721,12 +733,22 @@ async function main() {
   setUpPanelTabs();
   setUpViews();
   const openAbout = setUpAbout();
+  if (new URLSearchParams(location.search).has("compare")) {
+    $("about").close();
+    const { compare } = await import("./compare.js");
+    const loads = (...how) => {
+      $("toast").classList.add("loading");
+      status(...how);
+    };
+    return compare({ canvas: $("animation"), box: $("loading"), status: loads, progress, ready });
+  }
   const closed = closedWhile();
   if (!closed) openAbout();
+  animate();
   const worker = startWorker();
   const dashboardReady = setUpDashboard(worker);
 
-  // The terminal shows at once, greyed out, with how far the machine has got under it.
+  // The terminal shows once the machine has started; until then, the animation does.
   term = new Terminal({ fontSize: fontSize(), cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme() });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -897,10 +919,9 @@ async function main() {
   term.options.cursorBlink = true;
   for (const id of ["run-hello", "run-drs", "show-hello", "list-tasks", "stop"]) $(id).disabled = false;
   progress(1);
-  status(`Ready in ${seconds} s`);
-  $("toast").classList.remove("loading");
-  $("toast-next").hidden = true;
-  if (!pending) toast(`Ready in ${seconds} s. Try “Run hello.nf” or “Run drs.nf”.`);
+  loading?.stop();
+  loading = null;
+  if (!pending) ready(seconds);
   focusTerminal();
 
   function type(line) {
