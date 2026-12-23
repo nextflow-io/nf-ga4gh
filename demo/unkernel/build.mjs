@@ -82,7 +82,9 @@ await start(await fetchDistro("alpine"), 2048); // room for the packages and wha
 async function sh(name, script, user = "root") {
   const t = Date.now();
   const r = await vm.exec("sh", ["-ec", script], { user, timeout: 1_800_000 });
-  const lines = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").slice(-12).join("\n    ");
+  // without Java's notes on its class archive, which would hide an error above them
+  const lines = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").filter((l) => !l.includes("[warning][cds]"))
+    .slice(r.exitCode ? -60 : -12).join("\n    ");
   console.log(`[${name}] ${secs(t)}${lines ? "\n    " + lines : ""}`);
   if (r.exitCode !== 0) throw new Error(`${name} failed with exit code ${r.exitCode}`);
   return r;
@@ -149,7 +151,7 @@ cp /host/nextflow-java-args /opt/nextflow/java-args
 cp /host/funnel.yaml /opt/demo/
 cd /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} && unzip -q /host/nf-ga4gh.zip
 # the TES settings apply to every run, so \`nextflow run hello.nf\` is enough
-cp /host/tes.config /opt/nextflow/home/config
+sed "s/PLUGIN_VERSION/${pluginVersion}/" /host/tes.config > /opt/nextflow/home/config
 # the visitor's account owns Nextflow's home and CDS archive, which runs update
 chown -R user:user /opt/nextflow
 install -o user -g user -m 644 /host/hello.nf /host/drs.nf /home/user/
