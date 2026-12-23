@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 732" width="800" height="732" role="img" aria-labelledby="title desc">
-  <title id="title">How the nf-ga4gh browser demo fits together</title>
-  <desc id="desc">The demo page runs unkernel.wasm, Linux on an emulated aarch64 CPU in WebAssembly, restored from a snapshot of about 94 MiB in which a Nextflow JVM with the nf-ga4gh plugin, the Funnel TES server and the drs-lite DRS server are already running. Typing nextflow run in the page's terminal hands the run to the warm JVM over fifos; nf-ga4gh submits each task to Funnel over the TES API on port 8000; Funnel runs the tasks with nocontainer, and their output returns to the terminal. For drs:// inputs, nf-ga4gh asks drs-lite on port 5000, which serves the files under ~/drs as DRS objects. The page's panel shows Funnel's tasks and drs-lite's objects. Nothing leaves the browser tab.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 620" width="800" height="620" role="img" aria-labelledby="title desc">
+  <title id="title">How the demo runs a workflow over the GA4GH TES and DRS APIs</title>
+  <desc id="desc">Nextflow runs drs.nf with the nf-ga4gh plugin. 1: the plugin's DRS client asks drs-lite, a GA4GH DRS server on port 5000, for the object behind a drs:// input. 2: it reads the file from the object's access URL, and Nextflow copies it into the task's work directory. 3: the plugin's TES client posts the task to Funnel, a GA4GH TES server on port 8000. 4: Funnel runs it with nocontainer; it reads sequences.fa and writes sequences.gc.tsv in the work directory. 5: the plugin asks Funnel for the task until it is done. 6: Nextflow publishes the result to ~/drs/results, a folder that drs-lite serves, so it is a DRS object too. All of it runs in a browser tab, in unkernel.wasm: Alpine Linux on an emulated aarch64 CPU, restored from a snapshot of about 51 MiB.</desc>
   <style>
     svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
     @media (prefers-color-scheme: dark) { svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; } }
@@ -8,6 +8,10 @@
     .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
     .tag { font-size: 10.5px; font-weight: 600; letter-spacing: 1.2px; }
     .title { font-size: 17px; font-weight: 600; }
+    .name { font-size: 15px; font-weight: 600; }
+    .num { font-size: 10.5px; font-weight: 700; fill: var(--card); }
+    .muted { fill: var(--muted); }
+    .dashed { stroke-dasharray: 5 4; }
     .sub { font-size: 13px; fill: var(--muted); }
     .small { font-size: 11.5px; fill: var(--muted); }
     .card { fill: var(--card); stroke: var(--stroke); stroke-width: 1; }
@@ -17,11 +21,9 @@
     .head { stroke: var(--line); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
     .shadow { flood-color: #0f172a; flood-opacity: var(--shadow); }
     .mod1 { stop-color: var(--mod1); } .mod2 { stop-color: var(--mod2); }
-    .badge { stroke-width: 1; fill-opacity: 0.12; stroke-opacity: 0.45; }
-    .badge-text { font-size: 11.5px; font-weight: 600; }
-    text.green { fill: var(--green); } rect.green { fill: var(--green); stroke: var(--green); }
-    text.amber { fill: var(--amber); } rect.amber { fill: var(--amber); stroke: var(--amber); }
-    text.blue { fill: var(--blue); } rect.blue { fill: var(--blue); stroke: var(--blue); }
+    .green { fill: var(--green); } .amber { fill: var(--amber); } .blue { fill: var(--blue); }
+    .part { fill-opacity: 0.08; stroke-width: 1; stroke-opacity: 0.45; }
+    .part.green { stroke: var(--green); } .part.blue { stroke: var(--blue); }
     .dot { fill: var(--dot); }
     @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
   </style>
@@ -37,89 +39,98 @@
     </marker>
   </defs>
   <!-- Browser tab -->
-  <rect class="card" x="40" y="20" width="720" height="104" rx="14" filter="url(#shadow)"/>
-  <text class="tag blue" x="400.0" y="48" text-anchor="middle">YOUR BROWSER TAB</text>
-  <text class="title" x="400.0" y="72" text-anchor="middle">The demo page</text>
-  <rect class="pill" x="79.2" y="86" width="136.5" height="26" rx="13.0"/>
-  <text class="small" x="147.5" y="103" text-anchor="middle">xterm.js terminal</text>
-  <rect class="pill" x="223.8" y="86" width="188.5" height="26" rx="13.0"/>
-  <text class="small" x="318.0" y="103" text-anchor="middle">TES tasks and DRS objects</text>
-  <rect class="pill" x="420.2" y="86" width="227.5" height="26" rx="13.0"/>
-  <text class="small" x="534.0" y="103" text-anchor="middle">snapshot decoded in Web Workers</text>
-  <rect class="pill" x="655.8" y="86" width="65.0" height="26" rx="13.0"/>
-  <text class="small" x="688.2" y="103" text-anchor="middle">themes</text>
+  <rect class="card" x="16" y="16" width="768" height="588" rx="18" filter="url(#shadow)"/>
+  <text class="tag muted" x="40" y="47">YOUR BROWSER TAB</text>
+  <rect class="pill" x="664.5" y="32" width="95.5" height="22" rx="11"/>
+  <text class="small" x="712.25" y="47" text-anchor="middle">DRS objects</text>
+  <rect class="pill" x="574" y="32" width="82.5" height="22" rx="11"/>
+  <text class="small" x="615.25" y="47" text-anchor="middle">TES tasks</text>
+  <rect class="pill" x="490" y="32" width="76" height="22" rx="11"/>
+  <text class="small" x="528" y="47" text-anchor="middle">Terminal</text>
 
   <!-- unkernel.wasm: Linux and an aarch64 CPU in WebAssembly -->
-  <rect class="module" x="40" y="164" width="720" height="408" rx="16"/>
-  <text class="title mono" x="64" y="198" font-size="16">unkernel.wasm</text>
-  <text class="sub" x="736" y="198" text-anchor="end">Alpine Linux on an emulated aarch64 CPU</text>
-  <rect class="card" x="64" y="222" width="188" height="176" rx="12" filter="url(#shadow)"/>
-  <text class="tag green" x="84" y="250">TERMINAL</text>
-  <text class="title mono" x="84" y="274" font-size="15">nextflow run</text>
-  <text class="sub" x="84" y="300">bash in a pty</text>
-  <text class="sub" x="84" y="320">a small client hands</text>
-  <text class="sub" x="84" y="340">the run to the JVM</text>
-  <text class="sub" x="84" y="360">over fifos</text>
-  <rect class="card" x="306" y="222" width="188" height="176" rx="12" filter="url(#shadow)"/>
-  <text class="tag amber" x="326" y="250">WARM JVM</text>
-  <rect class="badge amber" x="422" y="235" width="56" height="22" rx="11"/>
-  <text class="badge-text amber" x="450.0" y="250" text-anchor="middle">warm</text>
-  <text class="title" x="326" y="274" font-size="15">Nextflow</text>
-  <text class="sub" x="326" y="300">+ the nf-ga4gh plugin</text>
-  <text class="sub" x="326" y="320">kept in the snapshot</text>
-  <text class="sub" x="326" y="340">plugin loaded once</text>
-  <text class="sub" x="326" y="360">submits TES tasks</text>
-  <rect class="card" x="548" y="222" width="188" height="176" rx="12" filter="url(#shadow)"/>
-  <text class="tag blue" x="568" y="250">TES SERVER</text>
-  <text class="title" x="568" y="274" font-size="15">Funnel</text>
-  <text class="sub" x="568" y="300">slim build</text>
-  <text class="sub" x="568" y="320">local backend, BoltDB</text>
-  <text class="sub" x="568" y="340">runs each task with</text>
-  <text class="sub" x="568" y="360">nocontainer</text>
-  <path class="wire" d="M254,286 L302,286" marker-end="url(#arrow)"/>
-  <text class="small" x="279.0" y="278" text-anchor="middle">fifo</text>
-  <path class="wire" d="M496,286 L544,286" marker-end="url(#arrow)"/>
-  <text class="small" x="521.0" y="278" text-anchor="middle">TES</text>
-  <text class="small" x="521.0" y="302" text-anchor="middle">:8000</text>
-  <path class="wire" d="M400.0,400 L400.0,420" marker-end="url(#arrow)"/>
-  <text class="small" x="408.0" y="415">drs:// :5000</text>
-  <rect class="card" x="306" y="424" width="188" height="44" rx="10"/>
-  <text class="tag blue" x="322" y="451">DRS</text>
-  <text class="small mono" x="358" y="451">drs-lite, ~/drs</text>
-  <path class="wire" d="M642.0,400 L642.0,480" marker-end="url(#arrow)"/>
-  <rect class="card" x="306" y="484" width="430" height="44" rx="10"/>
-  <text class="tag green" x="326" y="511">TASKS</text>
-  <text class="small mono" x="386" y="511">SAY (1), SAY (2): bash .command.run, no container</text>
-  <rect class="card" x="64" y="484" width="188" height="44" rx="10"/>
-  <text class="small mono" x="84" y="511">hello wasm, hello linux</text>
-  <path class="wire" d="M302,506 L256,506" marker-end="url(#arrow)"/>
-  <path class="wire" d="M158.0,126 L158.0,218" marker-end="url(#arrow)"/>
-  <rect class="pill" x="98.2" y="133" width="119.5" height="22" rx="11"/>
-  <text class="small" x="158.0" y="148" text-anchor="middle">keys and output</text>
-  <path class="wire" d="M642.0,126 L642.0,218" marker-end="url(#arrow)"/>
-  <rect class="pill" x="588.8" y="133" width="106.5" height="22" rx="11"/>
-  <text class="small" x="642.0" y="148" text-anchor="middle">GET /v1/tasks</text>
+  <rect class="module" x="40" y="68" width="720" height="488" rx="16"/>
+  <text class="name mono" x="64" y="100">unkernel.wasm</text>
+  <text class="sub" x="736" y="100" text-anchor="end">Alpine Linux on an emulated aarch64 CPU</text>
+  <text class="small" x="400" y="584" text-anchor="middle">Restored from a snapshot of about 51 MiB, with all of this already running. Nothing leaves the tab.</text>
 
-  <!-- The snapshot -->
-  <path class="wire" d="M400,608 L400,576" marker-end="url(#arrow)"/>
-  <rect class="pill" x="346.8" y="581.0" width="106.5" height="22" rx="11"/>
-  <text class="small" x="400.0" y="596.0" text-anchor="middle">restored from</text>
-  <rect class="card" x="40" y="612" width="720" height="100" rx="14" filter="url(#shadow)"/>
-  <text class="tag blue" x="400.0" y="640" text-anchor="middle">SNAPSHOT</text>
-  <text class="title" x="400.0" y="664" text-anchor="middle" font-size="15">demo.snap.zst: the whole machine, already running</text>
-  <rect class="pill" x="82.5" y="676" width="104.0" height="26" rx="13.0"/>
-  <text class="small" x="134.5" y="693" text-anchor="middle">about 94 MiB</text>
-  <rect class="pill" x="194.5" y="676" width="162.5" height="26" rx="13.0"/>
-  <text class="small" x="275.8" y="693" text-anchor="middle">restores in about 2 s</text>
-  <rect class="pill" x="365.0" y="676" width="175.5" height="26" rx="13.0"/>
-  <text class="small" x="452.8" y="693" text-anchor="middle">servers and JVM running</text>
-  <rect class="pill" x="548.5" y="676" width="169.0" height="26" rx="13.0"/>
-  <text class="small" x="633.0" y="693" text-anchor="middle">nothing leaves the tab</text>
+  <!-- Nextflow -->
+  <rect class="card" x="64" y="120" width="216" height="280" rx="12" filter="url(#shadow)"/>
+  <text class="tag amber" x="82" y="147">WORKFLOW</text>
+  <text class="title" x="82" y="170">Nextflow</text>
+  <text class="small mono" x="262" y="170" text-anchor="end">run drs.nf</text>
+  <rect class="part green" x="76" y="186" width="192" height="78" rx="9"/>
+  <text class="name" x="90" y="212">DRS client</text>
+  <text class="small mono" x="256" y="212" text-anchor="end">nf-ga4gh</text>
+  <text class="sub" x="90" y="234">turns drs:// inputs</text>
+  <text class="sub" x="90" y="252">into files</text>
+  <rect class="part blue" x="76" y="304" width="192" height="84" rx="9"/>
+  <text class="name" x="90" y="330">TES client</text>
+  <text class="small mono" x="256" y="330" text-anchor="end">nf-ga4gh</text>
+  <text class="sub" x="90" y="352">turns each process</text>
+  <text class="sub" x="90" y="370">into a TES task</text>
+
+  <!-- The servers -->
+  <rect class="card" x="520" y="120" width="216" height="172" rx="12" filter="url(#shadow)"/>
+  <text class="tag green" x="538" y="147">GA4GH DRS SERVER</text>
+  <text class="title" x="538" y="170">drs-lite</text>
+  <text class="small mono" x="718" y="170" text-anchor="end">:5000</text>
+  <text class="small" x="538" y="194">each file in ~/drs is an object</text>
+  <rect class="pill" x="532" y="208" width="192" height="72" rx="9"/>
+  <text class="small mono" x="546" y="229">inputs/sequences.fa</text>
+  <text class="small mono" x="546" y="248">results/</text>
+  <text class="small mono" x="560" y="267">sequences.gc.tsv</text>
+  <rect class="card" x="520" y="304" width="216" height="96" rx="12" filter="url(#shadow)"/>
+  <text class="tag blue" x="538" y="331">GA4GH TES SERVER</text>
+  <text class="title" x="538" y="354">Funnel</text>
+  <text class="small mono" x="718" y="354" text-anchor="end">:8000</text>
+  <text class="small" x="538" y="378">queues the task and runs it</text>
+
+  <!-- The task -->
+  <rect class="card" x="520" y="446" width="216" height="86" rx="12" filter="url(#shadow)"/>
+  <text class="tag blue" x="538" y="473">TASK</text>
+  <text class="name mono" x="538" y="496">GC_CONTENT</text>
+  <text class="small" x="538" y="516">awk, over the sequences</text>
+  <rect class="card" x="64" y="446" width="408" height="86" rx="12" filter="url(#shadow)"/>
+  <text class="tag amber" x="82" y="473">WORK DIRECTORY</text>
+  <text class="small mono" x="82" y="496">sequences.fa</text>
+  <text class="small" x="82" y="516">copied in by Nextflow</text>
+  <text class="small mono" x="278" y="496">sequences.gc.tsv</text>
+  <text class="small" x="278" y="516">written by the task</text>
+
+  <!-- The steps -->
+  <path class="wire" d="M284,212 L516,212" marker-end="url(#arrow)"/>
+  <circle class="green" cx="300" cy="199" r="8"/>
+  <text class="num" x="300" y="202.8" text-anchor="middle">1</text>
+  <text class="small mono" x="314" y="203">GET /ga4gh/drs/v1/objects/…</text>
+  <path class="wire" d="M516,244 L284,244" marker-end="url(#arrow)"/>
+  <circle class="green" cx="300" cy="231" r="8"/>
+  <text class="num" x="300" y="234.8" text-anchor="middle">2</text>
+  <text class="small" x="314" y="235">the file, from its access URL</text>
+  <path class="wire" d="M284,340 L516,340" marker-end="url(#arrow)"/>
+  <circle class="blue" cx="300" cy="327" r="8"/>
+  <text class="num" x="300" y="330.8" text-anchor="middle">3</text>
+  <text class="small mono" x="314" y="331">POST /v1/tasks</text>
+  <path class="wire" d="M628,402 L628,442" marker-end="url(#arrow)"/>
+  <circle class="blue" cx="646.0" cy="422" r="8"/>
+  <text class="num" x="646" y="425.8" text-anchor="middle">4</text>
+  <text class="small" x="660" y="426">nocontainer</text>
+  <path class="wire" d="M284,372 L516,372" marker-end="url(#arrow)"/>
+  <circle class="blue" cx="300" cy="359" r="8"/>
+  <text class="num" x="300" y="362.8" text-anchor="middle">5</text>
+  <text class="small mono" x="314" y="363">GET /v1/tasks/… until done</text>
+  <path class="wire dashed" d="M284,282 L516,282" marker-end="url(#arrow)"/>
+  <circle class="amber" cx="300" cy="269" r="8"/>
+  <text class="num" x="300" y="272.8" text-anchor="middle">6</text>
+  <text class="small" x="314" y="273">publishDir, into ~/drs/results</text>
+  <path class="wire" d="M172,404 L172,442" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="wire" d="M476,489 L516,489" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
 
   <!-- flow -->
-  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M158.0,126 L158.0,222" keyPoints="0;0;1;1" keyTimes="0;0.0;0.1;1" calcMode="linear" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.0;0.1" calcMode="discrete" dur="6s" repeatCount="indefinite"/></g>
-  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M252,286 L306,286" keyPoints="0;0;1;1" keyTimes="0;0.12;0.25;1" calcMode="linear" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.12;0.25" calcMode="discrete" dur="6s" repeatCount="indefinite"/></g>
-  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M494,286 L548,286" keyPoints="0;0;1;1" keyTimes="0;0.28;0.42;1" calcMode="linear" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.28;0.42" calcMode="discrete" dur="6s" repeatCount="indefinite"/></g>
-  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M642.0,398 L642.0,484" keyPoints="0;0;1;1" keyTimes="0;0.45;0.55;1" calcMode="linear" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.45;0.55" calcMode="discrete" dur="6s" repeatCount="indefinite"/></g>
-  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M306,506 L252,506" keyPoints="0;0;1;1" keyTimes="0;0.6;0.72;1" calcMode="linear" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.6;0.72" calcMode="discrete" dur="6s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M284,212 L516,212" keyPoints="0;0;1;1" keyTimes="0;0.0;0.12;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.0;0.12" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M516,244 L284,244" keyPoints="0;0;1;1" keyTimes="0;0.155;0.275;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.155;0.275" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M284,340 L516,340" keyPoints="0;0;1;1" keyTimes="0;0.31;0.43;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.31;0.43" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M628,402 L628,442" keyPoints="0;0;1;1" keyTimes="0;0.465;0.585;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.465;0.585" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M284,372 L516,372" keyPoints="0;0;1;1" keyTimes="0;0.62;0.74;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.62;0.74" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
+  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/><animateMotion path="M284,282 L516,282" keyPoints="0;0;1;1" keyTimes="0;0.775;0.895;1" calcMode="linear" dur="9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.775;0.895" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
 </svg>

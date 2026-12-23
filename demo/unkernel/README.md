@@ -14,7 +14,7 @@ wait for packages to install or Java to start. The snapshot even holds a
 running, warmed-up Nextflow JVM, so `nextflow run hello.nf` takes 3–4 s
 instead of 45 s (see "Keeping Nextflow warm" below).
 
-![How the demo fits together: the page runs unkernel.wasm; in it, the terminal hands nextflow run to a warm Nextflow JVM with nf-ga4gh, which submits tasks to Funnel over the TES API; Funnel runs them with nocontainer; all of it restored from a snapshot](architecture.svg)
+![How the demo runs drs.nf over the GA4GH APIs: nf-ga4gh gets the input from drs-lite over DRS, submits the task to Funnel over TES and polls it until it is done; Funnel runs the task in the work directory; Nextflow publishes the result to a folder that drs-lite serves; all of it in a browser tab, in unkernel.wasm](architecture.svg)
 
 This is a prototype, so there are three things to know:
 - Tasks run directly on the machine, not in containers, so a process's

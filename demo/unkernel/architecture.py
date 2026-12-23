@@ -1,145 +1,135 @@
 # Draws architecture.svg, the diagram at the top of README.md:
 #   python3 architecture.py > architecture.svg
+# It follows drs.nf through the two GA4GH APIs, in numbered steps.
 W = 800
-out = []
+out, dots, legs = [], [], []
 add = out.append
 
 def card(x, y, w, h, rx=12):
     add(f'  <rect class="card" x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" filter="url(#shadow)"/>')
 
-def text(x, y, s, cls, anchor=None, extra=""):
+def text(x, y, s, cls, anchor=None):
     a = f' text-anchor="{anchor}"' if anchor else ""
-    add(f'  <text class="{cls}" x="{x}" y="{y}"{a}{extra}>{s}</text>')
+    add(f'  <text class="{cls}" x="{x:g}" y="{y:g}"{a}>{s}</text>')
 
-def badge(x, y, w, label, color):
-    add(f'  <rect class="badge {color}" x="{x}" y="{y}" width="{w}" height="22" rx="11"/>')
-    text(x + w / 2, y + 15, label, f"badge-text {color}", "middle")
+def step(x, y, n, color):
+    add(f'  <circle class="{color}" cx="{x}" cy="{y}" r="8"/>')
+    text(x, y + 3.8, n, "num", "middle")
 
-def pills(y, items, x0, x1, h=26, gap=8, cls="small"):
-    # lay pills out centred between x0 and x1; width from text length
-    widths = [len(s) * 6.5 + 26 for s in items]
-    assert sum(widths) + gap * (len(items) - 1) <= x1 - x0 - 24, items
-    total = sum(widths) + gap * (len(items) - 1)
-    x = x0 + (x1 - x0 - total) / 2
-    for s, w in zip(items, widths):
-        add(f'  <rect class="pill" x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{h/2}"/>')
-        text(f"{x + w/2:.1f}", y + 17, s, cls, "middle")
-        x += w + gap
+def wire(x1, y1, x2, y2, both=False, cls="wire"):
+    start = ' marker-start="url(#arrow)"' if both else ""
+    add(f'  <path class="{cls}" d="M{x1:g},{y1:g} L{x2:g},{y2:g}"{start} marker-end="url(#arrow)"/>')
 
-def wire_label(x, y, s):
-    # an opaque pill over the middle of a wire, drawn after it: SVG paints in
-    # document order, so the wire seems to pass behind the label
-    w = len(s) * 6.5 + 22
-    add(f'  <rect class="pill" x="{x - w/2:.1f}" y="{y - 11}" width="{w:.1f}" height="22" rx="11"/>')
-    text(f"{x:.1f}", y + 4, s, "small", "middle")
+LX, LW = 64, 216   # Nextflow, on the left
+RX, RW = 520, 216  # the servers, on the right
 
-def wire(d, label=None, lx=None, ly=None, anchor="start"):
-    add(f'  <path class="wire" d="{d}" marker-end="url(#arrow)"/>')
-    if label:
-        text(lx, ly, label, "small mono", anchor)
+def call(n, y, label, color, mono=False, back=False, cls="wire"):
+    # one numbered step between Nextflow and a server
+    a, b = LX + LW + 4, RX - 4
+    leg = (b, y, a, y) if back else (a, y, b, y)
+    wire(*leg, cls=cls)
+    step(LX + LW + 20, y - 13, n, color)
+    text(LX + LW + 34, y - 9, label, "small mono" if mono else "small")
+    legs.append((n, leg))
 
-# ---- browser tab
+# ---- the frame: the browser tab, and the machine in it
 add("  <!-- Browser tab -->")
-card(40, 20, 720, 104, 14)
-text(400.0, 48, "YOUR BROWSER TAB", "tag blue", "middle")
-text(400.0, 72, "The demo page", "title", "middle")
-pills(86, ["xterm.js terminal", "TES tasks and DRS objects", "snapshot decoded in Web Workers", "themes"], 40, 760)
-
-# ---- unkernel module
+card(16, 16, 768, 588, 18)
+text(40, 47, "YOUR BROWSER TAB", "tag muted")
+x = 760
+for s in ["DRS objects", "TES tasks", "Terminal"]:
+    w = len(s) * 6.5 + 24
+    x -= w
+    add(f'  <rect class="pill" x="{x:g}" y="32" width="{w:g}" height="22" rx="11"/>')
+    text(x + w / 2, 47, s, "small", "middle")
+    x -= 8
 add("")
 add("  <!-- unkernel.wasm: Linux and an aarch64 CPU in WebAssembly -->")
-MY, MH = 164, 408
-add(f'  <rect class="module" x="40" y="{MY}" width="720" height="{MH}" rx="16"/>')
-text(64, MY + 34, "unkernel.wasm", "title mono", None, ' font-size="16"')
-text(736, MY + 34, "Alpine Linux on an emulated aarch64 CPU", "sub", "end")
+add('  <rect class="module" x="40" y="68" width="720" height="488" rx="16"/>')
+text(LX, 100, "unkernel.wasm", "name mono")
+text(RX + RW, 100, "Alpine Linux on an emulated aarch64 CPU", "sub", "end")
+text(400, 584, "Restored from a snapshot of about 51 MiB, with all of this already running. Nothing leaves the tab.", "small", "middle")
 
-CY, CH, CW = MY + 58, 176, 188
-cols = [64, 306, 548]
-# card 1: terminal
-card(cols[0], CY, CW, CH)
-text(cols[0] + 20, CY + 28, "TERMINAL", "tag green")
-text(cols[0] + 20, CY + 52, "nextflow run", "title mono", None, ' font-size="15"')
-for i, s in enumerate(["bash in a pty", "a small client hands", "the run to the JVM", "over fifos"]):
-    text(cols[0] + 20, CY + 78 + i * 20, s, "sub")
-# card 2: warm JVM
-card(cols[1], CY, CW, CH)
-text(cols[1] + 20, CY + 28, "WARM JVM", "tag amber")
-badge(cols[1] + CW - 72, CY + 13, 56, "warm", "amber")
-text(cols[1] + 20, CY + 52, "Nextflow", "title", None, ' font-size="15"')
-for i, s in enumerate(["+ the nf-ga4gh plugin", "kept in the snapshot", "plugin loaded once", "submits TES tasks"]):
-    text(cols[1] + 20, CY + 78 + i * 20, s, "sub")
-# card 3: Funnel
-card(cols[2], CY, CW, CH)
-text(cols[2] + 20, CY + 28, "TES SERVER", "tag blue")
-text(cols[2] + 20, CY + 52, "Funnel", "title", None, ' font-size="15"')
-for i, s in enumerate(["slim build", "local backend, BoltDB", "runs each task with", "nocontainer"]):
-    text(cols[2] + 20, CY + 78 + i * 20, s, "sub")
-
-# wires between cards
-wy = CY + 64
-wire(f"M{cols[0]+CW+2},{wy} L{cols[1]-4},{wy}")
-text((cols[0] + CW + cols[1]) / 2, wy - 8, "fifo", "small", "middle")
-wire(f"M{cols[1]+CW+2},{wy} L{cols[2]-4},{wy}")
-text((cols[1] + CW + cols[2]) / 2, wy - 8, "TES", "small", "middle")
-text((cols[1] + CW + cols[2]) / 2, wy + 16, ":8000", "small", "middle")
-
-# the DRS server, under the JVM that reads from it
-DY = CY + CH + 26
-jx = cols[1] + CW / 2
-wire(f"M{jx},{CY+CH+2} L{jx},{DY-4}")
-text(jx + 8, DY - 9, "drs:// :5000", "small", None)
-add(f'  <rect class="card" x="{cols[1]}" y="{DY}" width="{CW}" height="44" rx="10"/>')
-text(cols[1] + 16, DY + 27, "DRS", "tag blue")
-text(cols[1] + 52, DY + 27, "drs-lite, ~/drs", "small mono")
-
-# tasks row under Funnel... across the module bottom
-TY = DY + 44 + 16
-fx = cols[2] + CW / 2
-wire(f"M{fx},{CY+CH+2} L{fx},{TY-4}")
-add(f'  <rect class="card" x="{cols[1]}" y="{TY}" width="{cols[2]+CW-cols[1]}" height="44" rx="10"/>')
-text(cols[1] + 20, TY + 27, "TASKS", "tag green")
-text(cols[1] + 80, TY + 27, "SAY (1), SAY (2): bash .command.run, no container", "small mono")
-# terminal output back
-add(f'  <rect class="card" x="{cols[0]}" y="{TY}" width="{CW}" height="44" rx="10"/>')
-text(cols[0] + 20, TY + 27, "hello wasm, hello linux", "small mono")
-wire(f"M{cols[1]-4},{TY+22} L{cols[0]+CW+4},{TY+22}")
-
-# browser -> terminal and task table -> Funnel
-wire(f"M{cols[0]+CW/2},126 L{cols[0]+CW/2},{CY-4}")
-wire_label(cols[0] + CW / 2, 144, "keys and output")
-wire(f"M{fx},126 L{fx},{CY-4}")
-wire_label(fx, 144, "GET /v1/tasks")
-
-# ---- snapshot
+# ---- Nextflow, with the plugin's two clients
 add("")
-add("  <!-- The snapshot -->")
-SY = MY + MH + 40
-wire(f"M400,{SY-4} L400,{MY+MH+4}")
-wire_label(400, (MY + MH + SY) / 2, "restored from")
-card(40, SY, 720, 100, 14)
-text(400.0, SY + 28, "SNAPSHOT", "tag blue", "middle")
-text(400.0, SY + 52, "demo.snap.zst: the whole machine, already running", "title", "middle", ' font-size="15"')
-pills(SY + 64, ["about 94 MiB", "restores in about 2 s", "servers and JVM running", "nothing leaves the tab"], 40, 760)
+add("  <!-- Nextflow -->")
+Y1, Y2, Y3 = 120, 304, 446  # DRS, TES, and the task
+card(LX, Y1, LW, 280)
+text(LX + 18, Y1 + 27, "WORKFLOW", "tag amber")
+text(LX + 18, Y1 + 50, "Nextflow", "title")
+text(LX + LW - 18, Y1 + 50, "run drs.nf", "small mono", "end")
+for y, h, name, color, lines in [
+    (Y1 + 66, 78, "DRS client", "green", ["turns drs:// inputs", "into files"]),
+    (Y2, 84, "TES client", "blue", ["turns each process", "into a TES task"]),
+]:
+    add(f'  <rect class="part {color}" x="{LX + 12}" y="{y}" width="{LW - 24}" height="{h}" rx="9"/>')
+    text(LX + 26, y + 26, name, "name")
+    text(LX + LW - 24, y + 26, "nf-ga4gh", "small mono", "end")
+    for i, s in enumerate(lines):
+        text(LX + 26, y + 48 + i * 18, s, "sub")
 
-H = SY + 100 + 20
+# ---- the servers
+add("")
+add("  <!-- The servers -->")
+card(RX, Y1, RW, 172)
+text(RX + 18, Y1 + 27, "GA4GH DRS SERVER", "tag green")
+text(RX + 18, Y1 + 50, "drs-lite", "title")
+text(RX + RW - 18, Y1 + 50, ":5000", "small mono", "end")
+text(RX + 18, Y1 + 74, "each file in ~/drs is an object", "small")
+add(f'  <rect class="pill" x="{RX + 12}" y="{Y1 + 88}" width="{RW - 24}" height="72" rx="9"/>')
+for i, s in enumerate(["inputs/sequences.fa", "results/", "  sequences.gc.tsv"]):
+    text(RX + 26 + (14 if s[0] == " " else 0), Y1 + 109 + i * 19, s.strip(), "small mono")
+card(RX, Y2, RW, 96)
+text(RX + 18, Y2 + 27, "GA4GH TES SERVER", "tag blue")
+text(RX + 18, Y2 + 50, "Funnel", "title")
+text(RX + RW - 18, Y2 + 50, ":8000", "small mono", "end")
+text(RX + 18, Y2 + 74, "queues the task and runs it", "small")
 
-# moving dots: one trip around the flow
-def dot(path, begin, frac0, frac1, dur=6):
-    add(f'  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/>'
-        f'<animateMotion path="{path}" keyPoints="0;0;1;1" keyTimes="0;{frac0};{frac1};1" calcMode="linear" dur="{dur}s" repeatCount="indefinite"/>'
-        f'<animate attributeName="opacity" values="0;1;0" keyTimes="0;{frac0};{frac1}" calcMode="discrete" dur="{dur}s" repeatCount="indefinite"/></g>')
+# ---- the task, and the directory it shares with Nextflow
+add("")
+add("  <!-- The task -->")
+card(RX, Y3, RW, 86)
+text(RX + 18, Y3 + 27, "TASK", "tag blue")
+text(RX + 18, Y3 + 50, "GC_CONTENT", "name mono")
+text(RX + 18, Y3 + 70, "awk, over the sequences", "small")
+card(LX, Y3, 408, 86)
+text(LX + 18, Y3 + 27, "WORK DIRECTORY", "tag amber")
+text(LX + 18, Y3 + 50, "sequences.fa", "small mono")
+text(LX + 18, Y3 + 70, "copied in by Nextflow", "small")
+text(LX + 214, Y3 + 50, "sequences.gc.tsv", "small mono")
+text(LX + 214, Y3 + 70, "written by the task", "small")
 
+# ---- the steps
+add("")
+add("  <!-- The steps -->")
+call(1, Y1 + 92, "GET /ga4gh/drs/v1/objects/…", "green", mono=True)
+call(2, Y1 + 124, "the file, from its access URL", "green", back=True)
+call(3, Y2 + 36, "POST /v1/tasks", "blue", mono=True)
+wire(RX + RW / 2, Y2 + 98, RX + RW / 2, Y3 - 4)
+step(RX + RW / 2 + 18, Y3 - 24, 4, "blue")
+text(RX + RW / 2 + 32, Y3 - 20, "nocontainer", "small")
+legs.append((4, (RX + RW / 2, Y2 + 98, RX + RW / 2, Y3 - 4)))
+call(5, Y2 + 68, "GET /v1/tasks/… until done", "blue", mono=True)
+# Nextflow itself publishes, not the plugin: from its card, between the clients
+call(6, Y1 + 162, "publishDir, into ~/drs/results", "amber", cls="wire dashed")
+wire(LX + LW / 2, Y1 + 284, LX + LW / 2, Y3 - 4, both=True)
+wire(LX + 412, Y3 + 43, RX - 4, Y3 + 43, both=True)
+
+# ---- a dot that takes the steps in order
+DUR = 9
+for n, (x1, y1, x2, y2) in legs:
+    a, b = round((n - 1) * 0.155, 3), round((n - 1) * 0.155 + 0.12, 3)
+    dots.append(f'  <g class="dot" opacity="0"><circle r="7" fill-opacity="0.22"/><circle r="3.5"/>'
+        f'<animateMotion path="M{x1:g},{y1:g} L{x2:g},{y2:g}" keyPoints="0;0;1;1" keyTimes="0;{a};{b};1" calcMode="linear" dur="{DUR}s" repeatCount="indefinite"/>'
+        f'<animate attributeName="opacity" values="0;1;0" keyTimes="0;{a};{b}" calcMode="discrete" dur="{DUR}s" repeatCount="indefinite"/></g>')
 add("")
 add("  <!-- flow -->")
-dot(f"M{cols[0]+CW/2},126 L{cols[0]+CW/2},{CY}", 0.5, 0.0, 0.1)
-dot(f"M{cols[0]+CW},{wy} L{cols[1]},{wy}", 0.5, 0.12, 0.25)
-dot(f"M{cols[1]+CW},{wy} L{cols[2]},{wy}", 0.5, 0.28, 0.42)
-dot(f"M{fx},{CY+CH} L{fx},{TY}", 0.5, 0.45, 0.55)
-dot(f"M{cols[1]},{TY+22} L{cols[0]+CW},{TY+22}", 0.5, 0.6, 0.72)
+out += dots
+H = 620
 
 head = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="title desc">
-  <title id="title">How the nf-ga4gh browser demo fits together</title>
-  <desc id="desc">The demo page runs unkernel.wasm, Linux on an emulated aarch64 CPU in WebAssembly, restored from a snapshot of about 94 MiB in which a Nextflow JVM with the nf-ga4gh plugin, the Funnel TES server and the drs-lite DRS server are already running. Typing nextflow run in the page's terminal hands the run to the warm JVM over fifos; nf-ga4gh submits each task to Funnel over the TES API on port 8000; Funnel runs the tasks with nocontainer, and their output returns to the terminal. For drs:// inputs, nf-ga4gh asks drs-lite on port 5000, which serves the files under ~/drs as DRS objects. The page's panel shows Funnel's tasks and drs-lite's objects. Nothing leaves the browser tab.</desc>
+  <title id="title">How the demo runs a workflow over the GA4GH TES and DRS APIs</title>
+  <desc id="desc">Nextflow runs drs.nf with the nf-ga4gh plugin. 1: the plugin's DRS client asks drs-lite, a GA4GH DRS server on port 5000, for the object behind a drs:// input. 2: it reads the file from the object's access URL, and Nextflow copies it into the task's work directory. 3: the plugin's TES client posts the task to Funnel, a GA4GH TES server on port 8000. 4: Funnel runs it with nocontainer; it reads sequences.fa and writes sequences.gc.tsv in the work directory. 5: the plugin asks Funnel for the task until it is done. 6: Nextflow publishes the result to ~/drs/results, a folder that drs-lite serves, so it is a DRS object too. All of it runs in a browser tab, in unkernel.wasm: Alpine Linux on an emulated aarch64 CPU, restored from a snapshot of about 51 MiB.</desc>
   <style>
     svg {{ --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }}
     @media (prefers-color-scheme: dark) {{ svg {{ --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }} }}
@@ -147,6 +137,10 @@ head = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="
     .mono {{ font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }}
     .tag {{ font-size: 10.5px; font-weight: 600; letter-spacing: 1.2px; }}
     .title {{ font-size: 17px; font-weight: 600; }}
+    .name {{ font-size: 15px; font-weight: 600; }}
+    .num {{ font-size: 10.5px; font-weight: 700; fill: var(--card); }}
+    .muted {{ fill: var(--muted); }}
+    .dashed {{ stroke-dasharray: 5 4; }}
     .sub {{ font-size: 13px; fill: var(--muted); }}
     .small {{ font-size: 11.5px; fill: var(--muted); }}
     .card {{ fill: var(--card); stroke: var(--stroke); stroke-width: 1; }}
@@ -156,11 +150,9 @@ head = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="
     .head {{ stroke: var(--line); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }}
     .shadow {{ flood-color: #0f172a; flood-opacity: var(--shadow); }}
     .mod1 {{ stop-color: var(--mod1); }} .mod2 {{ stop-color: var(--mod2); }}
-    .badge {{ stroke-width: 1; fill-opacity: 0.12; stroke-opacity: 0.45; }}
-    .badge-text {{ font-size: 11.5px; font-weight: 600; }}
-    text.green {{ fill: var(--green); }} rect.green {{ fill: var(--green); stroke: var(--green); }}
-    text.amber {{ fill: var(--amber); }} rect.amber {{ fill: var(--amber); stroke: var(--amber); }}
-    text.blue {{ fill: var(--blue); }} rect.blue {{ fill: var(--blue); stroke: var(--blue); }}
+    .green {{ fill: var(--green); }} .amber {{ fill: var(--amber); }} .blue {{ fill: var(--blue); }}
+    .part {{ fill-opacity: 0.08; stroke-width: 1; stroke-opacity: 0.45; }}
+    .part.green {{ stroke: var(--green); }} .part.blue {{ stroke: var(--blue); }}
     .dot {{ fill: var(--dot); }}
     @media (prefers-reduced-motion: reduce) {{ .dot {{ display: none; }} }}
   </style>
