@@ -1,6 +1,7 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { showDiagram } from "./diagram.js";
 import { startLoading } from "./loading.js";
+import { steady } from "./steady.js";
 import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
@@ -46,17 +47,16 @@ function animate() {
   loading = startLoading($("animation"), () => $("about").open);
 }
 
-// Fetches a file of the site and reads it, trying again if either fails.
+const fetchSteadily = steady({ waiting: () => $("terminal").classList.contains("waiting") && status("Waiting for the network…") });
+
+// Fetches a file of the site and reads it.
 async function get(file, read) {
-  for (let tries = 1; ; tries++) {
-    try {
-      const res = await fetch(file);
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      return await read(res);
-    } catch (err) {
-      if (tries === 4) throw new Error(`could not download ${file} (${err.message})`);
-      await new Promise((resolve) => setTimeout(resolve, tries * 1000));
-    }
+  try {
+    const res = await fetchSteadily(file);
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    return await read(res);
+  } catch (err) {
+    throw Object.assign(new Error(`could not download ${file} (${err.message})`), { download: true });
   }
 }
 
@@ -164,20 +164,15 @@ async function download(parts, { compressedBytes }) {
     fetched = true;
     const bytes = new Uint8Array(part.size);
     let at = 0;
-    try {
-      for (const reader = res.body.getReader(); ;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        bytes.set(value, at);
-        at += value.byteLength;
-        got += value.byteLength;
-        show();
-      }
-      if (at !== part.size) throw new Error(`got ${at} of ${part.size} bytes`);
-    } catch (err) {
-      got -= at; // it starts again
-      throw err;
+    for (const reader = res.body.getReader(); ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes.set(value, at);
+      at += value.byteLength;
+      got += value.byteLength;
+      show();
     }
+    if (at !== part.size) throw new Error(`got ${at} of ${part.size} bytes`);
     await kept?.put(part.file, new Response(bytes)).catch(() => {});
     return bytes;
   });
@@ -685,13 +680,14 @@ function reloadForIsolation(worker) {
 
 // Under an error: a button that starts the page afresh, without what the
 // browser kept of it (its worker, and its download).
-function offerReload() {
+// Starts afresh, but keeps what has arrived if only the rest is missing.
+function offerReload(keep = false) {
   const button = $("try-again");
   button.hidden = false;
   button.onclick = async () => {
     button.disabled = true;
     sessionStorage.removeItem(RELOADS);
-    await globalThis.caches?.delete(KEPT).catch(() => {});
+    if (!keep) await globalThis.caches?.delete(KEPT).catch(() => {});
     const workers = await navigator.serviceWorker?.getRegistrations().catch(() => []) ?? [];
     await Promise.all(workers.map((w) => w.unregister().catch(() => {})));
     location.reload();
@@ -799,6 +795,7 @@ async function main() {
   status("Starting the machine…");
   progress(0.9);
   const vm = await createKernel({
+    kernel: await fetchSteadily("unkernel/unkernel.wasm"),
     distro: {
       kind: "http",
       url: new URL(info.disk, location.href).href,
@@ -1028,7 +1025,7 @@ main().catch((err) => {
   console.error(err);
   clearNote(); // it failed, but the browser didn't close the page
   failed(`Something went wrong: ${err.message}`);
-  offerReload();
+  offerReload(err.download);
 });
 
 // The About dialog's footer: what the machine runs, and the commit the page is from

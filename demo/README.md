@@ -405,6 +405,9 @@ bottom, and its commands in a row above them. On touch screens:
   keys that phones' keyboards lack (Esc, Tab, Ctrl, arrows) shows over it.
 - xterm.js 6 doesn't scroll by touch, so `setUpTouchScroll` does.
 - The dashboard loads when it is first looked at, which saves memory.
+- Phones pause a page that is left for another app, and cut its connections.
+  Downloads, those of the machine's disk included, go on from where they were
+  when it is back (`web/steady.js`).
 
 A browser that runs out of memory reloads the page, and would do so again and
 again. So the page leaves a note in `localStorage` while the machine starts,

@@ -75,6 +75,8 @@ console.log(`site in ${site}`);
 // next to the memory itself: twice over is more than a phone gives a page.
 // These let the page pass the snapshot in pieces (snapshot.memory.records),
 // which unkernel's worker copies into place one at a time, freeing each.
+// And the worker reads the disk with web/steady.js: a read that fails, as when
+// a phone's page was left for another app, breaks the machine.
 // They fit the version package.json pins; one that no longer fits stops the
 // build here.
 async function patchUnkernel() {
@@ -88,6 +90,11 @@ async function patchUnkernel() {
   await patch("_chunks/core.mjs",
     "if (!(m.buffer instanceof ArrayBuffer)) return [sentSnapshot(s), []];",
     "if (!(m.buffer instanceof ArrayBuffer)) return [sentSnapshot(s), (m.records ?? []).map((r) => r.buffer)];");
+  const { steady } = await import("./web/steady.js");
+  if (/["\\]/.test(steady)) throw new Error('web/steady.js: no " or \\ in steady(), which goes into a string');
+  // on one line: without its comments
+  const source = String(steady).replace(/\/\/.*$/gm, "").replace(/\s*\n\s*/g, " ");
+  await patch("web.mjs", "/*unkernel-worker:web*/", `/*unkernel-worker:web*/self.fetch=(${source})({tries:40});`);
   // the worker's restoreSnapshotMemory(memory, snapshot memory, end of what the
   // kernel's module put there). The worker is in a string: no " or \ in here.
   const restore = "function ms(e,t,n=e.byteLength){";
