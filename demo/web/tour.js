@@ -87,7 +87,7 @@ export function startTour(box, player, drawing) {
     // the handle glides to a step that was picked, and stays under a finger
     const time = at + q;
     shown = dragging || calm.matches || Math.abs(time - shown) < 0.02 ? time : shown + (time - shown) * Math.min(1, dt * 12);
-    handle.style.left = `${shown / LEGS.length * 100}%`;
+    handle.style.transform = `translateX(${shown / LEGS.length * bar.clientWidth}px)`;
     handle.dataset.color = LEGS[Math.min(LEGS.length - 1, Math.floor(shown))].color;
     CHAPTERS.forEach(([, i, n], c) => { track.children[c].firstChild.style.transform = `scaleX(${part(shown, i, i + n)})`; });
     bar.setAttribute("aria-valuenow", time.toFixed(1));
@@ -95,12 +95,12 @@ export function startTour(box, player, drawing) {
 
   // ---- a leg begins, or the drawing under it has changed
   function begin() {
-    const leg = LEGS[at], svg = box.querySelector("svg");
-    svg.dataset.color = callout.dataset.color = stem.dataset.color = leg.color;
+    const leg = LEGS[at];
+    box.dataset.color = callout.dataset.color = stem.dataset.color = leg.color;
     for (const p of drawing.parts) {
       const { step, kind } = p.item;
-      p.el.classList.toggle("new", p.item.made === leg.step);
-      p.el.classList.toggle("on", step ? step === leg.step : kind === "rect" && leg.between.includes(p.item.in));
+      p.ink.classList.toggle("new", p.item.made === leg.step);
+      p.ink.classList.toggle("on", step ? step === leg.step : kind === "rect" && leg.between.includes(p.item.in));
       p.el.style.opacity = p.now.at(-1) * p.light;
       p.lightTo = lit(p.item, leg) ? 1 : step || kind === "wire" ? 0.28 : 0.4;
       if (kind !== "wire") continue;
@@ -143,11 +143,12 @@ export function startTour(box, player, drawing) {
     const low = across && long > 150 ? (leg.step === 7 ? 1 : 3.2) : 0, h = low ? 16 : 19;
     // from behind one box to behind the other
     const out = w / 2 + 5, dx = Math.sign(x2 - x1) * out, dy = Math.sign(y2 - y1) * out;
-    drawing.layer.innerHTML = `<g class="message" data-color="${leg.color}"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}"/>`
+    drawing.layer.innerHTML = `<svg class="piece message" viewBox="0 0 10 10" data-color="${leg.color}"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}"/>`
       + icon(leg.icon, `x="${text ? -w / 2 + 5 : -6}" y="-6" width="12" height="12"`)
-      + (text ? `<text class="mono" x="${-w / 2 + 21}" y="3.5">${leg.label}</text>` : "") + "</g>";
+      + (text ? `<text class="mono" x="${-w / 2 + 21}" y="3.5">${leg.label}</text>` : "") + "</svg>";
     const el = drawing.layer.firstChild;
-    const move = (k) => el.setAttribute("transform", `translate(${x1 - dx + (x2 - x1 + 2 * dx) * k} ${y1 - dy + low + (y2 - y1 + 2 * dy) * k})`);
+    const { scale } = drawing;
+    const move = (k) => { el.style.transform = `translate(${(x1 - dx + (x2 - x1 + 2 * dx) * k) * scale}px, ${(y1 - dy + low + (y2 - y1 + 2 * dy) * k) * scale}px)`; };
     return { el, move };
   }
 
@@ -169,7 +170,7 @@ export function startTour(box, player, drawing) {
         const r = el.getBoundingClientRect();
         things.push({ x: r.x - o.x, y: r.y - o.y, r: r.right - o.x, b: r.bottom - o.y, weight });
       };
-      for (const { el, item, now } of drawing.parts) {
+      for (const { ink: el, item, now } of drawing.parts) {
         if (!now.at(-1) || item.shadow || (item.kind === "rect" && !item.in.endsWith("client"))) continue;
         const near = leg.between.includes(item.in);
         thing(el, item.step === leg.step || item.made === leg.step ? 8 : item.kind === "wire" ? 0.3 : item.kind === "rect" ? (near ? 0.6 : 0.05) : !near ? 1 : el.querySelector(".small") ? 1.2 : 4);
