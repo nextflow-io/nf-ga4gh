@@ -71,7 +71,7 @@ export const ANIMATIONS = {
     const lines = ["nextflow run hello.nf", "nextflow run drs.nf"], each = 4.2;
     const line = lines[Math.floor(t / each) % lines.length], q = t % each;
     const n = Math.floor(q < 3.4 ? clamp(q / 1.6) * line.length : (1 - clamp((q - 3.4) / 0.5)) * line.length);
-    g.text(0, 1, "~", "accent", 0.9), g.text(2, 1, "⇒", "fg", 0.5);
+    g.text(0, 1, "➜", "accent", 0.9, true), g.text(2, 1, "~", "fg", 0.8, true);
     g.text(4, 1, line.slice(0, n), "fg", 0.6);
     if (q < 1.6 || q % 1 < 0.5) g.put(4 + n, 1, "█", "accent", 0.9);
   } },

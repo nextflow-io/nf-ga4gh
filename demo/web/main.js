@@ -834,7 +834,9 @@ async function main() {
   machineStarted(vm);
 
   // The buttons and the About dialog's commands type into the shell, but only
-  // at its prompt. So watch the output for the prompt ("~ ⇒ ").
+  // at its prompt. So watch the output for the mark that ends it (prompt.sh), after
+  // which the shell may still send the terminal a code or two.
+  const PROMPT = /\x1b\]133;B\x07(\x1b\[[0-9;?]*[A-Za-z])*$/;
   let prompted;
   const prompt = new Promise((resolve) => (prompted = resolve));
   let queued = null;
@@ -855,10 +857,12 @@ async function main() {
     shell.output.pipeTo(new WritableStream({
       write: (chunk) => {
         term.write(chunk);
-        const text = plain(decoder.decode(chunk, { stream: true }));
+        const raw = decoder.decode(chunk, { stream: true });
+        const text = plain(raw);
         if (echoed) return echoed(text);
         if (text.includes("\n")) entered?.();
-        if (text) atPrompt = /⇒ $/.test(text);
+        if (PROMPT.test(raw)) atPrompt = true;
+        else if (text) atPrompt = false;
         if (atPrompt) {
           prompted();
           busy();

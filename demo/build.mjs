@@ -53,7 +53,7 @@ const pluginVersion = installed.nfGa4gh;
 // Everything the guest needs, in one folder mounted at /host while building.
 const stage = await mkdtemp(join(tmpdir(), "nf-ga4gh-demo-"));
 for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel", "drs-lite"]) await copyFile(join(assets, f), join(stage, f));
-for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "funnel/funnel.yaml",
+for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.sh", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "funnel/funnel.yaml",
   "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server"])
   await copyFile(join(here, f), join(stage, f.split("/").pop()));
 if (args.ca) await copyFile(resolve(args.ca), join(stage, "extra-ca.crt"));
@@ -149,6 +149,7 @@ install -m 755 /host/funnel /host/drs-lite /host/nocontainer /host/nfwarm-server
 cp /host/client.sh /opt/nextflow/nfwarm-client.sh
 cp /host/nextflow-java-args /opt/nextflow/java-args
 cp /host/funnel.yaml /opt/demo/
+install -m 644 /host/prompt.sh /etc/profile.d/kw-prompt.sh
 cd /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} && unzip -q /host/nf-ga4gh.zip
 # the TES settings apply to every run, so \`nextflow run hello.nf\` is enough
 sed "s/PLUGIN_VERSION/${pluginVersion}/" /host/tes.config > /opt/nextflow/home/config
