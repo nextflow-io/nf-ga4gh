@@ -10,6 +10,7 @@ import { zstdCompress, zstdDecompressSync, constants as zc } from "node:zlib";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
+import { commit } from "./versions.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values: args } = parseArgs({ options: { out: { type: "string", default: join(here, "out") } } });
@@ -43,6 +44,7 @@ const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
 // The names have a hash of what is in the files: a browser that has kept some
 // of them from an older machine can't mix them with this one's.
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 10);
+info.commit = commit() ?? info.commit; // the page's, which can be newer than the machine
 info.disk = `root.${info.distroSha256.slice(0, 10)}.erofs`;
 await cp(join(out, "root.erofs"), join(site, info.disk));
 const raw = zstdDecompressSync(await readFile(join(out, "demo.snap.zst")));

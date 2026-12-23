@@ -448,11 +448,18 @@ when choosing a host:
 ### On GitHub Pages
 
 `.github/workflows/demo.yml` builds the demo on every pull request that
-changes it, and on pushes to `main` publishes it on GitHub Pages. It takes
-about 20 minutes: it gathers the assets, builds the machine, checks that
-`hello.nf` runs, and assembles the site. To turn publishing on, set
-**Settings → Pages → Source** to **GitHub Actions**. It can also be run by
-hand from the Actions tab.
+changes it, and on pushes to `main` publishes it on GitHub Pages. To turn
+publishing on, set **Settings → Pages → Source** to **GitHub Actions**. It can
+also be run by hand from the Actions tab.
+
+A full build takes about 13 minutes: it gathers the assets, builds the
+machine, checks that `hello.nf` runs, and assembles the site. The machine is
+kept in the repository's Actions cache, and used again until the plugin
+changes, or anything in this folder but the page and the docs. A change to the
+page is then online in a couple of minutes, and returning visitors keep the
+snapshot that their browser has. GitHub drops caches that go unused for 7
+days. To build a new machine regardless, such as for Alpine's updates, delete
+the `demo-machine-…` caches under **Actions → Caches** first.
 
 The site is then at `https://nextflow-io.github.io/nf-ga4gh/`, or at a custom
 domain set in the same settings, with a CNAME record at its DNS provider.

@@ -37,8 +37,26 @@ jobs:
         with:
           fetch-depth: 1
 
+      # The machine takes about 11 minutes to build, so it is kept, and built
+      # again only when something it is made of has changed: the plugin, or
+      # anything in demo/ but the page and the docs. (A file that is missing
+      # from the exceptions costs a build; one too many leaves the site with an
+      # old machine.)
+      - name: Look for the machine from an earlier build
+        id: machine
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/restore@v5.1.0
+        with:
+          path: |
+            demo/out/demo.json
+            demo/out/demo.snap.zst
+            demo/out/root.erofs
+          key: >-
+            demo-machine-${{ hashFiles('src/main/**', 'gradle/**', '*.gradle', 'VERSION', '.github/workflows/demo.yml',
+            'demo/**', '!demo/**/*.md', '!demo/web/**', '!demo/architecture.*', '!demo/site.mjs', '!demo/serve.mjs', '!demo/run.mjs') }}
+
       # the plugin compiles with a Java 21 toolchain
       - name: Setup Java 21
+        if: steps.machine.outputs.cache-hit != 'true'
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # ratchet:actions/setup-java@v5
         with:
           java-version: 21
@@ -47,6 +65,7 @@ jobs:
 
       # Funnel is built from source
       - name: Setup Go
+        if: steps.machine.outputs.cache-hit != 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0
         with:
           go-version: '1.26'
@@ -60,6 +79,7 @@ jobs:
           cache-dependency-path: demo/package-lock.json
 
       - name: Gather Nextflow, the plugin and Funnel
+        if: steps.machine.outputs.cache-hit != 'true'
         run: ./fetch-assets.sh
         env:
           GRADLE_OPTS: '-Dorg.gradle.daemon=false'
@@ -68,10 +88,21 @@ jobs:
         run: npm ci
 
       - name: Build the machine
+        if: steps.machine.outputs.cache-hit != 'true'
         run: node build.mjs
 
       - name: Check it runs hello.nf
         run: node run.mjs
+
+      - name: Keep the machine for the next build
+        if: steps.machine.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/save@v5.1.0
+        with:
+          path: |
+            demo/out/demo.json
+            demo/out/demo.snap.zst
+            demo/out/root.erofs
+          key: ${{ steps.machine.outputs.cache-primary-key }}
 
       - name: Assemble the site
         run: node site.mjs

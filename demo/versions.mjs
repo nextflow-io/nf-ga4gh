@@ -1,4 +1,4 @@
-// What the demo machine runs, and the commit it was built from, for the page's
+// What the demo machine runs, and the commit of this checkout, for the page's
 // About dialog. Read from the assets themselves, so the page can't drift from
 // what's installed:
 //
@@ -36,7 +36,7 @@ async function funnelVersion(bin) {
 }
 
 // The checkout this build runs from. In GitHub Actions, the repository it runs in.
-function commit() {
+export function commit() {
   const git = (...a) => spawnSync("git", ["-C", here, ...a], { encoding: "utf8" }).stdout?.trim() || null;
   const sha = git("rev-parse", "HEAD");
   if (!sha) return null;

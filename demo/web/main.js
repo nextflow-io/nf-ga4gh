@@ -985,7 +985,7 @@ main().catch((err) => {
   progress(null);
 });
 
-// The About dialog's footer: what the machine runs, and the commit it was built from
+// The About dialog's footer: what the machine runs, and the commit the page is from
 // (both in demo.json, from versions.mjs). Snapshots built before it have neither.
 function showVersions(info) {
   const link = (href, text) => {
