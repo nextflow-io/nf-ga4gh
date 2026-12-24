@@ -71,6 +71,7 @@ export async function showDiagram(box, player, back) {
     });
     drawn?.remove();
     drawn = document.createElement("div");
+    drawn.className = "drawn";
     drawn.append(base, wires, layer, rects, labels, top);
     box.prepend(drawn);
     settle();

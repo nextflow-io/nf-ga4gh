@@ -336,6 +336,7 @@ dialog details p { margin: .4rem 0; }
    themselves, which the browser needn't paint again as they do */
 #diagram svg.sheet { position: absolute; inset: 0; pointer-events: none; }
 #diagram svg.top .hit { pointer-events: all; }
+#diagram .drawn { position: relative; overflow: hidden; } /* labels that are hidden can be past its edges */
 #diagram .moving .top { opacity: 0; } /* its outlines are put in place when the boxes are */
 #diagram svg.piece { position: absolute; left: 0; top: 0; width: var(--piece); height: var(--piece); overflow: visible; pointer-events: none; will-change: transform, opacity; }
 #diagram .message svg { width: 12px; height: 12px; }
