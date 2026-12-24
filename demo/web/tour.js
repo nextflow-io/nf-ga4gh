@@ -39,7 +39,7 @@ export function startTour(box, player, drawing, story) {
   announce.setAttribute("aria-live", "polite");
 
   let at = 0, q = 0;       // the leg, and how far into it
-  let playing = true, held = false; // held: play up to the caption, and stay there
+  let playing = true, held = false, picked = false; // held: play up to the caption, and stay there
   let dragging = false, shown = 0; // shown: where the handle is, of 1, which follows the time
   let ended = false;       // at the end of a run that has ended: everything is lit
   let message, under = [], stale = true, frame = 0, last = 0; // under: the number that a caption stands in for
@@ -80,6 +80,9 @@ export function startTour(box, player, drawing, story) {
     frame = requestAnimationFrame(tick);
   }).observe(box);
 
+  // the last step was picked: its caption stays open, and the timeline is complete
+  const closing = () => picked && story.over && at === story.legs.length - 1;
+
   function render(dt) {
     for (const p of drawing.parts) {
       // a file is there from the moment that its step makes it
@@ -107,7 +110,7 @@ export function startTour(box, player, drawing, story) {
     if (message && !drawing.moving) for (const p of under) p.el.style.opacity = p.light * (1 - open);
     stem.style.opacity = !message || drawing.moving ? 0 : part(open, 0.7, 1);
     // the handle glides to a step that was picked, and stays under a finger
-    const time = at + q, to = ended ? 1 : time / count;
+    const time = at + (closing() ? (calm.matches ? 1 : Math.min(1, q * 2)) : q), to = ended ? 1 : time / count;
     shown = dragging || calm.matches || Math.abs(to - shown) < 0.0025 ? to : shown + (to - shown) * Math.min(1, dt * 12);
     handle.style.transform = `translateX(${shown * bar.clientWidth}px)`;
     handle.dataset.color = story.legs[Math.min(count - 1, Math.floor(shown * count))].color;
@@ -253,6 +256,7 @@ export function startTour(box, player, drawing, story) {
   function setPlaying(on) {
     playing = on;
     held = false;
+    if (on) picked = false;
     play.innerHTML = icon(on ? "player-pause" : "player-play");
     play.title = play.ariaLabel = on ? "Pause" : "Play";
   }
@@ -260,12 +264,12 @@ export function startTour(box, player, drawing, story) {
     const t = Math.min(story.legs.length - 0.001, Math.max(0, time)), i = Math.floor(t);
     if (!story.legs.length) return;
     if (i !== at || ended) stale = true;
-    [at, q, held, ended] = [i, t - i, false, false];
+    [at, q, held, picked, ended] = [i, t - i, false, false, false];
   }
   function goTo(i) { // plays into the step, and stops there to be read
     [at, q, stale, ended] = [i, 0, true, false];
     setPlaying(true);
-    held = true;
+    held = picked = true;
     announce.textContent = `Step ${story.legs[i].step}. ${plain(story.legs[i])}`;
   }
 
@@ -282,7 +286,7 @@ export function startTour(box, player, drawing, story) {
     if (leg) goTo(Number(leg));
   });
   const toggle = () => {
-    if (ended) seek(0); // again
+    if (ended || (closing() && q >= 0.5)) seek(0); // again
     setPlaying(!playing);
   };
   play.onclick = toggle;
@@ -347,7 +351,7 @@ export function startTour(box, player, drawing, story) {
         ended = false;
         setPlaying(true);
       }
-      if (calm.matches && story.legs.length) at = story.legs.length - 1; // the latest, as nothing plays
+      if (calm.matches && story.legs.length) [at, picked] = [story.legs.length - 1, true]; // the latest, as nothing plays
       drawTimeline();
       stale = true;
     },
