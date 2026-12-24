@@ -218,7 +218,7 @@ export function setUpLive(box, type, shown) {
     }, 40000);
   };
 
-  let run = null, events = [], objects = [], order = []; // order: of the legs' events, by id
+  let run = null, events = [], objects = [];
   let tour = null, drawing = false, again = false; // again: it has been played to its end
   const scripts = new Map(); // of each task's folder
 
@@ -276,12 +276,10 @@ export function setUpLive(box, type, shown) {
   }
 
   function retell(another) {
-    const known = new Map(events.filter((e) => e.step).map((e) => [e.id, e]));
-    // while it plays, what comes in late goes last; when it is played again, in its place
-    order = another || tour?.ended ? [...known.keys()] : [...order.filter((id) => known.has(id)), ...[...known.keys()].filter((id) => !order.includes(id))];
-    const before = story.legs.length;
-    story.legs = order.map((id) => {
-      const event = known.get(id), task = event.task && taskOf(event.task);
+    // what comes in late goes in its place, and the step that is playing plays on
+    const before = story.legs.length, playing = story.legs[tour?.at]?.event.id;
+    story.legs = events.filter((e) => e.step).map((event) => {
+      const task = event.task && taskOf(event.task);
       const leg = LEGS[event.step](event, task && { ...task, name: cut(short(task.name), 26) });
       return { ...leg, label: cut(leg.label, 20), step: event.step, event };
     });
@@ -295,7 +293,7 @@ export function setUpLive(box, type, shown) {
     story.over = Boolean(run.end);
     $(".chapters").classList.toggle("many", story.chapters.length > 10);
     $(".chapters").classList.toggle("most", story.chapters.length > 18);
-    if (another || story.legs.length !== before) tour?.changed(another);
+    if (another || story.legs.length !== before) tour?.changed(another, story.legs.findIndex((leg) => leg.event.id === playing));
     else tour?.redrawn();
   }
 

@@ -348,8 +348,10 @@ export function startTour(box, player, drawing, story) {
     goTo,
     get at() { return at; },
     get ended() { return ended; },
-    // the story has changed: it is another one, or has more legs
-    changed(another) {
+    // the story has changed: it is another one, or has more legs, and the one that
+    // was playing is now at another place
+    changed(another, now = at) {
+      if (now >= 0) at = now;
       if (another) {
         [at, q, shown, ended] = [0, 0, 0, false];
         setPlaying(true);
