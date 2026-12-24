@@ -29,7 +29,7 @@ function status(stage, detail = "") {
   if (first.textContent !== stage) first.textContent = stage;
   second.textContent = detail;
 }
-// The pill opens out of nothing, and closes back into it (style.css).
+// The pill rises into place, and goes back down when it is done (style.css).
 function showToast(again = false) {
   const el = $("toast");
   clearTimeout(toast.timer);

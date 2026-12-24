@@ -114,22 +114,20 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
    once it has started, and later has other short messages */
 #toast {
   position: absolute; z-index: 2; left: 50%; bottom: 1rem; transform: translateX(-50%); overflow: hidden;
-  padding: .45rem .9rem; --round: 1.2rem; border-radius: var(--round); font-size: .85rem; text-align: center;
+  padding: .45rem .9rem; border-radius: 1.2rem; font-size: .85rem; text-align: center;
   width: max-content; max-width: calc(100% - 2rem);
   background: var(--accent); color: var(--accent-fg); box-shadow: 0 4px 16px rgb(0 0 0 / .3);
 }
-/* It opens sideways out of nothing, and closes back into it. Past its edges at
-   the end, for its shadow. */
-@keyframes open { from { clip-path: inset(0 50% round var(--round)); } 80% { clip-path: inset(0 0 round var(--round)); } to { clip-path: inset(-1.5rem round calc(var(--round) + 1.5rem)); } }
-@keyframes close { from { clip-path: inset(0 0 round var(--round)); } to { clip-path: inset(0 50% round var(--round)); } }
+/* It rises from behind what is under it, and goes back there: the buttons on
+   phones, else the edge of the terminal. */
+@keyframes rise { from { transform: translate(-50%, calc(100% + 1.2rem)); } }
+@keyframes lower { to { transform: translate(-50%, calc(100% + 1.2rem)); } }
 @keyframes appear { from { opacity: 0; } }
 @keyframes disappear { to { opacity: 0; } }
-#toast.opening { animation: open .45s cubic-bezier(.2, .8, .2, 1); }
-#toast.opening p { animation: appear .25s .2s backwards; }
-#toast.closing { animation: close .4s ease-in-out forwards; }
-#toast.closing p { opacity: 0; transition: opacity .12s; }
+#toast.opening { animation: rise .45s cubic-bezier(.2, .8, .2, 1); }
+#toast.closing { animation: lower .4s ease-in forwards; }
 @media (prefers-reduced-motion: reduce) {
-  #toast.opening, #toast.opening p { animation: appear .2s; }
+  #toast.opening { animation: appear .2s; }
   #toast.closing { animation: disappear .2s forwards; }
 }
 #toast[hidden], #toast:not(.loading) progress { display: none; }
@@ -456,7 +454,8 @@ dialog details p { margin: .4rem 0; }
   #loading { grid-area: term; position: relative; }
   #animation { inset: 0; height: 100%; }
   .commands {
-    grid-area: commands; margin: 0; padding: .5rem .6rem; gap: .5rem; min-width: 0;
+    grid-area: commands; z-index: 3; background: var(--term); /* over the pill as it goes */
+    margin: 0; padding: .5rem .6rem; gap: .5rem; min-width: 0;
     overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
   }
   .commands::-webkit-scrollbar { display: none; }
@@ -466,11 +465,11 @@ dialog details p { margin: .4rem 0; }
   /* Stop takes the place of Run hello.nf while a command runs */
   :root:not([data-busy]) #stop, :root[data-busy] #run-hello { display: none; }
   .bar .commands #stop { order: -1; border-color: #e5484d; }
-  #toast { bottom: 4.6rem; --round: .9rem; }
+  #toast { bottom: 4.6rem; border-radius: .9rem; }
 
   /* the keyboard takes most of the screen: only the terminal and its keys */
   :root[data-typing] .bar, :root[data-typing] #views { display: none; }
-  :root[data-typing] #keys { grid-area: keys; position: static; }
+  :root[data-typing] #keys { grid-area: keys; position: relative; z-index: 3; }
 
   #views {
     grid-area: 2 / 1; display: grid; grid-template-columns: repeat(4, 1fr);
