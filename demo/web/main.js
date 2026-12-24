@@ -23,11 +23,33 @@ const focusTerminal = () => touch.matches || term?.focus();
 let loading = null; // the animation, until the machine has started
 function status(stage, detail = "") {
   $("error").hidden = true;
-  $("toast").hidden = false;
+  showToast();
   if (pending) [stage, detail] = [`Up next: ${pending}`, ""];
   const [first, second] = $("toast-text").children;
   if (first.textContent !== stage) first.textContent = stage;
   second.textContent = detail;
+}
+// The pill opens out of nothing, and closes back into it (style.css).
+function showToast(again = false) {
+  const el = $("toast");
+  clearTimeout(toast.timer);
+  if (!el.hidden && !el.classList.contains("closing") && !again) return;
+  el.hidden = false;
+  el.classList.remove("opening", "closing");
+  void el.offsetWidth; // from the start, if it was already opening
+  el.classList.add("opening");
+}
+function hideToast() {
+  const el = $("toast");
+  clearTimeout(toast.timer);
+  if (el.hidden) return;
+  el.classList.remove("opening");
+  el.classList.add("closing");
+  const closed = () => {
+    if (el.classList.contains("closing")) el.hidden = true;
+  };
+  el.onanimationend = (e) => e.target === el && closed();
+  toast.timer = setTimeout(closed, 1000); // a tab in the background doesn't animate
 }
 function progress(fraction) {
   $("progress").value = fraction;
@@ -587,6 +609,7 @@ function setUpAbout() {
     about.showModal();
     drawDiagram();
   };
+  about.addEventListener("close", () => loading && !$("toast").hidden && showToast(true)); // it was under the guide
   $("about-open").onclick = open;
   about.addEventListener("close", focusTerminal);
   // the dialog element is only its backdrop and frame: its content is in .dialog-body
@@ -623,22 +646,19 @@ function setUpAbout() {
   return () => (shown ? drawDiagram() : open());
 }
 
-const ready = (seconds) => toast(`Ready in ${seconds} s. Try “Run hello.nf” or “Run drs.nf”.`);
-
 function toast(text, seconds = 6) {
   const el = $("toast");
+  const from = !el.hidden && el.getBoundingClientRect();
   el.classList.remove("loading");
   $("toast-text").children[0].textContent = text;
   $("toast-text").children[1].textContent = "";
-  el.hidden = false;
-  el.classList.remove("fading");
-  clearTimeout(toast.timer);
-  // under the guide it waits to be seen
-  if ($("about").open) return $("about").addEventListener("close", () => el.hidden || toast(text, seconds), { once: true });
-  toast.timer = setTimeout(() => {
-    el.classList.add("fading");
-    toast.timer = setTimeout(() => (el.hidden = true), 400);
-  }, seconds * 1000);
+  showToast();
+  // from one message's width to the next one's
+  const to = el.getBoundingClientRect();
+  if (from && from.height === to.height && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.animate([{ width: `${from.width}px` }, { width: `${to.width}px` }], { duration: 300, easing: "ease-out" });
+  }
+  toast.timer = setTimeout(hideToast, seconds * 1000);
 }
 
 // Funnel's web dashboard in a frame, through sw.js: the worker passes the
@@ -793,7 +813,6 @@ async function main() {
 
   if (closed) await askToTryAgain(closed);
   note("starting the machine");
-  const t0 = performance.now();
   const snapshot = await download(info.snapshotParts, info);
   status("Starting the machine…");
   progress(0.9);
@@ -909,7 +928,6 @@ async function main() {
 
   // The machine is up: the terminal comes to life.
   clearNote();
-  const seconds = ((performance.now() - t0) / 1000).toFixed(0);
   $("loading").hidden = true;
   $("terminal").classList.remove("waiting");
   term.options.disableStdin = false;
@@ -918,7 +936,7 @@ async function main() {
   progress(1);
   loading?.stop();
   loading = null;
-  if (!pending) ready(seconds);
+  if (!pending) toast.timer = setTimeout(hideToast, 300); // once it has filled up
   focusTerminal();
 
   function type(line) {
@@ -929,7 +947,7 @@ async function main() {
       return;
     }
     atPrompt = false;
-    $("toast").hidden = true;
+    hideToast();
     enter(line);
   }
   // The shell drops some or all of what arrives as it takes the terminal back,

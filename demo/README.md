@@ -74,7 +74,7 @@ error from `fetch-assets.sh` (such as Gradle's) is the one to fix.
 The page fills the window: the terminal on the left, Funnel's dashboard on
 the right, and the controls over the top of the terminal. While the machine
 downloads and starts, an animation has the terminal's place (`web/loading.js`),
-over a pill that fills up. Then:
+over a pill that opens, fills up and closes again. Then:
 
 - **Run hello.nf**, **Show hello.nf**, **Run drs.nf** and **List TES tasks**
   type a command into the terminal; **Stop** sends Ctrl-C.
