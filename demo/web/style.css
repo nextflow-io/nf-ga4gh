@@ -125,7 +125,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 @keyframes appear { from { opacity: 0; } }
 @keyframes disappear { to { opacity: 0; } }
 #toast.opening { animation: rise .45s cubic-bezier(.2, .8, .2, 1); }
-#toast.closing { animation: lower .4s ease-in forwards; }
+#toast.closing { animation: lower .25s ease-in forwards; }
 @media (prefers-reduced-motion: reduce) {
   #toast.opening { animation: appear .2s; }
   #toast.closing { animation: disappear .2s forwards; }
