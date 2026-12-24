@@ -188,7 +188,10 @@ const UNUSED = new Set(["drs-client", "drs"]);
 export function setUpLive(box, type, shown) {
   box.innerHTML = `
     <div class="flow-head"><code></code><span class="flow-state" role="status">Run a workflow to follow it here.</span>
-      <span class="flow-start"><button type="button" data-cmd="nextflow run hello.nf">Run hello.nf</button><button type="button" data-cmd="nextflow run drs.nf">Run drs.nf</button></span></div>
+      <span class="flow-start"><button type="button" data-cmd="nextflow run hello.nf">Run hello.nf</button><button type="button" data-cmd="nextflow run drs.nf">Run drs.nf</button></span>
+      <span class="flow-save" hidden><button class="icon-button" type="button" aria-expanded="false" aria-label="Save this diagram" title="Save this diagram"><svg class="icon" aria-hidden="true"><use href="icons.svg#download"/></svg></button>
+        <div hidden><button type="button" data-save="svg"><b>Animated SVG</b><span class="hint">Small and sharp, for a README</span></button>
+          <button type="button" data-save="gif"><b>GIF</b><span class="hint">For chats, slides and the rest</span></button></div></span></div>
     <figure class="diagram flow-figure">
       <div id="live"></div>
       <figcaption class="diagram-player" hidden>
@@ -243,6 +246,12 @@ export function setUpLive(box, type, shown) {
       });
     },
   };
+  setUpSave($(".flow-save"), async (type, progress) => {
+    const { toSvg, toGif } = await import("./export.js");
+    const about = { command: run.command, state: $(".flow-state").textContent };
+    const blob = await (type === "svg" ? toSvg : toGif)(story, about, progress);
+    return new File([blob], `${base(run.script || "workflow").replace(/\.nf$/, "").replace(/[^\w.-]+/g, "-") || "workflow"}.${type}`, { type: blob.type });
+  });
   const usesDrs = () => events.some((e) => e.object);
   const taskOf = (id) => run?.tasks.find((t) => t.id === id);
 
@@ -292,6 +301,7 @@ export function setUpLive(box, type, shown) {
 
   function draw() {
     $(".flow-start").hidden = Boolean(run);
+    $(".flow-save").hidden = !run?.end || !story.legs.length;
     if (!run) return;
     $(".flow-head code").textContent = run.command;
     const state = run.end ? (run.error ? (run.error === "stopped" ? "Stopped" : "Failed") : `Done in ${((run.end - run.start) / 1000).toFixed(1)} s`) : run.tasks.length ? "Running…" : "Starting…";
@@ -389,5 +399,61 @@ export function setUpLive(box, type, shown) {
       }
     },
   };
+}
+
+// The menu to save the diagram with. A GIF takes a while to make, and phones only
+// open their share sheet right after a tap: if that was too long ago, it takes another.
+function setUpSave(box, make) {
+  const [opener, menu] = box.children;
+  const open = (on) => {
+    menu.hidden = !on;
+    opener.ariaExpanded = String(on);
+  };
+  opener.onclick = () => open(menu.hidden);
+  document.addEventListener("pointerdown", (e) => box.contains(e.target) || open(false));
+  box.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || menu.hidden) return;
+    e.stopPropagation();
+    open(false);
+    opener.focus();
+  });
+  for (const b of menu.children) {
+    const hint = b.querySelector(".hint"), usual = hint.textContent;
+    let file = null; // made, but not saved yet
+    b.onclick = async () => {
+      try {
+        if (!file) {
+          for (const other of menu.children) other.disabled = true;
+          hint.textContent = "Drawing…";
+          file = await make(b.dataset.save, (done) => { hint.textContent = `Drawing… ${Math.round(done * 100)}%`; });
+        }
+        if (await save(file)) open(false);
+        else return void (hint.textContent = "Ready: tap to save");
+        hint.textContent = usual;
+        file = null;
+      } catch (err) {
+        console.error(err);
+        hint.textContent = "That didn't work";
+        file = null;
+      } finally {
+        for (const other of menu.children) other.disabled = false;
+      }
+    };
+  }
+}
+async function save(file) {
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+    } catch (err) {
+      if (err.name === "NotAllowedError") return false;
+      if (err.name !== "AbortError") throw err; // it was closed again
+    }
+    return true;
+  }
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return true;
 }
 const LEGS_COLOR = { 1: "green", 2: "green", 3: "blue", 4: "blue", 5: "blue", 6: "blue", 7: "amber" };

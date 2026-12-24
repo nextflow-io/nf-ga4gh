@@ -28,7 +28,7 @@ export const DRS_NF = {
 const plain = (leg) => leg.say.replace(/<.*?>/g, "");
 const icon = (id, attrs = 'class="icon"') => `<svg ${attrs} aria-hidden="true"><use href="icons.svg#${id}"/></svg>`;
 export const part = (q, from, to) => Math.min(1, Math.max(0, (q - from) / (to - from)));
-const soft = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
+export const soft = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
 
 export function startTour(box, player, drawing, story) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -338,6 +338,12 @@ export function startTour(box, player, drawing, story) {
   play.hidden = calm.matches; // nothing plays by itself then; the steps can still be picked
   player.hidden = false;
   return {
+    // how it is halfway into a leg, or at rest after the last one, for a picture of it (export.js)
+    pose(i) {
+      [at, q, ended] = [Math.min(i, story.legs.length - 1), 0.5, i === story.legs.length];
+      begin();
+      return { parts: drawing.parts, message, callout, stem, faded: under };
+    },
     redrawn: () => { stale = true; },
     goTo,
     get at() { return at; },

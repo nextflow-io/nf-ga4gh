@@ -84,8 +84,10 @@ over a pill that rises into place, fills up and goes back down. Then:
   the guide's diagram and timeline, with its own names, tasks, files and DRS
   objects, and a list of its steps (`web/live.js`). What it shows comes from
   Nextflow's log, Funnel's TES API and `drs-lite`; it is read only while the tab
-  is open. The names it puts in place of those of `drs.nf` are in `TEXTS` there;
-  `site.mjs` fails if `architecture.py` has a new one that isn't.
+  is open. Its download button saves the run as an animated SVG, for a README, or
+  a GIF (`web/export.js`). The names it puts in place of those of `drs.nf` are in
+  `TEXTS` in `web/live.js`; `site.mjs` fails if `architecture.py` has a new one
+  that isn't.
 - A short guide opens with the page (unless "Don't show this when the page
   opens" is ticked), and the info button opens it again. It leads with two
   buttons, **Run hello.nf** and **Run drs.nf**, which close it and run their

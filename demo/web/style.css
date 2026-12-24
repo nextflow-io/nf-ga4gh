@@ -203,9 +203,18 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 .flow-state[data-is="done"] { color: var(--link); }
 .flow-state[data-is="failed"], .flow-events .failed { color: #e5484d; }
 .flow-start { display: flex; gap: .5rem; margin-left: auto; }
+.flow-save { position: relative; margin-left: auto; }
+.flow-save[hidden], .flow-save > div[hidden] { display: none; }
+.flow-save > .icon-button { border-color: transparent; color: var(--muted); }
+.flow-save > div { position: absolute; z-index: 5; right: 0; top: calc(100% + .25rem); width: max-content; padding: .3rem; display: grid;
+  border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.5); background: var(--bg); box-shadow: 0 6px 20px rgb(0 0 0 / .3); }
+.flow-save > div button { flex-direction: column; align-items: flex-start; gap: 0; padding: .4rem .7rem; border: 0; text-align: left; }
+.flow-save b { font-weight: 600; }
+.flow-save .hint { font-size: .75rem; }
+@media (hover: hover) { .flow-save button:not(:disabled):hover { background: var(--line); } }
 .diagram.flow-figure { width: 100%; max-width: 46rem; margin: .4rem auto 0; }
 /* the portrait version is tall: as wide as lets its timeline show too */
-@container flow (max-width: 519px) { .diagram.flow-figure { max-width: clamp(17rem, (100cqh - 9.2rem) * 384 / 506, 28rem); } }
+@container flow (max-width: 519px) { .diagram.flow-figure { max-width: clamp(17rem, (100cqh - 8.5rem) * 384 / 506, 28rem); } }
 .flow-events { list-style: none; max-width: 46rem; width: 100%; margin: .75rem auto 0; padding: 0; font-size: .82rem; }
 .flow-events li { display: grid; grid-template-columns: 3.2rem 1.25rem minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .1rem .35rem; border-radius: 4px; }
 .flow-events li.now { background: var(--line); }
@@ -262,56 +271,60 @@ dialog summary:hover { color: var(--link); }
 dialog details[open] > summary { margin-bottom: .4rem; }
 dialog details p { margin: .4rem 0; }
 .diagram { margin: .6rem 0 0; container-type: inline-size; }
-:is(#diagram, #live) { position: relative; }
+:is(#diagram, #live, #export) { position: relative; }
 /* its place is kept while it loads: the two sizes in architecture.py */
-:is(#diagram, #live):empty { aspect-ratio: 728 / 496; }
-@container (max-width: 519px) { :is(#diagram, #live):empty { aspect-ratio: 384 / 506; } }
-:is(#diagram, #live) .hit { fill: transparent; stroke: transparent; stroke-width: 2; cursor: pointer; outline: none; }
-:is(#diagram, #live) .hit:focus-visible { stroke: var(--blue); }
-@media (hover: hover) { :is(#diagram, #live) .hit:hover { stroke: var(--dot); } }
-:is(#diagram, #live) svg { display: block; width: 100%; height: auto; }
+:is(#diagram, #live, #export):empty { aspect-ratio: 728 / 496; }
+@container (max-width: 519px) { :is(#diagram, #live, #export):empty { aspect-ratio: 384 / 506; } }
+:is(#diagram, #live, #export) .hit { fill: transparent; stroke: transparent; stroke-width: 2; cursor: pointer; outline: none; }
+:is(#diagram, #live, #export) .hit:focus-visible { stroke: var(--blue); }
+@media (hover: hover) { :is(#diagram, #live, #export) .hit:hover { stroke: var(--dot); } }
+:is(#diagram, #live, #export) svg { display: block; width: 100%; height: auto; }
 /* its layers (diagram.js): sheets as big as the diagram, and pieces that move by
    themselves, which the browser needn't paint again as they do */
-:is(#diagram, #live) svg.sheet { position: absolute; inset: 0; pointer-events: none; }
-:is(#diagram, #live) svg.top .hit { pointer-events: all; }
+:is(#diagram, #live, #export) svg.sheet { position: absolute; inset: 0; pointer-events: none; }
+:is(#diagram, #live, #export) svg.top .hit { pointer-events: all; }
 #live .module { fill: url(#live-module); }
+#export .module { fill: url(#export-module); }
+/* a copy to take pictures of (export.js) */
+#export { position: fixed; left: -9999px; top: 0; width: 728px; }
+#export * { transition: none !important; }
 .diagram-player.idle .handle, .diagram-player.idle .diagram-play { visibility: hidden; }
 .chapters.many span, .chapters.most { display: none; }
-:is(#diagram, #live) .drawn { position: relative; overflow: hidden; } /* labels that are hidden can be past its edges */
-:is(#diagram, #live) .moving .top { opacity: 0; } /* its outlines are put in place when the boxes are */
-:is(#diagram, #live) svg.piece { position: absolute; left: 0; top: 0; width: var(--piece); height: var(--piece); overflow: visible; pointer-events: none; will-change: transform, opacity; }
-:is(#diagram, #live) .message svg { width: 12px; height: 12px; }
+:is(#diagram, #live, #export) .drawn { position: relative; overflow: hidden; } /* labels that are hidden can be past its edges */
+:is(#diagram, #live, #export) .moving .top { opacity: 0; } /* its outlines are put in place when the boxes are */
+:is(#diagram, #live, #export) svg.piece { position: absolute; left: 0; top: 0; width: var(--piece); height: var(--piece); overflow: visible; pointer-events: none; will-change: transform, opacity; }
+:is(#diagram, #live, #export) .message svg { width: 12px; height: 12px; }
 /* shadows are slow to paint; the dark theme's can't be seen */
-:root:not([data-theme="light"]) :is(#diagram, #live) [filter], :is(#diagram, #live) .moving [filter] { filter: none; }
+:root:not([data-theme="light"]) :is(#diagram, #live, #export) [filter], :is(#diagram, #live, #export) .moving [filter] { filter: none; }
 /* the diagram's own colours follow the system; make them follow the page */
-:is(#diagram, #live) svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
-:root:not([data-theme="light"]) :is(#diagram, #live) svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }
+:is(#diagram, #live, #export) svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
+:root:not([data-theme="light"]) :is(#diagram, #live, #export) svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }
 /* a step's colours: --step for lines and fills, --name for text; and the light and dark versions of the diagram's */
 [data-color="green"] { --step: #15803d; } [data-color="blue"] { --step: #2563eb; } [data-color="amber"] { --step: #b45309; }
 .callout .green { --name: #4ade80; } .callout .blue { --name: #93c5fd; } .callout .amber { --name: #fbbf24; }
 :root[data-theme="light"] .callout .green { --name: #15803d; } :root[data-theme="light"] .callout .blue { --name: #1d4ed8; } :root[data-theme="light"] .callout .amber { --name: #b45309; }
-:is(#diagram, #live) [data-color="green"], :is(#diagram, #live) [data-box="drs"], :is(#diagram, #live) [data-sign="drs"] { --own: var(--green); }
-:is(#diagram, #live) [data-color="amber"], :is(#diagram, #live) [data-box="nextflow"], :is(#diagram, #live) [data-sign="nextflow"] { --own: var(--amber); }
-:is(#diagram, #live) [data-color="blue"], :is(#diagram, #live) [data-box="tes"], :is(#diagram, #live) [data-sign="tes"], :is(#diagram, #live) [data-box="task"], :is(#diagram, #live) [data-sign="task"] { --own: var(--blue); }
+:is(#diagram, #live, #export) [data-color="green"], :is(#diagram, #live, #export) [data-box="drs"], :is(#diagram, #live, #export) [data-sign="drs"] { --own: var(--green); }
+:is(#diagram, #live, #export) [data-color="amber"], :is(#diagram, #live, #export) [data-box="nextflow"], :is(#diagram, #live, #export) [data-sign="nextflow"] { --own: var(--amber); }
+:is(#diagram, #live, #export) [data-color="blue"], :is(#diagram, #live, #export) [data-box="tes"], :is(#diagram, #live, #export) [data-sign="tes"], :is(#diagram, #live, #export) [data-box="task"], :is(#diagram, #live, #export) [data-sign="task"] { --own: var(--blue); }
 /* what can be selected: an outline in its colour, and a sign on its corner */
-:is(#diagram, #live) .card[data-box]:not([data-box="work"]) { stroke: color-mix(in srgb, var(--own) 55%, var(--card)); stroke-width: 1.75; transition: stroke .25s, stroke-width .25s; }
-:is(#diagram, #live) .sign { stroke: var(--own); pointer-events: none; }
-:is(#diagram, #live) .sign circle { fill: var(--card); stroke-width: 1.5; }
-:is(#diagram, #live) .sign path { stroke-width: 1.8; stroke-linecap: round; }
-:is(#diagram, #live) .sign.open .up { display: none; }
+:is(#diagram, #live, #export) .card[data-box]:not([data-box="work"]) { stroke: color-mix(in srgb, var(--own) 55%, var(--card)); stroke-width: 1.75; transition: stroke .25s, stroke-width .25s; }
+:is(#diagram, #live, #export) .sign { stroke: var(--own); pointer-events: none; }
+:is(#diagram, #live, #export) .sign circle { fill: var(--card); stroke-width: 1.5; }
+:is(#diagram, #live, #export) .sign path { stroke-width: 1.8; stroke-linecap: round; }
+:is(#diagram, #live, #export) .sign.open .up { display: none; }
 /* the step under way: its arrow, its number, and the two boxes it is between */
-:is(#diagram, #live)[data-color="green"] svg { --now: var(--green); } :is(#diagram, #live)[data-color="blue"] svg { --now: var(--blue); } :is(#diagram, #live)[data-color="amber"] svg { --now: var(--amber); }
-:is(#diagram, #live) .card[data-box].on { stroke: var(--now); stroke-width: 3; }
-:is(#diagram, #live) .part[data-box] { transition: stroke-opacity .25s, stroke-width .25s, fill-opacity .25s; }
-:is(#diagram, #live) .part[data-box].on { stroke-width: 2.5; stroke-opacity: 1; fill-opacity: .16; }
-:is(#diagram, #live) .wire.on { stroke: var(--now); stroke-width: 2.5; }
-:is(#diagram, #live) .head.green { stroke: var(--green); fill: none; } :is(#diagram, #live) .head.blue { stroke: var(--blue); fill: none; } :is(#diagram, #live) .head.amber { stroke: var(--amber); fill: none; }
-:is(#diagram, #live) g.new > .mono { fill: var(--now); font-weight: 600; }
-:is(#diagram, #live) g.on > circle { stroke: var(--card); stroke-width: 1.5; }
-:is(#diagram, #live) g.on > .small { fill: var(--text); font-weight: 600; }
-:is(#diagram, #live) .message { stroke: var(--own); color: var(--own); }
-:is(#diagram, #live) .message rect { fill: var(--card); stroke-width: 1.4; }
-:is(#diagram, #live) .message text { font-size: 10px; stroke: none; }
+:is(#diagram, #live, #export)[data-color="green"] svg { --now: var(--green); } :is(#diagram, #live, #export)[data-color="blue"] svg { --now: var(--blue); } :is(#diagram, #live, #export)[data-color="amber"] svg { --now: var(--amber); }
+:is(#diagram, #live, #export) .card[data-box].on { stroke: var(--now); stroke-width: 3; }
+:is(#diagram, #live, #export) .part[data-box] { transition: stroke-opacity .25s, stroke-width .25s, fill-opacity .25s; }
+:is(#diagram, #live, #export) .part[data-box].on { stroke-width: 2.5; stroke-opacity: 1; fill-opacity: .16; }
+:is(#diagram, #live, #export) .wire.on { stroke: var(--now); stroke-width: 2.5; }
+:is(#diagram, #live, #export) .head.green { stroke: var(--green); fill: none; } :is(#diagram, #live, #export) .head.blue { stroke: var(--blue); fill: none; } :is(#diagram, #live, #export) .head.amber { stroke: var(--amber); fill: none; }
+:is(#diagram, #live, #export) g.new > .mono { fill: var(--now); font-weight: 600; }
+:is(#diagram, #live, #export) g.on > circle { stroke: var(--card); stroke-width: 1.5; }
+:is(#diagram, #live, #export) g.on > .small { fill: var(--text); font-weight: 600; }
+:is(#diagram, #live, #export) .message { stroke: var(--own); color: var(--own); }
+:is(#diagram, #live, #export) .message rect { fill: var(--card); stroke-width: 1.4; }
+:is(#diagram, #live, #export) .message text { font-size: 10px; stroke: none; }
 /* the caption, and the line to its arrow */
 .callout { position: absolute; z-index: 2; pointer-events: none; width: max-content; max-width: min(235px, 66%); padding: .4rem .6rem; border: 1.5px solid var(--step); border-radius: 9px;
   background: var(--bg); font-size: .8rem; line-height: 1.35; box-shadow: 0 4px 14px rgb(0 0 0 / .18); opacity: 0; will-change: transform, opacity; }
@@ -341,6 +354,7 @@ dialog details p { margin: .4rem 0; }
 .announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (hover: hover) { .chapters button:hover, .diagram-player .icon-button:hover { background: var(--line); color: inherit; } }
 @media (max-width: 560px) { .diagram-player { gap: .4rem; } .chapters button { font-size: .66rem; } }
+@container (max-width: 330px) { .diagram-player { gap: .2rem; } .chapters button { font-size: .6rem; } }
 /* the dashboard's own tab only goes with the TES view */
 #tasks:not([data-view="tes"]) #dashboard-tab { display: none; }
 /* the dialog opens with its heading focused, so Tab starts at the first button */
@@ -378,8 +392,9 @@ dialog details p { margin: .4rem 0; }
     grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
   }
   .term-box, #tasks { grid-area: 1 / 1; }
-  :root:not([data-view="terminal"]) .term-box, :root[data-view="terminal"] #tasks { visibility: hidden; }
-  #tasks { padding-top: env(safe-area-inset-top); }
+  :root:not([data-view="terminal"]) :is(#terminal, #loading, .commands, #toast), :root[data-view="terminal"] #tasks { visibility: hidden; }
+  :root:not([data-view="terminal"]) :is(#font-smaller, #font-larger) { display: none; } /* they are first, so the others stay where they are */
+  #tasks { margin-top: calc(env(safe-area-inset-top) + 3.05rem); } /* under the title and tools, which every view has */
 
   /* title and tools, the terminal, then the commands, in reach of a thumb */
   .term-box {
