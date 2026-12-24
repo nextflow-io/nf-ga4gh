@@ -19,7 +19,9 @@ instead of 45 s (see "Keeping Nextflow warm" below).
 This is a prototype, so there are three things to know:
 - Tasks run directly on the machine, not in containers, so a process's
   `container` setting is ignored.
-- The guest has no network.
+- The guest has no network, so `s3://`, `https://` and outside `drs://`
+  files don't load. The demo needs no credentials: don't enter real ones,
+  which could end up in logs or in an exported diagram. The guide says both.
 - The visitor works as the guest's ordinary account, `user`. Funnel runs
   as root, because the Docker stand-in needs it.
 

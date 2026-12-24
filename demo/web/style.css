@@ -264,6 +264,9 @@ button.start .icon { width: 1.3rem; height: 1.3rem; margin-top: .1rem; color: va
 button.start b { display: block; font-weight: 600; }
 button.start .hint { display: block; font-size: .8rem; line-height: 1.35; margin-top: .15rem; }
 @media (max-width: 520px) { .starts { grid-template-columns: 1fr; } }
+.notice { margin: .8rem 0 0; padding: .55rem .75rem; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius); font-size: .85rem; }
+.notice p { margin: 0; }
+.notice p + p { margin-top: .35rem; }
 /* how it works, which can be folded away */
 dialog details { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .6rem; }
 dialog summary { cursor: pointer; font-weight: 600; }
