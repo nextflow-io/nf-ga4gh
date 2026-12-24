@@ -155,6 +155,9 @@ public class Server {
         } finally {
             // a run that fails early leaves its plugins started, and the next would refuse to start
             try { nextflow.plugin.Plugins.stop(); } catch (Throwable ignored) { }
+            // and one that is stopped as it starts leaves its session's cache open, and
+            // locked, so a -resume of it would fail; closing it again does nothing
+            try { if (nextflow.Global.getSession() instanceof nextflow.Session s && s.getCache() != null) s.getCache().close(); } catch (Throwable ignored) { }
             SIGNALS.forEach((name, h) -> {
                 try { sun.misc.Signal.handle(new sun.misc.Signal(name), h); } catch (IllegalArgumentException ignored) { }
             });
