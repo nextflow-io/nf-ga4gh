@@ -1,8 +1,11 @@
 // The Diagram tab: the workflow that was run last, drawn from what the machine
 // says of it. Nextflow's log has the DRS objects it asked for and the tasks it
 // sent; Funnel has the tasks' states, times and files; drs-lite has what was
-// published. What happened is played in order, slowly enough to follow.
-// (The guide's diagram, diagram.js, explains drs.nf; this one is any workflow.)
+// published. What happened is played in order, slowly enough to follow, on the
+// guide's diagram (diagram.js), with this run's names in place of those of drs.nf.
+import { showDiagram } from "./diagram.js";
+import { name } from "./tour.js";
+
 const NEXTFLOW = {
   started: /Launcher - \$> (.*)/,
   launched: /Launching `(.+?)` \[(.+?)\]/,
@@ -18,7 +21,6 @@ const NEXTFLOW = {
 const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
 const base = (path) => path.split("/").pop();
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
-const human = (n) => (n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 2 ** 20).toFixed(1)} MiB`);
 const FAILED = /ERROR|CANCEL|PREEMPT/;
 
 // Prints whether Nextflow is running, what is needed of the log of the last `nextflow run`, in the home folder
@@ -108,191 +110,284 @@ export function whatHappened(lines, allTasks, objects, running = false) {
   return { run, events: events.sort((a, b) => a.at - b.at) };
 }
 
-const WIRES = { 1: "GET object", 2: "the file", 7: "publish", 3: "POST task", 6: "GET state", 5: "writes" };
-const wire = (step, back = "") => `<div class="flow-wire ${back}" data-step="${step}"><b>${step}</b><span>${WIRES[step]}</span><i></i></div>`;
+// ---- the run as a tour (tour.js) of the guide's diagram
 
-function h(tag, attrs = {}, ...inside) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "onclick") el.onclick = v;
-    else if (v !== undefined && v !== false) el.setAttribute(k, v === true ? "" : v);
-  }
-  el.append(...inside.filter((x) => x !== undefined && x !== false));
-  return el;
-}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`);
+const [G, B, A, R] = ["green", "blue", "amber", "red"].map((color) => (text) => name(color)(esc(text)));
+// a name with its middle left out, if it is long: its end says what it is
+const cut = (s, max) => (s.length <= max ? s : `${s.slice(0, Math.ceil(max / 2) - 1)}…${s.slice(s.length - Math.floor(max / 2))}`);
+const start = (s, max) => (s.length <= max ? s : `${s.slice(0, max - 1)}…`);
+const short = (task) => task.split(":").pop(); // of a process in a workflow in a workflow
+const title = (file) => (file === ".command.out" ? "its output" : file);
+
+const CLIENTS = { drs: ["drs-client", "drs"], tes: ["tes-client", "tes"] };
+const LEGS = {
+  1: (e) => ({ color: "green", icon: "search", label: `${base(e.object)}?`, between: CLIENTS.drs, say: `The ${G("DRS client")} asks ${G("drs-lite")} for ${G(e.object)}.` }),
+  2: (e) => ({ color: "green", icon: "file-text", label: base(e.object), between: CLIENTS.drs, also: ["work", "files"], say: `${G("drs-lite")} sends the file, and Nextflow stages it for the task.` }),
+  3: (e, t) => ({ color: "blue", icon: "clipboard-list", label: t.name, between: CLIENTS.tes, say: `The ${B("TES client")} posts ${B(t.name)} to ${B("Funnel")}.` }),
+  4: (e, t) => ({ color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], say: `${B("Funnel")} runs ${B(t.name)}${t.inputs.length ? `, which reads ${esc(cut(t.inputs[0].name, 28))}` : ""}.` }),
+  5: (e, t) => ({ color: "blue", icon: "file-plus", label: "write", between: ["task", "work"], say: `${B(t.name)} writes ${esc(cut(title(t.outputs[0].name), 28))} to the ${A("work directory")}.` }),
+  6: (e, t) => ({ color: "blue", icon: e.failed ? "x" : "circle-check", label: e.state, answer: true, between: CLIENTS.tes,
+    say: `The ${B("TES client")} asks ${B("Funnel")} about ${B(t.name)}: ${e.failed ? R(e.state) : esc(e.state)}.` }),
+  7: (e) => ({ color: "amber", icon: "upload", label: base(e.object), between: ["nextflow", "drs"], also: ["work", "files"], say: `${A("Nextflow")} publishes ${esc(cut(base(e.object), 28))}, a new object in ${G("drs-lite")}.` }),
+};
+const CHAPTER = ["", "Ask", "Get", "Submit", "Run", "Write", "Check", "Publish"];
+
+// What the diagram's texts about drs.nf say of another run: `r` has the run, and the
+// task, files and object of the step. site.mjs checks that none is left out.
+const json = (s) => JSON.stringify(s).slice(1, -1);
+const line = (r, i, max) => start(r.script[i] ?? "", max);
+export const TEXTS = {
+  "run drs.nf": (r) => (r.file ? `run ${cut(r.file, 16)}` : ""),
+  "file('drs://localhost:5000/inputs/sequences.fa')": (r) => (r.usesDrs ? `file('drs://localhost:5000/${cut(r.object, 26)}')` : "no drs:// inputs in this run"),
+  "asks the server for the object, then for the URL of its file,": (r, max, text) => (r.usesDrs ? text : ""),
+  "which Nextflow stages for the task": (r, max, text) => (r.usesDrs ? text : ""),
+  "becomes a file for the task": (r, max, text) => (r.usesDrs ? text : ""),
+  "drs://localhost:5000/": (r) => (r.usesDrs ? "drs://localhost:5000/" : "no drs:// inputs in this run"),
+  "  inputs/sequences.fa": (r) => (r.usesDrs ? `  ${cut(r.object, 28)}` : ""),
+  "inputs/sequences.fa": (r) => cut(r.object, 24),
+  "results/": (r) => (r.published ? `${cut(r.published.replace(/\/?[^/]*$/, ""), 22)}/` : ""),
+  "  sequences.gc.tsv": (r) => (r.published ? `  ${cut(base(r.published), 22)}` : ""),
+  "GC_CONTENT": (r) => cut(r.task ? short(r.task.name) : "none yet", 17),
+  "awk … > sequences.gc.tsv": (r) => line(r, 0, 25),
+  "sequences.fa": (r, max) => cut(r.input, max),
+  "staged by Nextflow": (r) => (r.input ? more(r.task.inputs, "staged by Nextflow") : ""),
+  "from Nextflow": (r) => (r.input ? more(r.task.inputs, "from Nextflow") : ""),
+  "the input, staged": (r) => (r.input ? more(r.task.inputs, "the input, staged") : ""),
+  "sequences.gc.tsv": (r, max) => cut(r.output, max),
+  "written by the task": (r) => (r.output ? more(r.task.outputs, "written by the task") : ""),
+  "from the task": (r) => (r.output ? more(r.task.outputs, "from the task") : ""),
+  "the result": (r) => (r.output ? more(r.task.outputs, r.output === ".command.out" ? "what it printed" : "the result") : ""),
+  "0: it worked": (r) => (r.task?.exit === undefined ? "" : `${r.task.exit}: it ${r.task.exit ? "failed" : "worked"}`),
+  '  "id": "inputs/sequences.fa",': (r) => `  "id": "${json(cut(r.object, 34))}",`,
+  '   "inputs/sequences.fa",': (r) => `   "${json(cut(r.object, 24))}",`,
+  '  "self_uri": "drs://localhost:5000/inputs/sequences.fa",': (r) => `  "self_uri": "drs://localhost:5000/${json(cut(r.object, 24))}",`,
+  '  "size": 373,': (r) => `  "size": ${r.size},`,
+  ' "size": 373,': (r) => ` "size": ${r.size},`,
+  '  "checksums": [{ "type": "sha-256", "checksum": "4d446d…" }],': (r) => `  "checksums": [{ "type": "sha-256", "checksum": "${r.sum.slice(0, 6)}…" }],`,
+  '{ "name": "GC_CONTENT (1)",': (r) => (r.task ? `{ "name": "${json(cut(r.task.name, 22))}",` : "{"),
+  '  "inputs":  [{ "path": "/work/sequences.fa", … }, …],': (r) => `  "inputs":  [{ "path": "/work/${json(cut(r.input || ".command.sh", 24))}", … }, …],`,
+  '  "outputs": [{ "path": "/work/sequences.gc.tsv", … }, …] }': (r) => `  "outputs": [{ "path": "/work/${json(cut(r.output || ".command.out", 24))}", … }, …] }`,
+  '    "/work/sequences.fa" }, …],': (r) => `    "/work/${json(cut(r.input || ".command.sh", 16))}" }, …],`,
+  '  "/work/sequences.gc.tsv" }]}': (r) => `  "/work/${json(cut(r.output || ".command.out", 17))}" }]}`,
+  "awk -v OFS='\\t' '": (r) => line(r, 0, 40),
+  "  { n += length($0); gc += gsub(…) } …": (r) => line(r, 1, 40),
+  "' sequences.fa > sequences.gc.tsv": (r) => (r.script.length > 3 ? "…" : line(r, 2, 40)),
+  "awk -v OFS='\\t' '…' sequences.fa \\": (r) => line(r, 0, 50),
+  "  > sequences.gc.tsv": (r) => (r.script.length > 2 ? "…" : line(r, 1, 50)),
+};
+const more = (files, text) => (files.length > 1 ? `and ${files.length - 1} more` : text);
+const unescape = (s) => s.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+export const textsOf = (svg) => [...svg.matchAll(/(<text[^>]*>)([^<]*)/g)].map((m) => unescape(m[2]));
+
+const UNUSED = new Set(["drs-client", "drs"]);
 
 // Draws in `box`. `type` runs a command in the terminal (and with `true`, stays
 // here). The page calls update() with what it polls, and a way to run a command
-// in the machine out of sight.
-export function setUpLive(box, type) {
+// in the machine out of sight. `shown` says whether it can be seen.
+export function setUpLive(box, type, shown) {
   box.innerHTML = `
-    <div class="flow-none">
-      <p>Run a workflow, and this shows what it does, as it does it: the DRS objects it reads and publishes, and its tasks on Funnel.</p>
-      <p class="flow-start"><button type="button" data-cmd="nextflow run hello.nf">Run hello.nf</button> <button type="button" data-cmd="nextflow run drs.nf">Run drs.nf</button></p>
-    </div>
-    <div class="flow-run" hidden>
-      <div class="flow-head"><code></code><span class="flow-state" role="status"></span>
-        <button type="button" class="flow-again"><svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg><span>Replay</span></button></div>
-      <p class="flow-now" aria-hidden="true"></p>
-      <div class="flow">
-        <section class="flow-box nextflow" data-in="0"><h3>Workflow</h3><h4 class="flow-script"></h4><p class="flow-name"></p>
-          <div class="flow-part drs" data-in="1 2 7"><h4>DRS client</h4><p></p></div>
-          <div class="flow-part tes" data-in="3 6"><h4>TES client</h4><p></p></div></section>
-        <div class="flow-wires drs">${wire(1)}${wire(2, "back")}${wire(7)}</div>
-        <section class="flow-box drs" data-in="1 2 7"><h3>GA4GH DRS server</h3><h4>drs-lite</h4><ul class="flow-objects"></ul></section>
-        <div class="flow-wires tes">${wire(3)}${wire(6)}</div>
-        <section class="flow-box tes" data-in="3 4 6"><h3>GA4GH TES server</h3><h4>Funnel</h4><ul class="flow-tasks"></ul></section>
-        <div class="flow-down" data-step="4"><b>4</b><span>runs</span><i></i></div>
-        <section class="flow-box work" data-in="5"><h3>Work directory</h3><p class="flow-folder"></p><ul class="flow-files"></ul></section>
-        <div class="flow-wires task">${wire(5, "back")}</div>
-        <section class="flow-box task" data-in="4 5"><h3>Task</h3><h4 class="flow-task"></h4><p class="flow-exit"></p><pre class="flow-code"></pre></section>
-      </div>
-      <ol class="flow-events"></ol>
-    </div>`;
+    <div class="flow-head"><code></code><span class="flow-state" role="status">Run a workflow to follow it here.</span>
+      <span class="flow-start"><button type="button" data-cmd="nextflow run hello.nf">Run hello.nf</button><button type="button" data-cmd="nextflow run drs.nf">Run drs.nf</button></span></div>
+    <figure class="diagram flow-figure">
+      <div id="live"></div>
+      <figcaption class="diagram-player" hidden>
+        <button class="diagram-play icon-button" type="button"></button>
+        <div class="timeline">
+          <div class="scrubber" role="slider" tabindex="0" aria-label="Timeline of the last run"><div class="track"></div><div class="handle"></div></div>
+          <div class="chapters"></div>
+        </div>
+        <button class="diagram-back icon-button" type="button" aria-label="Show the whole diagram" title="Show the whole diagram" hidden>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg></button>
+      </figcaption>
+    </figure>
+    <ol class="flow-events"></ol>`;
   const $ = (selector) => box.querySelector(selector);
   for (const b of box.querySelectorAll("[data-cmd]")) b.onclick = () => {
     type(b.dataset.cmd, true);
     // it can take a while: the machine may still be starting, and then Nextflow
-    const none = $(".flow-none"), text = none.firstElementChild, was = text.textContent;
-    text.textContent = `Starting ${b.dataset.cmd}…`;
-    none.classList.add("starting");
+    const was = $(".flow-state").textContent;
+    $(".flow-state").textContent = `Starting ${b.dataset.cmd}…`;
+    $(".flow-start").style.visibility = "hidden";
     setTimeout(() => {
-      text.textContent = was;
-      none.classList.remove("starting");
+      $(".flow-start").style.visibility = "";
+      if (!run) $(".flow-state").textContent = was;
     }, 40000);
   };
 
-  let run = null, events = [], objects = [];
-  let shown = new Set(), now = null; // the events that have been played, and the last of them
-  let picked = null;                 // the task that was selected, else the one at work
-  let timer = 0, isShown = () => false;
-  const scripts = new Map();         // of each task's folder
+  let run = null, events = [], objects = [], order = []; // order: of the legs' events, by id
+  let tour = null, drawing = false, again = false; // again: it has been played to its end
+  const scripts = new Map(); // of each task's folder
 
-  // Plays the next event, and waits: less if many are waiting
-  function play() {
-    clearTimeout(timer);
-    timer = 0;
-    if (!isShown()) return;
-    const waiting = events.filter((e) => !shown.has(e.id));
-    if (waiting.length) {
-      now = waiting[0];
-      shown.add(now.id);
-      timer = setTimeout(play, waiting.length > 40 ? 60 : Math.max(200, 900 - 25 * waiting.length));
-    } else if (now && run.end) now = null; // the end: nothing is under way
-    draw();
-  }
-  $(".flow-again").onclick = () => {
-    [shown, picked, now] = [new Set(), null, null];
-    play();
+  const story = {
+    prefix: "live-", title: "The last workflow that was run", describe: "How it went over the GA4GH TES and DRS APIs. The list under the diagram has its steps.",
+    legs: [], chapters: [], over: true,
+    get seconds() { return again ? 2.6 : Math.max(0.8, Math.min(1.7, 24 / this.legs.length)); }, // the first time, it has a run to keep up with
+    loop: false, shown,
+    // the leg from which a file is there
+    made(item, at) {
+      const t = taskAt(at), index = (test) => story.legs.findIndex((leg) => test(leg.event));
+      if (!t) return Infinity;
+      const none = (i) => (i < 0 ? Infinity : i);
+      if (item.made === 7) return none(index((e) => e.step === 7));
+      if (item.made === 5) return none(index((e) => e.task === t.id && (e.step === 5 || (e.step === 6 && e.failed))));
+      const sent = index((e) => e.step === 3 && e.task === t.id), got = index((e) => e.step === 2 && t.inputs.some((f) => f.from === e.object));
+      return got < 0 ? sent : Math.min(sent, got);
+    },
+    unused: (item) => Boolean(run) && !usesDrs() && (UNUSED.has(item.in) || [1, 2, 7].includes(item.step)),
+    label(svg, at, narrow) {
+      const r = about(at), files = narrow && /class="code mono"/.test(svg) ? 16 : 24;
+      return svg.replace(/(<text[^>]*>)([^<]*)/g, (all, tag, text) => {
+        const says = TEXTS[unescape(text)];
+        return says ? tag + esc(says(r, files, unescape(text))) : all;
+      });
+    },
   };
+  const usesDrs = () => events.some((e) => e.object);
+  const taskOf = (id) => run?.tasks.find((t) => t.id === id);
 
-  // Keeps what is there if it would be the same, so that focus and scroll stay
-  const drawn = new Map();
-  function fill(selector, key, make) {
-    const text = JSON.stringify(key);
-    if (drawn.get(selector) === text) return;
-    drawn.set(selector, text);
-    const el = $(selector), focus = el.contains(document.activeElement) && document.activeElement.dataset.key;
-    el.replaceChildren(...[make()].flat());
-    if (focus) [...el.querySelectorAll("[data-key]")].find((b) => b.dataset.key === focus)?.focus();
+  // The task that a leg is about: for a file that is fetched, the one that reads it
+  function taskAt(at) {
+    const event = story.legs[at]?.event;
+    if (!event) return run?.tasks.at(-1);
+    if (event.task) return taskOf(event.task);
+    return run.tasks.find((t) => (event.step === 7 ? t.outputs : t.inputs).some((f) => (event.step === 7 ? f.name === base(event.object) : f.from === event.object))) ?? run.tasks[0];
   }
-  const words = (selector, text) => { if ($(selector).textContent !== text) $(selector).textContent = text; };
+  function about(at) {
+    const task = taskAt(at), event = story.legs[at]?.event;
+    const read = event && [1, 2].includes(event.step) ? event.object : task?.inputs.find((f) => f.from)?.from;
+    const object = read ?? events.find((e) => e.object && !e.fresh)?.object ?? objects[0]?.id ?? "";
+    const o = objects.find((x) => x.id === object);
+    return {
+      file: run?.script ?? "", usesDrs: usesDrs(), task, object, size: o?.size ?? 0, sum: o?.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "",
+      published: (event?.fresh ? event : events.findLast((e) => e.fresh))?.object ?? "",
+      input: task?.inputs[0]?.name ?? "", output: task?.outputs[0]?.name ?? "",
+      script: (scripts.get(task?.folder) ?? "").split("\n"),
+    };
+  }
+
+  function retell(another) {
+    const known = new Map(events.filter((e) => e.step).map((e) => [e.id, e]));
+    // while it plays, what comes in late goes last; when it is played again, in its place
+    order = another || tour?.ended ? [...known.keys()] : [...order.filter((id) => known.has(id)), ...[...known.keys()].filter((id) => !order.includes(id))];
+    const before = story.legs.length;
+    story.legs = order.map((id) => {
+      const event = known.get(id), task = event.task && taskOf(event.task);
+      const leg = LEGS[event.step](event, task && { ...task, name: cut(short(task.name), 26) });
+      return { ...leg, label: cut(leg.label, 20), step: event.step, event };
+    });
+    // the same step, for one task after another, is one chapter
+    story.chapters = [];
+    story.legs.forEach((leg, i) => {
+      const last = story.chapters.at(-1);
+      if (last && story.legs[i - 1].step === leg.step) last[2]++;
+      else story.chapters.push([CHAPTER[leg.step], i, 1]);
+    });
+    story.over = Boolean(run.end);
+    $(".chapters").classList.toggle("many", story.chapters.length > 10);
+    $(".chapters").classList.toggle("most", story.chapters.length > 18);
+    if (another || story.legs.length !== before) tour?.changed(another);
+    else tour?.redrawn();
+  }
 
   function draw() {
-    $(".flow-none").hidden = Boolean(run);
-    $(".flow-run").hidden = !run;
+    $(".flow-start").hidden = Boolean(run);
     if (!run) return;
-    const past = events.filter((e) => shown.has(e.id)), over = past.at(-1)?.id === "end";
-    const has = (id) => shown.has(id);
-    words(".flow-head code", run.command);
-    words(".flow-state", over ? (run.error ? (run.error === "stopped" ? "Stopped" : "Failed") : `Done in ${((run.end - run.start) / 1000).toFixed(1)} s`) : "Running…");
-    $(".flow-state").dataset.is = over ? (run.error ? "failed" : "done") : "running";
-    $(".flow-again").disabled = !over;
-    words(".flow-script", run.script || "Nextflow");
-    words(".flow-name", run.name);
-    words(".flow-now", past.at(-1)?.text ?? "");
-
-    // the wires that have been used, and the one in use
-    for (const el of box.querySelectorAll("[data-step]")) {
-      const step = Number(el.dataset.step);
-      el.classList.toggle("used", past.some((e) => e.step === step));
-      const on = now?.step === step;
-      if (on && el.dataset.now !== now.id) { // again, from its start
-        el.classList.remove("now");
-        void el.offsetWidth;
+    $(".flow-head code").textContent = run.command;
+    const state = run.end ? (run.error ? (run.error === "stopped" ? "Stopped" : "Failed") : `Done in ${((run.end - run.start) / 1000).toFixed(1)} s`) : run.tasks.length ? "Running…" : "Starting…";
+    if ($(".flow-state").textContent !== state) $(".flow-state").textContent = state;
+    $(".flow-state").dataset.is = run.end ? (run.error ? "failed" : "done") : "running";
+    // each step, to go to it, and what it is about, to look at in the terminal
+    const list = $(".flow-events"), focus = list.contains(document.activeElement) && document.activeElement.dataset.key;
+    list.replaceChildren(...events.map((e) => {
+      const li = document.createElement("li");
+      li.dataset.id = e.id;
+      li.innerHTML = `<time>${Math.max(0, (e.at - run.start) / 1000).toFixed(1)} s</time>${e.step ? `<b aria-hidden="true">${e.step}</b>` : "<span></span>"}`;
+      const text = document.createElement(e.step ? "button" : "span");
+      text.textContent = e.text;
+      if (e.failed) text.className = "failed";
+      if (e.step) {
+        li.dataset.color = LEGS_COLOR[e.step];
+        Object.assign(text, { type: "button", title: "Show this step", onclick: () => {
+          const leg = story.legs.findIndex((l) => l.event.id === e.id);
+          if (leg < 0) return;
+          tour?.goTo(leg);
+          box.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        } });
+        text.dataset.key = e.id;
       }
-      el.dataset.now = on ? now.id : "";
-      el.classList.toggle("now", on);
-    }
-    for (const el of box.querySelectorAll("[data-in]")) el.classList.toggle("now", now ? el.dataset.in.split(" ").includes(String(now.step)) : false);
-    const usesDrs = events.some((e) => e.object);
-    for (const el of box.querySelectorAll(".flow > .drs, .flow-part.drs")) el.classList.toggle("unused", !usesDrs);
-    words(".flow-part.drs p", usesDrs ? "turns drs:// inputs into files" : "no drs:// inputs in this run");
-    const sent = run.tasks.filter((t) => has(`send ${t.id}`));
-    words(".flow-part.tes p", sent.length ? `${sent.length} task${sent.length > 1 ? "s" : ""} sent` : "turns each process into tasks");
-
-    // drs-lite: this run's objects first
-    const used = new Set(events.filter((e) => e.object).map((e) => e.object));
-    const fresh = new Set(events.filter((e) => e.fresh).map((e) => e.object));
-    const list = objects.filter((o) => !fresh.has(o.id) || past.some((e) => e.fresh && e.object === o.id))
-      .sort((a, b) => used.has(b.id) - used.has(a.id)).slice(0, 6);
-    fill(".flow-objects", [list.map((o) => [o.id, o.size]), now?.object, [...fresh]], () => list.map((o) =>
-      h("li", { class: now?.object === o.id ? "now" : undefined }, h("button", { type: "button", "data-key": o.id, title: `Fetch drs://localhost:5000/${o.id} over the DRS API`,
-        onclick: () => type(`curl -s localhost:5000/ga4gh/drs/v1/objects/${o.id} | jq`) }, o.id), h("small", {}, fresh.has(o.id) ? `new, ${human(o.size)}` : human(o.size)))));
-
-    // Funnel's tasks, and the one that is looked at
-    const state = (t) => past.filter((e) => e.task === t.id && e.state).at(-1)?.state;
-    const task = sent.find((t) => t.id === picked) ?? sent.find((t) => t.id === past.filter((e) => e.task).at(-1)?.task);
-    fill(".flow-tasks", [sent.map((t) => [t.id, state(t)]), task?.id], () => (sent.length ? sent.map((t) =>
-      h("li", {}, h("button", { type: "button", "data-key": t.id, "aria-pressed": String(t === task), title: `Show ${t.name}`, onclick: () => {
-        picked = t.id;
-        draw();
-      } }, t.name), h("small", { class: `state-${state(t)}` }, state(t).replace("_ERROR", " ERROR").toLowerCase())))
-      : h("li", { class: "hint" }, "no tasks yet")));
-
-    const wrote = task && has(`write ${task.id}`), done = task && has(`done ${task.id}`);
-    words(".flow-task", task?.name ?? "");
-    words(".flow-exit", !task ? "none yet" : done && task.exit !== undefined ? `exit ${task.exit}, ${(task.ms / 1000).toFixed(1)} s` : has(`run ${task.id}`) ? "running" : "waiting");
-    words(".flow-code", (task && scripts.get(task.folder)) ?? "");
-    const short = (path) => path.replace(/^\/home\/user\//, "~/").replace(/\/(\w\w\/\w{6})\w+/, "/$1*");
-    words(".flow-folder", task?.folder ? short(task.folder).replace(/^~\//, "").replace("*", "…") : "");
-    const files = task ? [...task.inputs.map((f) => ({ ...f, note: f.from ? "from drs-lite" : "input" })),
-      ...(wrote || (done && task.failed) ? task.outputs.map((f) => ({ ...f, note: `written, ${human(f.size)}` })) : [])] : [];
-    fill(".flow-files", files, () => files.map((f) => {
-      const path = short(f.url);
-      return h("li", {}, h("button", { type: "button", "data-key": f.url, title: "Show it in the terminal",
-        onclick: () => type(`head ${/^[\w.~*/-]+$/.test(path) ? path : quote(f.url)}`) }, f.name === ".command.out" ? "output" : f.name), h("small", {}, f.note));
+      li.append(text);
+      const command = lookAt(e);
+      if (command) {
+        const look = document.createElement("button");
+        Object.assign(look, { type: "button", className: "look", textContent: "Look", title: `Type ${command}`, onclick: () => type(command) });
+        look.dataset.key = `look ${e.id}`;
+        li.append(look);
+      }
+      return li;
     }));
+    if (focus) [...list.querySelectorAll("[data-key]")].find((b) => b.dataset.key === focus)?.focus();
+    mark();
+  }
+  // the list follows the diagram
+  function mark() {
+    if (tour?.ended && run?.end) again = true;
+    const now = tour?.ended ? null : story.legs[tour?.at]?.event.id;
+    for (const li of $(".flow-events").children) li.classList.toggle("now", li.dataset.id === now);
+  }
+  setInterval(() => shown() && mark(), 200);
 
-    fill(".flow-events", [past.map((e) => [e.id, e.text]), now?.id], () => past.map((e) => h("li", { class: `${e === now ? "now" : ""}${e.failed ? " failed" : ""}` },
-      h("time", {}, `${Math.max(0, (e.at - run.start) / 1000).toFixed(1)} s`), h("b", { "data-of": e.step, "aria-hidden": e.step ? undefined : "true" }, e.step ? String(e.step) : ""), h("span", {}, e.text))));
+  const path = (p) => {
+    const s = p.replace(/^\/home\/user\//, "~/").replace(/\/(\w\w\/\w{6})\w{20,}\//, "/$1*/");
+    return /^[\w.~*/-]+$/.test(s) ? s : quote(p);
+  };
+  function lookAt(e) {
+    if (e.step === 1 || e.step === 7) return `curl -s localhost:5000/ga4gh/drs/v1/objects/${/^[\w./-]+$/.test(e.object) ? e.object : quote(encodeURI(e.object))} | jq`;
+    const task = taskOf(e.task);
+    if (e.step === 3 && task.folder) return `cat ${path(`${task.folder}/.command.sh`)}`;
+    if (e.step === 5) return `head ${path(task.outputs[0].url)}`;
+  }
+
+  // the diagram, the first time that it is looked at
+  async function open() {
+    if (drawing || !shown()) return;
+    drawing = true;
+    try {
+      tour = await showDiagram($("#live"), $(".diagram-player"), $(".diagram-back"), story);
+    } catch (err) {
+      drawing = false;
+      throw err;
+    }
   }
 
   let reading = false;
-  draw();
   return {
     get over() { return !run || Boolean(run.end); },
-    async update(tasks, nowObjects, read, whetherShown) {
-      isShown = whetherShown;
+    open,
+    async update(tasks, nowObjects, read) {
       if (reading) return;
       reading = true;
       try {
+        await open();
         const folders = tasks.map(folderOf).filter((f) => f && !scripts.has(f)).slice(0, 20);
         const parts = (await read(command(folders))).split(/^@@ /m);
         const running = parts.some((p) => p.startsWith("running")), i = parts.findIndex((p) => p.startsWith("log\n"));
-        const log = parts[i], rest = parts.slice(i + 1);
-        for (const part of rest) {
+        for (const part of parts.slice(i + 1)) {
           const at = part.indexOf("\n"), script = part.slice(at + 1).trim();
           if (script) scripts.set(part.slice(0, at), script);
         }
-        const all = whatHappened(readLog(log), tasks, nowObjects, running);
-        if (!all) return;
-        if (all.run.id !== run?.id) [shown, picked, now] = [new Set(), null, null];
-        [run, events, objects] = [all.run, all.events, nowObjects];
-        if (!timer) play();
+        const all = whatHappened(readLog(parts[i]), tasks, nowObjects, running);
+        objects = nowObjects;
+        if (!all) return tour?.redrawn();
+        const another = all.run.id !== run?.id;
+        if (another) again = false;
+        ({ run, events } = all);
+        retell(another);
+        draw();
       } finally {
         reading = false;
       }
     },
   };
 }
+const LEGS_COLOR = { 1: "green", 2: "green", 3: "blue", 4: "blue", 5: "blue", 6: "blue", 7: "amber" };

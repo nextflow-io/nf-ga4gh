@@ -193,90 +193,28 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 /* an object that appeared since the last look */
 @keyframes fresh { from { background: color-mix(in srgb, var(--accent) 35%, transparent); } to { background: transparent; } }
 #drs-body tr.fresh { animation: fresh 2.5s ease-out; }
-/* The diagram of the last run (live.js) */
-#live-view {
-  --drs: #4cc38a; --tes: #6cb6ff; --task: #e0a84a;
-  padding: .75rem .9rem .9rem; overflow: auto; container-type: inline-size; overscroll-behavior: contain;
-}
-:root[data-theme="light"] #live-view { --drs: #087f5b; --tes: #1a66c9; --task: #96590a; }
-.flow-none { margin: auto; max-width: 26rem; text-align: center; color: var(--muted); }
-.flow-none[hidden], .flow-run[hidden] { display: none; }
-.flow-start { display: flex; justify-content: center; gap: .5rem; }
-.flow-head { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .75rem; margin-bottom: .75rem; }
+/* The diagram of the last run (live.js): the guide's, below, with a line over it and a list under it */
+#live-view { padding: .6rem .9rem .9rem; overflow: auto; overscroll-behavior: contain; container: flow / size; }
+#live-view > * { flex: none; }
+.flow-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; min-height: 2.2rem; }
 .flow-head code { font-weight: 600; overflow-wrap: anywhere; }
+.flow-head code:empty, .flow-start[hidden] { display: none; }
 .flow-state { font-size: .85rem; color: var(--muted); }
 .flow-state[data-is="done"] { color: var(--link); }
-.flow-state[data-is="failed"], .flow-events .failed span { color: #e5484d; }
-.flow-none.starting .flow-start { visibility: hidden; }
-.flow-now { display: none; }
-.flow-again { margin-left: auto; }
-.flow-again:disabled { visibility: hidden; }
-.flow { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1fr); grid-template-rows: minmax(8rem, auto) minmax(7rem, auto) 2.4rem minmax(9rem, auto); font-size: .8rem; }
-.flow h3 { margin: 0; font: 600 .7rem/1.4 var(--font); color: var(--muted); }
-.flow h4 { margin: 0; font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; }
-.flow p { margin: 0; color: var(--muted); overflow-wrap: anywhere; line-height: 1.35; }
-.flow ul { list-style: none; margin: .25rem 0 0; padding: 0; max-height: 12rem; overflow: auto; }
-.flow li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .5rem; }
-.flow small { color: var(--muted); font-size: .72rem; }
-.flow li button {
-  padding: .1rem 0; border: 0; background: none; color: var(--fg); font: .78rem/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: left; overflow-wrap: anywhere;
-  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px;
-}
-.flow li button:hover { text-decoration-color: currentColor; }
-.flow li button[aria-pressed="true"] { font-weight: 700; text-decoration-color: var(--task); }
-.flow li.now button { color: var(--drs); }
-.flow small.state-COMPLETE { color: var(--link); }
-.flow small[class*="ERROR"] { color: #e5484d; }
-.flow-box, .flow-part { --own: var(--line); min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .6rem; transition: border-color .25s, box-shadow .25s, opacity .25s; }
-.flow-box.drs, .flow-part.drs, .flow-wires.drs { --own: var(--drs); }
-.flow-box.tes, .flow-part.tes, .flow-wires.tes { --own: var(--tes); }
-.flow-box.task, .flow-box.work, .flow-wires.task, .flow-down { --own: var(--task); }
-.flow-box.now, .flow-part.now { border-color: var(--own); box-shadow: inset 0 0 0 1px var(--own); }
-.flow-box.nextflow.now { border-color: var(--muted); box-shadow: none; }
-.flow .unused { opacity: .4; }
-.flow-box.nextflow { grid-area: 1 / 1 / 3 / 2; display: flex; flex-direction: column; }
-.flow-part { flex: 1; margin-top: .5rem; display: flex; flex-direction: column; justify-content: center; }
-.flow-wires { grid-column: 2; display: flex; flex-direction: column; justify-content: center; gap: .5rem; }
-.flow-wires.drs { grid-row: 1; } .flow-wires.tes { grid-row: 2; } .flow-wires.task { grid-row: 4; }
-.flow-box.drs { grid-area: 1 / 3; margin-bottom: .6rem; } .flow-box.tes { grid-area: 2 / 3; }
-.flow-box.work { grid-area: 4 / 1; } .flow-box.task { grid-area: 4 / 3; }
-.flow-task:empty { display: none; }
-.flow-code { margin: .35rem 0 0; max-height: 7.5rem; overflow: auto; font: .7rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-.flow-code:empty { display: none; }
-/* an arrow: grey, then its colour once it has been used; a dot goes along it */
-.flow-wire { position: relative; padding: 0 0 .55rem; text-align: center; line-height: 1.3; color: var(--muted); font-size: .72rem; }
-.flow-wire i { position: absolute; left: .25rem; right: .25rem; bottom: .2rem; height: 0; border-top: 1.5px solid var(--line); }
-.flow-wire i::after { content: ""; position: absolute; right: 0; top: -4.5px; width: 6px; height: 6px; border: solid var(--line); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
-.flow-wire.back i, .flow-wire.back i::before { transform: scaleX(-1); }
-.flow b { margin-right: .3em; font-weight: 700; }
-.flow .used b { color: var(--own); }
-.flow .used i, .flow .used i::after { border-color: color-mix(in srgb, var(--own) 60%, transparent); }
-.flow [data-step].now { color: var(--fg); }
-.flow [data-step].now i, .flow [data-step].now i::after { border-color: var(--own); }
-.flow-wire i::before, .flow-down i::before { content: ""; position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--own); opacity: 0; }
-.flow-wire i::before { left: 0; top: -5.5px; }
-@keyframes along { from { left: 0; opacity: 1; } to { left: calc(100% - 10px); opacity: 1; } }
-@keyframes down { from { top: 0; opacity: 1; } to { top: calc(100% - 10px); opacity: 1; } }
-.flow-wire.now i::before { animation: along .8s ease-in-out; }
-.flow-down { grid-area: 3 / 3; position: relative; display: flex; align-items: center; justify-content: center; padding-left: 3.2rem; color: var(--muted); font-size: .72rem; }
-.flow-down i { position: absolute; left: 50%; top: .15rem; bottom: .15rem; border-left: 1.5px solid var(--line); }
-.flow-down i::after { content: ""; position: absolute; bottom: 0; left: -4.5px; width: 6px; height: 6px; border: solid var(--line); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.flow-down i::before { left: -5.5px; }
-.flow-down.now i::before { animation: down .8s ease-in-out; }
-.flow-events { list-style: none; margin: 1rem 0 0; padding: 0; font-size: .82rem; }
-.flow-events li { display: grid; grid-template-columns: 3.2rem 1rem minmax(0, 1fr); gap: .5rem; padding: .2rem .35rem; border-radius: 4px; overflow-wrap: anywhere; }
+.flow-state[data-is="failed"], .flow-events .failed { color: #e5484d; }
+.flow-start { display: flex; gap: .5rem; margin-left: auto; }
+.diagram.flow-figure { width: 100%; max-width: 46rem; margin: .4rem auto 0; }
+/* the portrait version is tall: as wide as lets its timeline show too */
+@container flow (max-width: 519px) { .diagram.flow-figure { max-width: clamp(17rem, (100cqh - 9.2rem) * 384 / 506, 28rem); } }
+.flow-events { list-style: none; max-width: 46rem; width: 100%; margin: .75rem auto 0; padding: 0; font-size: .82rem; }
+.flow-events li { display: grid; grid-template-columns: 3.2rem 1.25rem minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .1rem .35rem; border-radius: 4px; }
 .flow-events li.now { background: var(--line); }
 .flow-events time { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
-[data-of="1"], [data-of="2"], [data-of="7"] { color: var(--drs); } [data-of="3"], [data-of="6"] { color: var(--tes); } [data-of="4"], [data-of="5"] { color: var(--task); }
-@container (max-width: 430px) {
-  .flow { grid-template-columns: minmax(0, 1fr) 4.6rem minmax(0, 1fr); }
-  .flow-again span { display: none; } .flow-again { min-width: 2.75rem; min-height: 2.75rem; justify-content: center; margin-block: -.4rem; }
-  .flow-now { display: block; min-height: 2.7em; margin: 0 0 .6rem; font-size: .85rem; line-height: 1.35; }
-  .flow-box { padding: .45rem; } .flow-part { padding: .35rem; }
-  .flow-wire { font-size: .66rem; }
-  .flow li button { padding: .3rem 0; }
-}
-@media (prefers-reduced-motion: reduce) { .flow [data-step] i::before { animation: none !important; } .flow [data-step].now i { border-top-width: 3px; } }
+.flow-events b { width: 1.25rem; height: 1.25rem; line-height: 1.25rem; border-radius: 50%; text-align: center; font-size: .72rem; background: color-mix(in srgb, var(--step) 22%, var(--bg)); }
+.flow-events .now b { background: var(--step); color: #fff; }
+.flow-events button { padding: .15rem 0; border: 0; text-align: left; font-size: inherit; color: inherit; overflow-wrap: anywhere; }
+.flow-events button.look { padding: .1rem .5rem; border: 1px solid var(--line); color: var(--muted); font-size: .75rem; }
+@media (hover: hover) { .flow-events button:hover { color: var(--link); } }
 
 .state-EXECUTOR_ERROR, .state-SYSTEM_ERROR { color: #c62828; }
 
@@ -324,53 +262,56 @@ dialog summary:hover { color: var(--link); }
 dialog details[open] > summary { margin-bottom: .4rem; }
 dialog details p { margin: .4rem 0; }
 .diagram { margin: .6rem 0 0; container-type: inline-size; }
-#diagram { position: relative; }
+:is(#diagram, #live) { position: relative; }
 /* its place is kept while it loads: the two sizes in architecture.py */
-#diagram:empty { aspect-ratio: 728 / 496; }
-@container (max-width: 519px) { #diagram:empty { aspect-ratio: 384 / 506; } }
-#diagram .hit { fill: transparent; stroke: transparent; stroke-width: 2; cursor: pointer; outline: none; }
-#diagram .hit:focus-visible { stroke: var(--blue); }
-@media (hover: hover) { #diagram .hit:hover { stroke: var(--dot); } }
-#diagram svg { display: block; width: 100%; height: auto; }
+:is(#diagram, #live):empty { aspect-ratio: 728 / 496; }
+@container (max-width: 519px) { :is(#diagram, #live):empty { aspect-ratio: 384 / 506; } }
+:is(#diagram, #live) .hit { fill: transparent; stroke: transparent; stroke-width: 2; cursor: pointer; outline: none; }
+:is(#diagram, #live) .hit:focus-visible { stroke: var(--blue); }
+@media (hover: hover) { :is(#diagram, #live) .hit:hover { stroke: var(--dot); } }
+:is(#diagram, #live) svg { display: block; width: 100%; height: auto; }
 /* its layers (diagram.js): sheets as big as the diagram, and pieces that move by
    themselves, which the browser needn't paint again as they do */
-#diagram svg.sheet { position: absolute; inset: 0; pointer-events: none; }
-#diagram svg.top .hit { pointer-events: all; }
-#diagram .drawn { position: relative; overflow: hidden; } /* labels that are hidden can be past its edges */
-#diagram .moving .top { opacity: 0; } /* its outlines are put in place when the boxes are */
-#diagram svg.piece { position: absolute; left: 0; top: 0; width: var(--piece); height: var(--piece); overflow: visible; pointer-events: none; will-change: transform, opacity; }
-#diagram .message svg { width: 12px; height: 12px; }
+:is(#diagram, #live) svg.sheet { position: absolute; inset: 0; pointer-events: none; }
+:is(#diagram, #live) svg.top .hit { pointer-events: all; }
+#live .module { fill: url(#live-module); }
+.diagram-player.idle .handle, .diagram-player.idle .diagram-play { visibility: hidden; }
+.chapters.many span, .chapters.most { display: none; }
+:is(#diagram, #live) .drawn { position: relative; overflow: hidden; } /* labels that are hidden can be past its edges */
+:is(#diagram, #live) .moving .top { opacity: 0; } /* its outlines are put in place when the boxes are */
+:is(#diagram, #live) svg.piece { position: absolute; left: 0; top: 0; width: var(--piece); height: var(--piece); overflow: visible; pointer-events: none; will-change: transform, opacity; }
+:is(#diagram, #live) .message svg { width: 12px; height: 12px; }
 /* shadows are slow to paint; the dark theme's can't be seen */
-:root:not([data-theme="light"]) #diagram [filter], #diagram .moving [filter] { filter: none; }
+:root:not([data-theme="light"]) :is(#diagram, #live) [filter], :is(#diagram, #live) .moving [filter] { filter: none; }
 /* the diagram's own colours follow the system; make them follow the page */
-#diagram svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
-:root:not([data-theme="light"]) #diagram svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }
+:is(#diagram, #live) svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
+:root:not([data-theme="light"]) :is(#diagram, #live) svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }
 /* a step's colours: --step for lines and fills, --name for text; and the light and dark versions of the diagram's */
 [data-color="green"] { --step: #15803d; } [data-color="blue"] { --step: #2563eb; } [data-color="amber"] { --step: #b45309; }
 .callout .green { --name: #4ade80; } .callout .blue { --name: #93c5fd; } .callout .amber { --name: #fbbf24; }
 :root[data-theme="light"] .callout .green { --name: #15803d; } :root[data-theme="light"] .callout .blue { --name: #1d4ed8; } :root[data-theme="light"] .callout .amber { --name: #b45309; }
-#diagram [data-color="green"], #diagram [data-box="drs"], #diagram [data-sign="drs"] { --own: var(--green); }
-#diagram [data-color="amber"], #diagram [data-box="nextflow"], #diagram [data-sign="nextflow"] { --own: var(--amber); }
-#diagram [data-color="blue"], #diagram [data-box="tes"], #diagram [data-sign="tes"], #diagram [data-box="task"], #diagram [data-sign="task"] { --own: var(--blue); }
+:is(#diagram, #live) [data-color="green"], :is(#diagram, #live) [data-box="drs"], :is(#diagram, #live) [data-sign="drs"] { --own: var(--green); }
+:is(#diagram, #live) [data-color="amber"], :is(#diagram, #live) [data-box="nextflow"], :is(#diagram, #live) [data-sign="nextflow"] { --own: var(--amber); }
+:is(#diagram, #live) [data-color="blue"], :is(#diagram, #live) [data-box="tes"], :is(#diagram, #live) [data-sign="tes"], :is(#diagram, #live) [data-box="task"], :is(#diagram, #live) [data-sign="task"] { --own: var(--blue); }
 /* what can be selected: an outline in its colour, and a sign on its corner */
-#diagram .card[data-box]:not([data-box="work"]) { stroke: color-mix(in srgb, var(--own) 55%, var(--card)); stroke-width: 1.75; transition: stroke .25s, stroke-width .25s; }
-#diagram .sign { stroke: var(--own); pointer-events: none; }
-#diagram .sign circle { fill: var(--card); stroke-width: 1.5; }
-#diagram .sign path { stroke-width: 1.8; stroke-linecap: round; }
-#diagram .sign.open .up { display: none; }
+:is(#diagram, #live) .card[data-box]:not([data-box="work"]) { stroke: color-mix(in srgb, var(--own) 55%, var(--card)); stroke-width: 1.75; transition: stroke .25s, stroke-width .25s; }
+:is(#diagram, #live) .sign { stroke: var(--own); pointer-events: none; }
+:is(#diagram, #live) .sign circle { fill: var(--card); stroke-width: 1.5; }
+:is(#diagram, #live) .sign path { stroke-width: 1.8; stroke-linecap: round; }
+:is(#diagram, #live) .sign.open .up { display: none; }
 /* the step under way: its arrow, its number, and the two boxes it is between */
-#diagram[data-color="green"] svg { --now: var(--green); } #diagram[data-color="blue"] svg { --now: var(--blue); } #diagram[data-color="amber"] svg { --now: var(--amber); }
-#diagram .card[data-box].on { stroke: var(--now); stroke-width: 3; }
-#diagram .part[data-box] { transition: stroke-opacity .25s, stroke-width .25s, fill-opacity .25s; }
-#diagram .part[data-box].on { stroke-width: 2.5; stroke-opacity: 1; fill-opacity: .16; }
-#diagram .wire.on { stroke: var(--now); stroke-width: 2.5; }
-#diagram .head.green { stroke: var(--green); fill: none; } #diagram .head.blue { stroke: var(--blue); fill: none; } #diagram .head.amber { stroke: var(--amber); fill: none; }
-#diagram g.new > .mono { fill: var(--now); font-weight: 600; }
-#diagram g.on > circle { stroke: var(--card); stroke-width: 1.5; }
-#diagram g.on > .small { fill: var(--text); font-weight: 600; }
-#diagram .message { stroke: var(--own); color: var(--own); }
-#diagram .message rect { fill: var(--card); stroke-width: 1.4; }
-#diagram .message text { font-size: 10px; stroke: none; }
+:is(#diagram, #live)[data-color="green"] svg { --now: var(--green); } :is(#diagram, #live)[data-color="blue"] svg { --now: var(--blue); } :is(#diagram, #live)[data-color="amber"] svg { --now: var(--amber); }
+:is(#diagram, #live) .card[data-box].on { stroke: var(--now); stroke-width: 3; }
+:is(#diagram, #live) .part[data-box] { transition: stroke-opacity .25s, stroke-width .25s, fill-opacity .25s; }
+:is(#diagram, #live) .part[data-box].on { stroke-width: 2.5; stroke-opacity: 1; fill-opacity: .16; }
+:is(#diagram, #live) .wire.on { stroke: var(--now); stroke-width: 2.5; }
+:is(#diagram, #live) .head.green { stroke: var(--green); fill: none; } :is(#diagram, #live) .head.blue { stroke: var(--blue); fill: none; } :is(#diagram, #live) .head.amber { stroke: var(--amber); fill: none; }
+:is(#diagram, #live) g.new > .mono { fill: var(--now); font-weight: 600; }
+:is(#diagram, #live) g.on > circle { stroke: var(--card); stroke-width: 1.5; }
+:is(#diagram, #live) g.on > .small { fill: var(--text); font-weight: 600; }
+:is(#diagram, #live) .message { stroke: var(--own); color: var(--own); }
+:is(#diagram, #live) .message rect { fill: var(--card); stroke-width: 1.4; }
+:is(#diagram, #live) .message text { font-size: 10px; stroke: none; }
 /* the caption, and the line to its arrow */
 .callout { position: absolute; z-index: 2; pointer-events: none; width: max-content; max-width: min(235px, 66%); padding: .4rem .6rem; border: 1.5px solid var(--step); border-radius: 9px;
   background: var(--bg); font-size: .8rem; line-height: 1.35; box-shadow: 0 4px 14px rgb(0 0 0 / .18); opacity: 0; will-change: transform, opacity; }
@@ -378,14 +319,14 @@ dialog details p { margin: .4rem 0; }
 .callout i { display: inline-block; width: 1.15rem; height: 1.15rem; line-height: 1.15rem; border-radius: 50%; text-align: center; font-size: .7rem; font-weight: 700; font-style: normal; color: #fff; background: var(--step); }
 .stem { position: absolute; z-index: 1; pointer-events: none; background: var(--step); opacity: 0; }
 /* the player: a chapter for each step, in its colour, and a handle to drag */
-#diagram-player { margin-top: .6rem; min-height: 4.6rem; display: flex; gap: .75rem; }
-#diagram-player[hidden] { visibility: hidden; }
-#diagram-player .icon-button { flex: none; width: 2rem; height: 2rem; padding: 0; justify-content: center; border-color: transparent; color: var(--muted); }
-#diagram-back[hidden] { visibility: hidden; } /* its place is kept, so the timeline stays put */
+.diagram-player { margin-top: .6rem; min-height: 4.6rem; display: flex; gap: .75rem; }
+.diagram-player[hidden] { visibility: hidden; }
+.diagram-player .icon-button { flex: none; width: 2rem; height: 2rem; padding: 0; justify-content: center; border-color: transparent; color: var(--muted); }
+.diagram-back[hidden] { visibility: hidden; } /* its place is kept, so the timeline stays put */
 .timeline { position: relative; flex: 1; min-width: 0; }
 .scrubber { position: relative; padding: .75rem 0 .5rem; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; outline: none; }
 .track { display: flex; gap: 3px; height: 6px; transition: height .15s, margin .15s; }
-.track span { overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--step) 22%, var(--bg)); }
+.track span { overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--step, var(--muted)) 22%, var(--bg)); }
 .track i { display: block; height: 100%; background: var(--step); transform-origin: left; transform: scaleX(0); will-change: transform; }
 .scrubber:hover .track, .scrubber.held .track { height: 8px; margin: -1px 0; }
 .handle { position: absolute; top: calc(.75rem + 3px); width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 3px solid var(--bg); border-radius: 50%; background: var(--step); box-shadow: 0 0 0 1.5px var(--step), 0 1px 5px rgb(0 0 0 / .35); transition: scale .15s; will-change: transform; }
@@ -398,8 +339,8 @@ dialog details p { margin: .4rem 0; }
 .chapters [aria-current] { color: inherit; font-weight: 600; }
 .chapters [aria-current] b { background: var(--step); color: #fff; }
 .announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (hover: hover) { .chapters button:hover, #diagram-player .icon-button:hover { background: var(--line); color: inherit; } }
-@media (max-width: 560px) { #diagram-player { gap: .4rem; } .chapters button { font-size: .66rem; } }
+@media (hover: hover) { .chapters button:hover, .diagram-player .icon-button:hover { background: var(--line); color: inherit; } }
+@media (max-width: 560px) { .diagram-player { gap: .4rem; } .chapters button { font-size: .66rem; } }
 /* the dashboard's own tab only goes with the TES view */
 #tasks:not([data-view="tes"]) #dashboard-tab { display: none; }
 /* the dialog opens with its heading focused, so Tab starts at the first button */

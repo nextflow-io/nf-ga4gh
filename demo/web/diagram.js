@@ -1,8 +1,9 @@
 // The diagram in the About dialog, in which selecting a part expands it and
 // condenses the others. architecture.py works out where everything is in each
 // view and writes diagram.json; this draws it, and moves from view to view.
-// What goes on in it, step by step, is in tour.js.
-import { startTour } from "./tour.js";
+// What goes on in it, step by step, is in tour.js: a run of drs.nf, unless it is
+// given another story, as the Diagram tab does (live.js).
+import { DRS_NF, startTour } from "./tour.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const NARROW = 520; // px: below this, the portrait version, which stays legible on phones
@@ -11,10 +12,14 @@ const MS = 450;
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const clamp = (t) => Math.min(1, Math.max(0, t));
 
-export async function showDiagram(box, player, back) {
+export async function showDiagram(box, player, back, story = DRS_NF) {
   const res = await fetch("diagram.json");
   if (!res.ok) throw new Error(res.statusText);
   const data = await res.json();
+  // two diagrams on a page need names of their own for their markers
+  const { prefix = "" } = story, ref = (id) => `url(#${prefix}${id})`;
+  data.inner = data.inner.replaceAll(' id="', ` id="${prefix}`);
+  if (story.title) data.inner = data.inner.replace(/(<title.*?>)[^<]*(<.title>\s*<desc.*?>)[^<]*/s, (_, a, b) => a + story.title + b + story.describe);
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   let fig, name, parts, hits, signs, boxes, layer, drawn, tour, view = "overview", frame = 0, moving = false;
 
@@ -40,15 +45,15 @@ export async function showDiagram(box, player, back) {
     name = which;
     fig = data[which];
     const sheet = (attrs = {}) => element("svg", { viewBox: `0 0 ${fig.size.join(" ")}`, ...attrs });
-    const base = sheet({ role: "group", "aria-labelledby": "title desc" });
+    const base = sheet({ role: "group", "aria-labelledby": `${prefix}title ${prefix}desc` });
     base.innerHTML = data.inner + fig.static;
     const wires = sheet({ class: "sheet" }), rects = sheet({ class: "sheet" }), top = sheet({ class: "sheet top" });
     layer = document.createElement("div");
     const labels = document.createElement("div");
     parts = fig.items.map((item) => {
       const { kind } = item;
-      const el = kind === "rect" ? element("rect", { class: item.cls, rx: item.rx, filter: item.shadow ? "url(#shadow)" : undefined })
-        : kind === "wire" ? element("path", { class: item.cls, "marker-end": "url(#arrow)", "marker-start": item.both ? "url(#arrow)" : undefined })
+      const el = kind === "rect" ? element("rect", { class: item.cls, rx: item.rx, filter: item.shadow ? ref("shadow") : undefined })
+        : kind === "wire" ? element("path", { class: item.cls, "marker-end": ref("arrow"), "marker-start": item.both ? ref("arrow") : undefined })
         : piece(`<g>${item.svg ?? ""}</g>`, "label");
       const ink = kind === "g" ? el.firstChild : el; // what has the classes, and the size
       if (item.step) ink.dataset.step = item.step;
@@ -158,7 +163,7 @@ export async function showDiagram(box, player, back) {
     }
   });
   // Esc goes back to the whole diagram first, and only then closes the dialog
-  box.closest("dialog").addEventListener("keydown", (e) => {
+  (box.closest("dialog") ?? box.parentElement).addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || view === "overview" || !box.offsetParent) return;
     e.preventDefault();
     go("overview");
@@ -172,9 +177,10 @@ export async function showDiagram(box, player, back) {
   const pick = () => (box.clientWidth && box.clientWidth < NARROW ? "narrow" : "wide");
   draw(pick());
   tour = startTour(box, player, {
+    ref,
     get view() { return view; }, get moving() { return moving; }, get parts() { return parts; }, get layer() { return layer; },
-    get scale() { return box.clientWidth / fig.size[0]; },
-  });
+    get narrow() { return name === "narrow"; }, get scale() { return box.clientWidth / fig.size[0]; },
+  }, story);
   new ResizeObserver(() => {
     if (!box.clientWidth) return;
     if (pick() !== name) draw(pick());
@@ -183,4 +189,5 @@ export async function showDiagram(box, player, back) {
       tour.redrawn();
     }
   }).observe(box);
+  return tour;
 }

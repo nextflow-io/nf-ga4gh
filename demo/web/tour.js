@@ -2,7 +2,8 @@
 // step's arrow, stops halfway to open into a caption, and goes on. The step's
 // parts are lit and the rest fade; a timeline under the diagram plays, pauses
 // and goes back and forth. One clock moves all of it.
-const name = (color) => (text) => `<b class="${color}">${text}</b>`;
+// The Diagram tab plays other runs with it, as they happen (live.js).
+export const name = (color) => (text) => `<b class="${color}">${text}</b>`;
 const [G, B, A] = [name("green"), name("blue"), name("amber")];
 // also: what else has a part in it
 const LEGS = [
@@ -16,16 +17,22 @@ const LEGS = [
   { step: 7, color: "amber", icon: "upload", label: "sequences.gc.tsv", between: ["nextflow", "drs"], also: ["work", "files"], say: `${A("Nextflow")} publishes the result, a new object in ${G("drs-lite")}.` },
 ];
 const CHAPTERS = [["Ask", 0, 1], ["Get", 1, 1], ["Submit", 2, 1], ["Run", 3, 1], ["Write", 4, 1], ["Check", 5, 2], ["Publish", 7, 1]]; // name, first leg, how many
-const SECONDS = 3.4; // a leg takes
+// What a tour shows. Another one can also say what is in a label, when the legs
+// are not all there yet, and what has no part in it.
+export const DRS_NF = {
+  legs: LEGS, chapters: CHAPTERS, seconds: 3.4, // a leg takes
+  over: true, loop: true,
+  made: (item) => LEGS.findIndex((leg) => leg.step === item.made), // the leg that makes it
+};
 
 const plain = (leg) => leg.say.replace(/<.*?>/g, "");
 const icon = (id, attrs = 'class="icon"') => `<svg ${attrs} aria-hidden="true"><use href="icons.svg#${id}"/></svg>`;
-const part = (q, from, to) => Math.min(1, Math.max(0, (q - from) / (to - from)));
+export const part = (q, from, to) => Math.min(1, Math.max(0, (q - from) / (to - from)));
 const soft = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
 
-export function startTour(box, player, drawing) {
+export function startTour(box, player, drawing, story) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const [play, bar, track, handle, chapters] = ["#diagram-play", ".scrubber", ".track", ".handle", ".chapters"].map((s) => player.querySelector(s));
+  const [play, bar, track, handle, chapters] = [".diagram-play", ".scrubber", ".track", ".handle", ".chapters"].map((s) => player.querySelector(s));
   const add = (parent, className) => parent.appendChild(Object.assign(document.createElement("div"), { className }));
   const stem = add(box, "stem"), callout = add(box, "callout"), announce = add(player.querySelector(".timeline"), "announce");
   stem.ariaHidden = callout.ariaHidden = "true"; // announce has the words
@@ -33,7 +40,8 @@ export function startTour(box, player, drawing) {
 
   let at = 0, q = 0;       // the leg, and how far into it
   let playing = true, held = false; // held: play up to the caption, and stay there
-  let dragging = false, shown = 0; // shown: where the handle is, which follows the time
+  let dragging = false, shown = 0; // shown: where the handle is, of 1, which follows the time
+  let ended = false;       // at the end of a run that has ended: everything is lit
   let message, under = [], stale = true, frame = 0, last = 0; // under: the number that a caption stands in for
 
   // ---- the clock, which runs only while the diagram can be seen
@@ -41,14 +49,20 @@ export function startTour(box, player, drawing) {
     // the first frame's time can be from just before it was asked for
     const dt = part((time - last) / 1000, 0, 0.1) * 0.1;
     last = time;
-    if (playing && !dragging && !calm.matches && !drawing.moving) {
-      q += dt / SECONDS;
+    const count = story.legs.length;
+    if (story.shown && !story.shown()) return void (frame = requestAnimationFrame(tick));
+    if (playing && count && !dragging && !calm.matches && !drawing.moving) {
+      q += dt / story.seconds;
       if (held && q >= 0.5) {
         q = 0.5;
         setPlaying(false);
+      } else if (at === count - 1 && !story.over) q = Math.min(q, 0.6); // it is read while the run goes on
+      else if (at === count - 1 && !story.loop && q >= 1) {
+        [q, ended, stale] = [0.999, true, true];
+        setPlaying(false);
       } else if (q >= 1) {
         q -= 1;
-        at = (at + 1) % LEGS.length;
+        at = (at + 1) % count;
         stale = true;
       }
     }
@@ -68,55 +82,92 @@ export function startTour(box, player, drawing) {
 
   function render(dt) {
     for (const p of drawing.parts) {
-      const { made } = p.item, { step } = LEGS[at];
       // a file is there from the moment that its step makes it
-      const there = !made || step > made || (step === made && (calm.matches || q > 0.3));
+      const made = p.item.made ? story.made(p.item, at) : -1;
+      const there = ended || at > made || (at === made && (calm.matches || q > 0.3));
       const to = there ? p.lightTo ?? 1 : 0.08;
       if (p.light === to) continue;
       p.light = calm.matches || Math.abs(to - p.light) < 0.02 ? to : p.light + (to - p.light) * Math.min(1, dt * 9);
       p.el.style.opacity = p.now.at(-1) * p.light;
     }
+    const count = story.legs.length;
+    player.classList.toggle("idle", !count);
+    if (!message) {
+      callout.style.opacity = stem.style.opacity = 0;
+      if (!count || !ended) return;
+    }
     // to the middle, open, close, and on
     const open = calm.matches ? 1 : soft(part(q, 0.24, 0.36)) * (1 - soft(part(q, 0.8, 0.88)));
-    message.el.style.display = drawing.moving || calm.matches ? "none" : "";
-    message.move(0.5 * soft(part(q, 0, 0.26)) + 0.5 * soft(part(q, 0.84, 1)));
-    callout.style.opacity = drawing.moving ? 0 : part(open, 0, 0.25);
+    if (message) {
+      message.el.style.display = drawing.moving || calm.matches ? "none" : "";
+      message.move(0.5 * soft(part(q, 0, 0.26)) + 0.5 * soft(part(q, 0.84, 1)));
+    }
+    callout.style.opacity = !message || drawing.moving ? 0 : part(open, 0, 0.25);
     callout.style.transform = `scale(${0.35 + 0.65 * open}, ${0.3 + 0.7 * open})`;
-    if (!drawing.moving) for (const p of under) p.el.style.opacity = p.light * (1 - open);
-    stem.style.opacity = drawing.moving ? 0 : part(open, 0.7, 1);
+    if (message && !drawing.moving) for (const p of under) p.el.style.opacity = p.light * (1 - open);
+    stem.style.opacity = !message || drawing.moving ? 0 : part(open, 0.7, 1);
     // the handle glides to a step that was picked, and stays under a finger
-    const time = at + q;
-    shown = dragging || calm.matches || Math.abs(time - shown) < 0.02 ? time : shown + (time - shown) * Math.min(1, dt * 12);
-    handle.style.transform = `translateX(${shown / LEGS.length * bar.clientWidth}px)`;
-    handle.dataset.color = LEGS[Math.min(LEGS.length - 1, Math.floor(shown))].color;
-    CHAPTERS.forEach(([, i, n], c) => { track.children[c].firstChild.style.transform = `scaleX(${part(shown, i, i + n)})`; });
+    const time = at + q, to = ended ? 1 : time / count;
+    shown = dragging || calm.matches || Math.abs(to - shown) < 0.0025 ? to : shown + (to - shown) * Math.min(1, dt * 12);
+    handle.style.transform = `translateX(${shown * bar.clientWidth}px)`;
+    handle.dataset.color = story.legs[Math.min(count - 1, Math.floor(shown * count))].color;
+    story.chapters.forEach(([, i, n], c) => { track.children[c].firstChild.style.transform = `scaleX(${part(shown * count, i, i + n)})`; });
     bar.setAttribute("aria-valuenow", time.toFixed(1));
   }
 
   // ---- a leg begins, or the drawing under it has changed
   function begin() {
-    const leg = LEGS[at];
+    const leg = story.legs[at];
+    if (story.label) relabel();
+    if (!leg || ended) return atRest();
     box.dataset.color = callout.dataset.color = stem.dataset.color = leg.color;
     for (const p of drawing.parts) {
       const { step, kind } = p.item;
-      p.ink.classList.toggle("new", p.item.made === leg.step);
+      p.ink.classList.toggle("new", Boolean(p.item.made) && story.made(p.item, at) === at);
       p.ink.classList.toggle("on", step ? step === leg.step : kind === "rect" && leg.between.includes(p.item.in));
       p.el.style.opacity = p.now.at(-1) * p.light;
-      p.lightTo = lit(p.item, leg) ? 1 : step || kind === "wire" ? 0.28 : 0.4;
+      p.lightTo = story.unused?.(p.item) ? 0.2 : lit(p.item, leg) ? 1 : step || kind === "wire" ? 0.28 : 0.4;
       if (kind !== "wire") continue;
       // the arrowhead lights up too, at the other end for an answer
-      const on = step === leg.step, head = on ? `url(#arrow-${leg.color})` : "url(#arrow)";
+      const on = step === leg.step, head = drawing.ref(on ? `arrow-${leg.color}` : "arrow");
       const ends = { "marker-end": on && leg.answer ? null : head, "marker-start": p.item.both || (on && leg.answer) ? head : null };
       for (const [end, value] of Object.entries(ends)) value ? p.el.setAttribute(end, value) : p.el.removeAttribute(end);
     }
     for (const b of chapters.children) {
-      if (LEGS[b.dataset.leg].step === leg.step) b.setAttribute("aria-current", "step");
+      const from = Number(b.dataset.leg);
+      if (at >= from && at < from + Number(b.dataset.legs)) b.setAttribute("aria-current", "step");
       else b.removeAttribute("aria-current");
     }
     bar.setAttribute("aria-valuetext", `Step ${leg.step}: ${plain(leg)}`);
     message = drawMessage(leg);
     callout.innerHTML = `<i>${leg.step}</i> ${leg.say}`;
     place(leg);
+  }
+
+  // no step is under way: everything is lit, but for what has no part in the run
+  function atRest() {
+    message = null;
+    under = [];
+    drawing.layer.replaceChildren();
+    for (const p of drawing.parts) {
+      p.ink.classList.remove("on", "new");
+      p.lightTo = story.unused?.(p.item) ? 0.2 : 1;
+      p.el.style.opacity = p.now.at(-1) * p.light;
+      if (p.item.kind !== "wire") continue;
+      p.el.setAttribute("marker-end", drawing.ref("arrow"));
+      if (p.item.both) p.el.setAttribute("marker-start", drawing.ref("arrow"));
+      else p.el.removeAttribute("marker-start");
+    }
+    for (const b of chapters.children) b.removeAttribute("aria-current");
+  }
+
+  function relabel() {
+    for (const p of drawing.parts) {
+      if (p.item.kind !== "g") continue;
+      const svg = story.label(p.item.svg, at, drawing.narrow);
+      if (svg !== (p.svg ?? p.item.svg)) p.ink.innerHTML = svg;
+      p.svg = svg;
+    }
   }
 
   function lit(item, { step, between, also = [] }) {
@@ -206,31 +257,40 @@ export function startTour(box, player, drawing) {
     play.title = play.ariaLabel = on ? "Pause" : "Play";
   }
   function seek(time) { // anywhere on the way, forwards or back
-    const t = Math.min(LEGS.length - 0.001, Math.max(0, time)), i = Math.floor(t);
-    if (i !== at) stale = true;
-    [at, q, held] = [i, t - i, false];
+    const t = Math.min(story.legs.length - 0.001, Math.max(0, time)), i = Math.floor(t);
+    if (!story.legs.length) return;
+    if (i !== at || ended) stale = true;
+    [at, q, held, ended] = [i, t - i, false, false];
   }
   function goTo(i) { // plays into the step, and stops there to be read
-    [at, q, stale] = [i, 0, true];
+    [at, q, stale, ended] = [i, 0, true, false];
     setPlaying(true);
     held = true;
-    announce.textContent = `Step ${LEGS[i].step}. ${plain(LEGS[i])}`;
+    announce.textContent = `Step ${story.legs[i].step}. ${plain(story.legs[i])}`;
   }
 
   const flex = (n) => `style="flex: ${n}"`;
-  track.innerHTML = CHAPTERS.map(([, i, n]) => `<span data-color="${LEGS[i].color}" ${flex(n)}><i></i></span>`).join("");
-  chapters.innerHTML = CHAPTERS.map(([title, i, n]) => `<button type="button" tabindex="-1" data-leg="${i}" data-color="${LEGS[i].color}" ${flex(n)} aria-label="Step ${LEGS[i].step}: ${title}"><b>${LEGS[i].step}</b><span>${title}</span></button>`).join("");
+  function drawTimeline() {
+    const { legs } = story;
+    track.innerHTML = story.chapters.map(([, i, n]) => `<span data-color="${legs[i].color}" ${flex(n)}><i></i></span>`).join("") || `<span ${flex(1)}></span>`;
+    chapters.innerHTML = story.chapters.map(([title, i, n]) => `<button type="button" tabindex="-1" data-leg="${i}" data-legs="${n}" data-color="${legs[i].color}" ${flex(n)} aria-label="Step ${legs[i].step}: ${title}"><b>${legs[i].step}</b><span>${title}</span></button>`).join("");
+    bar.setAttribute("aria-valuemax", legs.length);
+  }
+  drawTimeline();
   chapters.addEventListener("click", (e) => {
     const leg = e.target.closest("[data-leg]")?.dataset.leg;
     if (leg) goTo(Number(leg));
   });
-  play.onclick = () => setPlaying(!playing);
+  const toggle = () => {
+    if (ended) seek(0); // again
+    setPlaying(!playing);
+  };
+  play.onclick = toggle;
   bar.setAttribute("aria-valuemin", 0);
-  bar.setAttribute("aria-valuemax", LEGS.length);
 
   const pointed = (e) => {
     const r = bar.getBoundingClientRect();
-    return (e.clientX - r.x) / r.width * LEGS.length;
+    return (e.clientX - r.x) / r.width * story.legs.length;
   };
   const drop = () => {
     dragging = false;
@@ -252,7 +312,7 @@ export function startTour(box, player, drawing) {
     if (!by) return;
     e.preventDefault();
     dragging = true;
-    seek(at + q + by / bar.clientWidth * LEGS.length * 0.6);
+    seek(at + q + by / bar.clientWidth * story.legs.length * 0.6);
     clearTimeout(rest);
     rest = setTimeout(drop, 250);
   }, { passive: false });
@@ -262,10 +322,10 @@ export function startTour(box, player, drawing) {
     if (by) {
       setPlaying(false);
       seek(at + q + by);
-    } else if (leg !== undefined) goTo(Math.min(LEGS.length - 1, Math.max(0, leg)));
+    } else if (leg !== undefined) goTo(Math.min(story.legs.length - 1, Math.max(0, leg)));
     else if (e.key === "Home") seek(0);
-    else if (e.key === "End") seek(LEGS.length);
-    else if (e.key === " ") setPlaying(!playing);
+    else if (e.key === "End") seek(story.legs.length);
+    else if (e.key === " ") toggle();
     else return;
     e.preventDefault();
   });
@@ -273,5 +333,23 @@ export function startTour(box, player, drawing) {
   setPlaying(true);
   play.hidden = calm.matches; // nothing plays by itself then; the steps can still be picked
   player.hidden = false;
-  return { redrawn: () => { stale = true; } };
+  return {
+    redrawn: () => { stale = true; },
+    goTo,
+    get at() { return at; },
+    get ended() { return ended; },
+    // the story has changed: it is another one, or has more legs
+    changed(another) {
+      if (another) {
+        [at, q, shown, ended] = [0, 0, 0, false];
+        setPlaying(true);
+      } else if (ended && at < story.legs.length - 1) {
+        ended = false;
+        setPlaying(true);
+      }
+      if (calm.matches && story.legs.length) at = story.legs.length - 1; // the latest, as nothing plays
+      drawTimeline();
+      stale = true;
+    },
+  };
 }

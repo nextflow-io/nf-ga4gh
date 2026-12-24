@@ -750,7 +750,9 @@ async function main() {
   setUpPanel();
   setUpPanelTabs();
   setUpViews();
-  const live = setUpLive($("live-view"), run);
+  const live = setUpLive($("live-view"), run, () => shown("live") && !$("about").open && !document.hidden);
+  document.addEventListener("viewchange", () => live.open().catch(console.debug));
+  live.open().catch(console.debug);
   const openAbout = setUpAbout();
   const closed = closedWhile();
   if (!closed) openAbout();
@@ -1055,7 +1057,7 @@ async function main() {
       const get = async (url) => (await vm.fetch(url)).json();
       const [tasks, drs] = await Promise.all([
         get("http://localhost:8000/v1/tasks?view=FULL"), get("http://localhost:5000/ga4gh/drs/v1/objects")]);
-      await live.update(tasks.tasks ?? [], drs.objects ?? [], async (command) => (await vm.exec("sh", ["-c", command])).stdout, () => shown("live"));
+      await live.update(tasks.tasks ?? [], drs.objects ?? [], async (command) => (await vm.exec("sh", ["-c", command])).stdout);
       drew = now;
     } catch (err) {
       console.debug("diagram:", err); // busy; try again on the next tick

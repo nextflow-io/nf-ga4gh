@@ -33,6 +33,7 @@ await cp(join(mods, "@xterm/addon-fit/lib/addon-fit.mjs"), join(site, "xterm/add
 await cp(join(mods, "@xterm/addon-web-links/lib/addon-web-links.mjs"), join(site, "xterm/addon-web-links.mjs"));
 await cp(join(mods, "fzstd/esm/index.mjs"), join(site, "fzstd.mjs"));
 await writeIcons();
+await checkTexts();
 // Cross-origin isolation, for the machine's several CPUs, on hosts that read
 // a _headers file (Netlify, Cloudflare Pages); serve.mjs sends the same
 await writeFile(join(site, "_headers"), `/*
@@ -70,6 +71,16 @@ const snapshotParts = await Promise.all(cuts.map(async (offset, i) => {
 const compressedBytes = snapshotParts.reduce((sum, part) => sum + part.size, 0);
 await writeFile(join(site, "demo.json"), JSON.stringify({ ...info, snapshotParts, compressedBytes }, null, 2) + "\n");
 console.log(`site in ${site}`);
+
+// The Diagram tab draws any run on the diagram of drs.nf: what that says of
+// drs.nf's own files and task must have something to put in its place.
+async function checkTexts() {
+  const { TEXTS, textsOf } = await import("./web/live.js");
+  const { wide, narrow } = JSON.parse(await readFile(join(here, "web/diagram.json"), "utf8"));
+  const left = [...wide.items, ...narrow.items].flatMap((item) => textsOf(item.svg ?? ""))
+    .filter((text) => /sequences|GC_CONTENT|drs\.nf|awk|gsub|373/.test(text) && !TEXTS[text]);
+  if (left.length) throw new Error(`web/live.js has no text for: ${left.join(" | ")}`);
+}
 
 // unkernel restores a snapshot from one buffer as big as the machine's memory,
 // next to the memory itself: twice over is more than a phone gives a page.
