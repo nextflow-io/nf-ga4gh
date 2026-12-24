@@ -1,11 +1,14 @@
 name: Browser demo
 # Builds the in-browser demo (demo/) and publishes it on GitHub Pages.
 # Pull requests that change the demo build it without publishing. Publishing
-# needs Settings > Pages > Source set to "GitHub Actions".
+# needs Settings > Pages > Source set to "GitHub Actions". Until the demo is in
+# main, nextflow-io/nf-ga4gh publishes it from demo/in-browser, which the
+# github-pages environment (Settings > Environments) has to allow.
 on:
   push:
     branches:
       - 'main'
+      - 'demo/in-browser'
     paths:
       - 'demo/**'
       - '.github/workflows/demo.yml'
@@ -25,6 +28,11 @@ concurrency:
 jobs:
   build:
     name: Build the demo
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' ||
+        (github.repository == 'nextflow-io/nf-ga4gh' && github.ref == 'refs/heads/demo/in-browser')) }}
+    outputs:
+      publish: ${{ steps.publish.outputs.publish }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -107,8 +115,12 @@ jobs:
       - name: Assemble the site
         run: node site.mjs
 
+      - name: Say whether to publish it
+        id: publish
+        run: echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+
       - name: Upload the site
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: env.PUBLISH == 'true'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # ratchet:actions/upload-pages-artifact@v5.0.1
         with:
           path: demo/out/site
@@ -116,7 +128,7 @@ jobs:
   deploy:
     name: Publish on GitHub Pages
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

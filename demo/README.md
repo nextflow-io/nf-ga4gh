@@ -461,7 +461,8 @@ when choosing a host:
 ### On GitHub Pages
 
 `.github/workflows/demo.yml` builds the demo on every pull request that
-changes it, and on pushes to `main` publishes it on GitHub Pages. To turn
+changes it, and on pushes to `main` (and, in
+nextflow-io/nf-ga4gh for now, to `demo/in-browser`) publishes it on GitHub Pages. To turn
 publishing on, set **Settings → Pages → Source** to **GitHub Actions**. It can
 also be run by hand from the Actions tab.
 

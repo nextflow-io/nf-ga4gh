@@ -710,8 +710,9 @@ function offerReload(keep = false) {
     button.disabled = true;
     sessionStorage.removeItem(RELOADS);
     if (!keep) await globalThis.caches?.delete(KEPT).catch(() => {});
-    const workers = await navigator.serviceWorker?.getRegistrations().catch(() => []) ?? [];
-    await Promise.all(workers.map((w) => w.unregister().catch(() => {})));
+    // only this page's: other sites can be on the same domain
+    const worker = await navigator.serviceWorker?.getRegistration().catch(() => {});
+    await worker?.unregister().catch(() => {});
     location.reload();
   };
 }
