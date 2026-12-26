@@ -115,6 +115,14 @@ TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin s
 - Some servers only support part of the wildcards. Funnel v0.11.8 only expands paths that contain `*`, so it takes `[ab].txt` and `a?.txt` for file names, and it doesn't support `[!ab]`. Poiesis takes a path with `[ ]` for a wildcard even without a path prefix, so it doesn't find a file whose name has brackets, for example `a[1].txt`.
 - Nextflow only needs one alternative of a brace group to match. An alternative without wildcards, such as `x.txt` in `{x,y}.txt`, is declared as a file, and some servers fail the task if that file is missing.
 
+### Task metrics
+
+When Nextflow collects task metrics (with `trace`, `report` or `timeline` enabled, or a plugin that asks for them), the plugin declares `.command.trace` as a TES output and creates it at the start of the task, so that the metrics measured inside the container (`%cpu`, `peak_rss`, `peak_vmem`, `rss`, `vmem`, I/O counters, `cpu_model` and `realtime`) reach the trace and the report. Without metrics, the file isn't declared. Some things to know:
+
+- Nextflow's task wrapper needs `ps` in the task image to collect metrics; without it, the task fails with exit status 1. It also uses `awk`, `grep`, `sed`, `tr` and `head`.
+- `realtime` from the trace file is the run time of the task script alone. If a task fails before its script starts, the trace file stays empty, and `realtime` is the time between the polls that saw the task start (`INITIALIZING` counts) and finish, which includes the server's file transfers.
+- With the `scratch` directive, the wrapper writes the trace file in the scratch directory, which the plugin doesn't copy back, so no metrics are reported. The same holds with Fusion and its own trace on (Nextflow 26.10.7 then skips the wrapper's trace).
+
 ## Tested against
 
 Every pull request runs the plugin against real GA4GH servers, not just mocks:
