@@ -310,12 +310,13 @@ Measured on 19 December 2026, on the same machine as below:
 `NXF_WARM=false nextflow run hello.nf` in the tuned build takes 42.8 s, as
 before.
 
-This branch also includes the TES client warm-up from #44. The plugin gets
-its HTTP client ready while Nextflow prepares the tasks, which halves the time
-from launching the first task to Funnel creating both. In a warm run that time
-falls from 1.1–1.3 s to 0.53–0.66 s, and a whole run takes 4.1–5.9 s in Node
-and 6.0–7.1 s in the browser. A cold run takes 38.5 s, and the page
-downloads 152 MiB. The one-CPU figures further down were measured before the warm JVM.
+The TES client warm-up in #44, which isn't included here, would make this a
+little faster: the plugin gets its HTTP client ready while Nextflow prepares
+the tasks, which halves the time from launching the first task to Funnel
+creating both. Measured with it, that time falls from 1.1–1.3 s to
+0.53–0.66 s in a warm run, and a whole run takes 4.1–5.9 s in Node and
+6.0–7.1 s in the browser. A cold run takes 38.5 s, and the page downloads
+152 MiB. The one-CPU figures further down were measured before the warm JVM.
 
 ## Shrinking the download
 
