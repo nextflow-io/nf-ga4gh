@@ -597,9 +597,11 @@ function setUpFontSize(fit) {
 // machine is up, else as soon as it is.
 let runCommand = null; // set once the terminal takes commands
 let pending = null;
+const isRun = (command) => command.startsWith("nextflow run ");
 
-function run(command, stay = false) {
-  if (!stay) showView("terminal");
+function run(command) {
+  // on phones, a workflow that is run from the Diagram tab is followed there
+  if (root.dataset.view !== "live" || !isRun(command)) showView("terminal");
   if (runCommand) runCommand(command);
   else {
     pending = command;
@@ -1017,6 +1019,7 @@ async function main() {
     }
     atPrompt = false;
     hideToast();
+    if (isRun(line)) live.starting(line);
     enter(line);
   }
   // The shell drops some or all of what arrives as it takes the terminal back,
@@ -1050,8 +1053,8 @@ async function main() {
   }
   runCommand = type;
   if (pending) type(pending);
-  $("run-hello").onclick = () => type("nextflow run hello.nf");
-  $("list-tasks").onclick = () => type("curl -s 'localhost:8000/v1/tasks?view=MINIMAL' | jq");
+  $("run-hello").onclick = () => run("nextflow run hello.nf");
+  $("list-tasks").onclick = () => run("curl -s 'localhost:8000/v1/tasks?view=MINIMAL' | jq");
   $("stop").onclick = () => {
     pty?.write("\x03"); // Ctrl-C
     focusTerminal();
@@ -1118,11 +1121,12 @@ async function main() {
     const running = root.hasAttribute("data-busy");
     if (drawing || !shown("live") || (!running && live.over && drew === now)) return;
     drawing = true;
+    const busy = !atPrompt;
     try {
       const get = async (url) => (await vm.fetch(url)).json();
       const [tasks, drs] = await Promise.all([
         get("http://localhost:8000/v1/tasks?view=FULL"), get("http://localhost:5000/ga4gh/drs/v1/objects")]);
-      await live.update(tasks.tasks ?? [], drs.objects ?? [], async (command) => (await vm.exec("sh", ["-c", command])).stdout);
+      await live.update(tasks.tasks ?? [], drs.objects ?? [], async (command) => (await vm.exec("sh", ["-c", command])).stdout, busy);
       drew = now;
     } catch (err) {
       console.debug("diagram:", err); // busy; try again on the next tick

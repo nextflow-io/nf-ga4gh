@@ -270,7 +270,7 @@ class Figure:
         legs[4] = (mx, Y2 + h2 + 2, mx, t[1] - 4)
         self.wire("w4", *legs[4])
         side = RW >= 200
-        self.boxes[v, "s4"] = (mx + 18 if side else mx, (legs[4][1] + legs[4][3]) / 2 - (1 if side else 3))
+        self.boxes[v, "s4"] = (mx + 18 if side else mx, (legs[4][1] + legs[4][3]) / 2 - (1 if side else 0))
         self.group("s4", 0, 0, '<circle class="blue" r="8"/>' + txt(0, 3.8, "4", "num", "middle"))
         if side:
             self.group("s4", 14, 4, txt(0, 0, "nocontainer", "small"))

@@ -1,0 +1,71 @@
+{
+ "log": "Dec-27 06:57:26.298 [main] DEBUG nextflow.cli.Launcher - $> nextflow run hello.nf\nDec-27 06:57:27.097 [main] DEBUG nextflow.cli.CmdRun - Launching `hello.nf` [deadly_keller] DSL2 - revision: ab454c72d9\nDec-27 06:57:29.278 [Task submitter] INFO  n.ga4gh.tes.executor.TesTaskHandler - [TES] Created task with ID: dcobdmb3qhrgbrlabcjg, name: SAY (2)\nDec-27 06:57:29.458 [Task submitter] INFO  n.ga4gh.tes.executor.TesTaskHandler - [TES] Created task with ID: dcobdmb3qhrgbrlabck0, name: SAY (1)\nDec-27 06:57:30.082 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 14; name: SAY (2); status: COMPLETED; exit: 0; error: -; workDir: /home/user/work/50/c5646e72c4030be8c556006dd4539d]\nDec-27 06:57:30.148 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 13; name: SAY (1); status: COMPLETED; exit: 0; error: -; workDir: /home/user/work/8a/9773114fd36944ff4782602483a61b]\nDec-27 06:57:30.544 [main] DEBUG nextflow.script.ScriptRunner - > Execution complete -- Goodbye\n",
+ "tasks": [
+  {
+   "id": "dcobdmb3qhrgbrlabck0",
+   "name": "SAY (1)",
+   "state": "COMPLETE",
+   "inputs": [
+    {
+     "path": "/work/.command.run",
+     "url": "/home/user/work/8a/9773114fd36944ff4782602483a61b/.command.run"
+    }
+   ],
+   "logs": [
+    {
+     "start_time": "2026-12-27T06:57:29.514964931Z",
+     "end_time": "2026-12-27T06:57:29.977699794Z",
+     "logs": [
+      {
+       "start_time": "2026-12-27T06:57:29.579089931Z",
+       "end_time": "2026-12-27T06:57:29.878115Z",
+       "exit_code": 0
+      }
+     ],
+     "outputs": [
+      {
+       "path": "/work/.command.out",
+       "url": "/home/user/work/8a/9773114fd36944ff4782602483a61b/.command.out",
+       "size_bytes": "39"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dcobdmb3qhrgbrlabcjg",
+   "name": "SAY (2)",
+   "state": "COMPLETE",
+   "inputs": [
+    {
+     "path": "/work/.command.run",
+     "url": "/home/user/work/50/c5646e72c4030be8c556006dd4539d/.command.run"
+    }
+   ],
+   "logs": [
+    {
+     "start_time": "2026-12-27T06:57:29.446930019Z",
+     "end_time": "2026-12-27T06:57:29.977079921Z",
+     "logs": [
+      {
+       "start_time": "2026-12-27T06:57:29.478674892Z",
+       "end_time": "2026-12-27T06:57:29.901499843Z",
+       "exit_code": 0
+      }
+     ],
+     "outputs": [
+      {
+       "path": "/work/.command.out",
+       "url": "/home/user/work/50/c5646e72c4030be8c556006dd4539d/.command.out",
+       "size_bytes": "40"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "commands": {
+  "/home/user/work/8a/9773114fd36944ff4782602483a61b": "echo hello wasm from a TES task in unkernel",
+  "/home/user/work/50/c5646e72c4030be8c556006dd4539d": "echo hello linux from a TES task in unkernel"
+ }
+}
