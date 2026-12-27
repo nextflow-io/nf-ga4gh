@@ -1,10 +1,11 @@
 // Builds the demo machine in unkernel and saves it as a snapshot.
 //
 //   node build.mjs [--assets DIR] [--out DIR] [--cpus N] [--memory MiB] [--ca FILE]
+//   node build.mjs --base-key   # prints what base.erofs is made of, as a hash
 //
 // The machine is Alpine Linux with a jlink'd Java runtime, Nextflow, the
 // nf-ga4gh plugin and Funnel (a TES server) running, warmed up by running
-// hello.nf twice. Run ./fetch-assets.sh first. --ca adds a certificate
+// hello.nf and drs.nf. Run ./fetch-assets.sh first. --ca adds a certificate
 // authority for package downloads behind a TLS-inspecting proxy.
 //
 // Two machines: the first installs everything and saves its files as a disk
@@ -12,6 +13,8 @@
 // and is the one that is warmed up and saved.
 //
 // Writes, in --out (default ./out):
+//   base.erofs      a disk with only the packages, Java and Nextflow, for the next
+//                   build, and base.key, which says what it is made of
 //   root.erofs      the machine's disk, which the page reads as it needs it
 //   demo.snap.zst   the saved machine, zstd-compressed (what a page would serve)
 //   demo.json       how to restore it: cpus, memory, unkernel version, sizes;
@@ -21,7 +24,7 @@ import { cp, mkdir, readFile, writeFile, stat, copyFile, mkdtemp } from "node:fs
 import { existsSync } from "node:fs";
 import { zstdCompressSync, constants as zc } from "node:zlib";
 import { createHash } from "node:crypto";
-import { tmpdir } from "node:os";
+import { tmpdir, availableParallelism } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -35,6 +38,7 @@ const { values: args } = parseArgs({
     cpus: { type: "string", default: "4" },
     memory: { type: "string", default: "1024" },
     ca: { type: "string" },
+    "base-key": { type: "boolean", default: false },
   },
 });
 const cpus = Number(args.cpus);
@@ -50,48 +54,10 @@ await mkdir(out, { recursive: true });
 const installed = await versions(assets);
 const pluginVersion = installed.nfGa4gh;
 
-// Everything the guest needs, in one folder mounted at /host while building.
-const stage = await mkdtemp(join(tmpdir(), "nf-ga4gh-demo-"));
-for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel", "drs-lite"]) await copyFile(join(assets, f), join(stage, f));
-for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.sh", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "funnel/funnel.yaml",
-  "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server"])
-  await copyFile(join(here, f), join(stage, f.split("/").pop()));
-await cp(join(here, "examples"), join(stage, "examples"), { recursive: true });
-if (args.ca) await copyFile(resolve(args.ca), join(stage, "extra-ca.crt"));
-
-const secs = (t) => ((Date.now() - t) / 1000).toFixed(1) + " s";
-const t0 = Date.now();
-let vm;
-let host;
-let distroSha256;
-// The snapshot records the machine's disk by its SHA-256, so it restores from
-// any copy of the image: a file here, a URL in the browser.
-async function start(image, memory) {
-  distroSha256 = createHash("sha256").update(await readFile(image)).digest("hex");
-  vm = await createKernel({
-    distro: { kind: "file", path: image, readOnly: true, sha256: distroSha256 },
-    net: directBackend(),
-    memoryMiB: memory,
-    cpus,
-    log: () => {},
-  });
-  host = await vm.mount("/host", nodeFs(stage));
-}
-await start(await fetchDistro("alpine"), 2048); // room for the packages and what they are made into
-
-// Visitors get the guest's default account, `user`; the setup runs as root.
-async function sh(name, script, user = "root") {
-  const t = Date.now();
-  const r = await vm.exec("sh", ["-ec", script], { user, timeout: 1_800_000 });
-  // without Java's notes on its class archive, which would hide an error above them
-  const lines = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").filter((l) => !l.includes("[warning][cds]"))
-    .slice(r.exitCode ? -60 : -12).join("\n    ");
-  console.log(`[${name}] ${secs(t)}${lines ? "\n    " + lines : ""}`);
-  if (r.exitCode !== 0) throw new Error(`${name} failed with exit code ${r.exitCode}`);
-  return r;
-}
-
-await sh("packages", `
+// The packages, the Java runtime and Nextflow take the longest to install, and
+// seldom change. So a disk with only them is kept in --out, and used again while
+// all that it is made of is the same. A new month makes a new one, for Alpine's updates.
+const PACKAGES = `
 [ -f /host/extra-ca.crt ] && cat /host/extra-ca.crt >> /etc/ssl/certs/ca-certificates.crt
 sed -n 's#/main$#/community#p' /etc/apk/repositories >> /etc/apk/repositories
 # bash runs Nextflow's task scripts; BusyBox has the rest, unshare and mount included.
@@ -102,8 +68,8 @@ apk add --no-cache bash curl jq tmux >/dev/null
 # compressed as a whole, and zstd does far better on class files than on
 # what zip has already deflated (26 MiB of the page's download down to 13).
 apk add --no-cache --virtual .build openjdk21-jdk openjdk21-jmods binutils erofs-utils >/dev/null
-# what makes the disk, below: out of the way, on a file system of its own
-mkdir -p /tmp/erofs && cp $(which mkfs.erofs) $(ldd $(which mkfs.erofs) | grep -o '/[^ ]*' | sort -u) /tmp/erofs/
+# what makes the disks, below, which takes it out of the last one
+mkdir -p /opt/erofs && cp $(which mkfs.erofs) $(ldd $(which mkfs.erofs) | grep -o '/[^ ]*' | sort -u) /opt/erofs/
 # Of java.desktop, Nextflow needs java.beans and little else. jlink wants a
 # class in each package the module exports, so keep the first of each package
 # of the GUI code (and SwingContainer, which java.beans looks for), and leave
@@ -141,7 +107,72 @@ mkdir -p /tmp/nfwarm-src/nfwarm && cp /host/Server.java /tmp/nfwarm-src/nfwarm/
 rm -rf /tmp/nfwarm-src
 apk del .build >/dev/null
 rm -rf /var/cache/apk/* /usr/share/man /usr/share/doc
-du -sh /opt/jre /opt/nextflow/nextflow.jar`);
+du -sh /opt/jre /opt/nextflow/nextflow.jar`;
+const BASE = `
+mkdir -p /tmp/root && mount --bind / /tmp/root
+cd /opt/erofs && ./ld-musl-*.so.1 --library-path . ./mkfs.erofs --quiet -L kwroot -zlz4 -C65536 /host/base.erofs /tmp/root
+umount /tmp/root`;
+const unkernelVersion = JSON.parse(await readFile(join(here, "node_modules/unkernel/package.json"), "utf8")).version; // which has Alpine's
+const baseParts = [PACKAGES, BASE, unkernelVersion, new Date().toISOString().slice(0, 7), await readFile(join(assets, "nextflow.jar")),
+  await readFile(join(here, "nfwarm/nfwarm/Server.java")), args.ca ? await readFile(resolve(args.ca)) : ""];
+const sha256 = (data) => createHash("sha256").update(data).digest("hex");
+const baseKey = sha256(baseParts.map(sha256).join());
+if (args["base-key"]) {
+  console.log(baseKey);
+  process.exit(0);
+}
+const base = join(out, "base.erofs"), baseKeyFile = join(out, "base.key");
+const haveBase = existsSync(base) && existsSync(baseKeyFile) && (await readFile(baseKeyFile, "utf8")) === baseKey;
+
+// Everything the guest needs, in one folder mounted at /host while building.
+const stage = await mkdtemp(join(tmpdir(), "nf-ga4gh-demo-"));
+for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel", "drs-lite"]) await copyFile(join(assets, f), join(stage, f));
+for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.sh", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "funnel/funnel.yaml",
+  "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server"])
+  await copyFile(join(here, f), join(stage, f.split("/").pop()));
+await cp(join(here, "examples"), join(stage, "examples"), { recursive: true });
+if (args.ca) await copyFile(resolve(args.ca), join(stage, "extra-ca.crt"));
+
+const secs = (t) => ((Date.now() - t) / 1000).toFixed(1) + " s";
+const t0 = Date.now();
+let vm;
+let host;
+let distroSha256;
+// The snapshot records the machine's disk by its SHA-256, so it restores from
+// any copy of the image: a file here, a URL in the browser.
+async function start(image, memory) {
+  distroSha256 = sha256(await readFile(image));
+  vm = await createKernel({
+    distro: { kind: "file", path: image, readOnly: true, sha256: distroSha256 },
+    net: directBackend(),
+    memoryMiB: memory,
+    cpus,
+    log: () => {},
+  });
+  host = await vm.mount("/host", nodeFs(stage));
+}
+await start(haveBase ? base : await fetchDistro("alpine"), 2048); // room for the packages and what they are made into
+
+// Visitors get the guest's default account, `user`; the setup runs as root.
+async function sh(name, script, user = "root") {
+  const t = Date.now();
+  const r = await vm.exec("sh", ["-ec", script], { user, timeout: 1_800_000 });
+  // without Java's notes on its class archive, which would hide an error above them
+  const lines = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").filter((l) => !l.includes("[warning][cds]"))
+    .slice(r.exitCode ? -60 : -12).join("\n    ");
+  console.log(`[${name}] ${secs(t)}${lines ? "\n    " + lines : ""}`);
+  if (r.exitCode !== 0) throw new Error(`${name} failed with exit code ${r.exitCode}`);
+  return r;
+}
+
+if (haveBase) console.log("[packages] kept from an earlier build");
+else {
+  await sh("packages", PACKAGES);
+  await sh("base", BASE);
+  await writeFile(baseKeyFile, ""); // in case the copy is cut short
+  await copyFile(join(stage, "base.erofs"), base);
+  await writeFile(baseKeyFile, baseKey);
+}
 
 await sh("install", `
 mkdir -p /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} /opt/demo
@@ -166,7 +197,7 @@ du -sh /usr/local/bin/funnel /usr/local/bin/drs-lite /opt/nextflow/home/plugins`
 // The disk: this machine's files, compressed, in the format of the Alpine
 // image that it started from. Not what is mounted on them, such as /tmp.
 await sh("disk", `
-mkdir -p /tmp/root && mount --bind / /tmp/root
+mkdir -p /tmp/root && mv /opt/erofs /tmp/ && mount --bind / /tmp/root
 cd /tmp/erofs && ./ld-musl-*.so.1 --library-path . ./mkfs.erofs --quiet -L kwroot -zlz4hc,level=9 -C65536 /host/root.erofs /tmp/root
 ls -la /host/root.erofs`);
 await host.unmount();
@@ -186,15 +217,11 @@ await sh("drs", `
 for i in $(seq 1 30); do wget -q -O - http://localhost:5000/ga4gh/drs/v1/service-info 2>/dev/null | grep -q '"drs"' && echo "drs-lite is up" && exit 0; sleep 1; done
 cat /tmp/drs-lite.log; exit 1`, "user");
 
-// Warm up: two runs check the machine end to end.
-const warmUp = `cd ~ && NXF_ANSI_LOG=false nextflow run hello.nf > /tmp/warm-up.log 2>&1 || { cat /tmp/warm-up.log; exit 1; }
-grep -q "Initialized TES executor" /tmp/warm-up.log && [ "$(grep -c "from a TES task" /tmp/warm-up.log)" = 2 ] || { cat /tmp/warm-up.log; exit 1; }
-grep -E "TES executor|from a TES task" /tmp/warm-up.log`;
-await sh("warm-up 1", warmUp, "user");
-await sh("warm-up 2", warmUp, "user");
-await sh("warm-up DRS", `cd ~ && NXF_ANSI_LOG=false nextflow run drs.nf > /tmp/warm-up.log 2>&1 || { cat /tmp/warm-up.log; exit 1; }
-grep -q "^gc_rich.*100.0%" drs/results/sequences.gc.tsv || { cat /tmp/warm-up.log drs/results/*; exit 1; }
-grep "published as" /tmp/warm-up.log`, "user");
+// One run without the warm JVM below, over both TES and DRS: run.mjs --examples
+// checks the rest of the machine, but always with the warm JVM.
+await sh("cold run", `cd ~ && NXF_ANSI_LOG=false nextflow run drs.nf > /tmp/cold-run.log 2>&1 || { cat /tmp/cold-run.log; exit 1; }
+grep -q "Initialized TES executor" /tmp/cold-run.log && grep -q "^gc_rich.*100.0%" drs/results/sequences.gc.tsv || { cat /tmp/cold-run.log drs/results/*; exit 1; }
+grep -E "TES executor|published as" /tmp/cold-run.log`, "user");
 
 // A Nextflow JVM, kept warm in the snapshot: it runs hello.nf and drs.nf four times in-process,
 // then serves the visitor's `nextflow run` in their home (see nfwarm/).
@@ -203,11 +230,11 @@ for i in $(seq 1 600); do grep -q "^.nfwarm. ready" /tmp/nfwarm.log 2>/dev/null 
 cat /tmp/nfwarm.log | grep "^.nfwarm"; grep -q "^.nfwarm. ready" /tmp/nfwarm.log
 grep -c "from a TES task" /tmp/nfwarm.log; grep -c "published as" /tmp/nfwarm.log`, "user");
 await sh("tidy", `
-cd /home/user && rm -rf work .nextflow.log* /tmp/warm-up.log /tmp/funnel-work-dir/* /tmp/nc.log drs/results/*
+cd /home/user && rm -rf work .nextflow.log* /tmp/cold-run.log /tmp/funnel-work-dir/* /tmp/nc.log drs/results/*
 # Nextflow's history and cache, but not plr/: the warm JVM's plugin manager
 # keeps using the folder it set up there
 find .nextflow -mindepth 1 -maxdepth 1 ! -name plr -exec rm -rf {} +
-# the warm-up runs' CDS archive: 10 MiB of download for a run without the
+# the cold run's CDS archive: 10 MiB of download for a run without the
 # warm JVM, which rebuilds it on its first run
 rm -f /opt/nextflow/nf.jsa
 # start Funnel again on an empty database, so a visitor sees only their own tasks
@@ -226,10 +253,9 @@ await host.unmount(); // the page has no host folder
 let t = Date.now();
 const raw = await new Promise((ok, fail) =>
   vm.snapshot({ commit: (s) => ok(encodeSnapshot(s)) }).catch(fail));
-const zst = zstdCompressSync(raw, { params: { [zc.ZSTD_c_compressionLevel]: 19 } });
+const zst = zstdCompressSync(raw, { params: { [zc.ZSTD_c_compressionLevel]: 19, [zc.ZSTD_c_nbWorkers]: availableParallelism() } });
 await writeFile(join(out, "demo.snap.zst"), zst);
 const mib = (n) => +(n / 2 ** 20).toFixed(1);
-const unkernelVersion = JSON.parse(await readFile(join(here, "node_modules/unkernel/package.json"), "utf8")).version;
 const info = {
   distroSha256, cpus, memoryMiB, unkernel: unkernelVersion, ...installed,
   snapshotBytes: raw.length, snapshotMiB: mib(raw.length), zstdMiB: mib(zst.length),
