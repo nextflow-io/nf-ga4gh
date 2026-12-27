@@ -622,6 +622,16 @@ function setUpAbout() {
       run(link.dataset.cmd);
     });
   }
+  for (const link of about.querySelectorAll("[data-show]")) {
+    link.addEventListener("click", () => {
+      const view = link.dataset.show;
+      // after the listener above, which gives the terminal the focus
+      about.addEventListener("close", () => $(`tab-${view}`).focus(), { once: true });
+      about.close();
+      if (root.dataset.panel === "hidden") $("panel").click();
+      showView(view);
+    });
+  }
   let drawn = false;
   // the diagram goes in inline, not as an <img>, so it follows the page's
   // theme rather than the system's; fetched the first time it is shown

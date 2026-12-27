@@ -91,12 +91,13 @@ over a pill that rises into place, fills up and goes back down. Then:
   `TEXTS` in `web/live.js`; `site.mjs` fails if `architecture.py` has a new one
   that isn't.
 - A short guide opens with the page (unless "Don't show this when the page
-  opens" is ticked), and the info button opens it again. It leads with two
-  buttons, **Run hello.nf** and **Run drs.nf**, which close it and run their
-  command, at once or as soon as the machine has started. **How it works**
-  under them has the diagram above, in which selecting a part expands it
+  opens" is ticked), and the info button opens it again. **How it
+  works** has the diagram above, in which selecting a part expands it
   (`web/diagram.js`), and a tour of the run on it, step by step, with a
-  timeline (`web/tour.js`). Esc or a click outside it closes it.
+  timeline (`web/tour.js`). Under it, **Run hello.nf** and **Run drs.nf** close
+  the guide and run their command, at once or as soon as the machine has
+  started, and links open the panel's views. Esc or a click outside the guide
+  closes it.
 - Commands from the buttons and the guide are typed only at the shell's
   prompt: one clicked while another runs waits for it to finish.
 - `exit` or Ctrl-D starts a new shell in the same terminal; the machine,

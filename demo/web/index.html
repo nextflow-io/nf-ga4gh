@@ -27,35 +27,10 @@
           <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
       </form>
       <h2 id="about-title" tabindex="-1" autofocus>nf-ga4gh in your browser</h2>
-      <p class="lead">
-        A small Linux machine running in this tab, with Nextflow, the nf-ga4gh plugin,
-        a TES server and a DRS server. Nothing you do here leaves the tab.
-      </p>
       <p class="skip">
         <label><input type="checkbox" id="about-skip"> Don't show this when the page opens</label>
         <span class="hint"><svg class="icon" role="img" aria-label="The info button at the top"><use href="icons.svg#info-circle"/></svg> reopens it</span>
       </p>
-
-      <h3>Start here</h3>
-      <div class="starts">
-        <button type="button" class="start" data-cmd="nextflow run hello.nf">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg>
-          <span><b>Run hello.nf</b><span class="hint">Two tasks, sent to Funnel over the GA4GH TES API</span></span>
-        </button>
-        <button type="button" class="start" data-cmd="nextflow run drs.nf">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg>
-          <span><b>Run drs.nf</b><span class="hint">Reads a GA4GH DRS object and publishes a new one</span></span>
-        </button>
-      </div>
-      <p class="hint">Then watch <span class="not-phone">the panel beside the terminal: its</span><span class="phone">the results in the</span>
-        <b>TES tasks</b>, <b>DRS objects</b> and <b>Diagram</b> tabs.</p>
-
-      <div class="notice" role="note">
-        <p><b>Don't enter real passwords, keys or tokens.</b> The demo doesn't need any, and they could end up
-          in logs or in a diagram you export.</p>
-        <p><b>This machine has no network access,</b> so <code>s3://</code>, <code>https://</code> and outside
-          <code>drs://</code> files won't load. Try the sample files in <code>~/drs</code> instead.</p>
-      </div>
 
       <details id="how" open>
         <summary>How it works</summary>
@@ -82,6 +57,29 @@
           </figcaption>
         </figure>
       </details>
+
+      <h3>Start here</h3>
+      <div class="starts">
+        <button type="button" class="start" data-cmd="nextflow run hello.nf">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg>
+          <span><b>Run hello.nf</b><span class="hint">Two tasks, sent to Funnel over the GA4GH TES API</span></span>
+        </button>
+        <button type="button" class="start" data-cmd="nextflow run drs.nf">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg>
+          <span><b>Run drs.nf</b><span class="hint">Reads a GA4GH DRS object and publishes a new one</span></span>
+        </button>
+      </div>
+      <p class="hint">Then watch <span class="not-phone">the panel beside the terminal: its</span><span class="phone">the results in the</span>
+        <button type="button" class="link" data-show="tes">TES tasks</button>,
+        <button type="button" class="link" data-show="drs">DRS objects</button> and
+        <button type="button" class="link" data-show="live">Diagram</button> tabs.</p>
+
+      <div class="notice" role="note">
+        <p><b>Don't enter real passwords, keys or tokens.</b> The demo doesn't need any, and they could end up
+          in logs or in a diagram you export.</p>
+        <p><b>This machine has no network access,</b> so <code>s3://</code>, <code>https://</code> and outside
+          <code>drs://</code> files won't load. Try the sample files in <code>~/drs</code> instead.</p>
+      </div>
 
       <p id="about-versions" class="hint" hidden>
         <span id="about-runs"></span>
