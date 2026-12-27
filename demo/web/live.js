@@ -5,6 +5,7 @@
 // guide's diagram (diagram.js), with this run's names in place of those of drs.nf.
 import { showDiagram } from "./diagram.js";
 import { name } from "./tour.js";
+import { EXAMPLES } from "./examples.js";
 
 const NEXTFLOW = {
   started: /Launcher - \$> (.*)/,
@@ -190,18 +191,20 @@ const more = (files, text) => (files.length > 1 ? `and ${files.length - 1} more`
 const unescape = (s) => s.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
 export const textsOf = (svg) => [...svg.matchAll(/(<text[^>]*>)([^<]*)/g)].map((m) => unescape(m[2]));
 
+const PICK = "<b>No diagram yet.</b> Run a workflow to watch it here:";
 const UNUSED = new Set(["drs-client", "drs"]);
 
-// Draws in `box`; until a workflow has been run, a run of hello.nf that was
-// recorded (hello.json). `type` runs a command in the terminal. The page calls update() with what it polls, and a way to run a command
+// Draws in `box`; until a workflow has been run, there is only a choice of them.
+// `type` runs a command in the terminal. The page calls update() with what it
+// polls, and a way to run a command
 // in the machine out of sight. `shown` says whether it can be seen.
 export function setUpLive(box, type, shown) {
   box.innerHTML = `
-    <div class="flow-head"><code></code><span class="flow-state" role="status"></span>
+    <div class="flow-head" hidden><code></code><span class="flow-state" role="status"></span>
       <span class="flow-save" hidden><button class="icon-button" type="button" aria-expanded="false" aria-label="Save this diagram" title="Save this diagram"><svg class="icon" aria-hidden="true"><use href="icons.svg#download"/></svg></button>
         <div hidden><button type="button" data-save="svg"><b>Animated SVG</b><span class="hint">Small and sharp, for a README</span></button>
           <button type="button" data-save="gif"><b>GIF</b><span class="hint">For chats, slides and the rest</span></button></div></span></div>
-    <figure class="diagram flow-figure">
+    <figure class="diagram flow-figure" hidden>
       <div id="live"></div>
       <figcaption class="diagram-player" hidden>
         <button class="diagram-play icon-button" type="button"></button>
@@ -213,11 +216,22 @@ export function setUpLive(box, type, shown) {
           <svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg></button>
       </figcaption>
     </figure>
-    <ol class="flow-events"></ol>`;
+    <ol class="flow-events"></ol>
+    <div class="flow-pick"><p>${PICK}</p><div role="group" aria-label="Workflows to run"></div></div>`;
   const $ = (selector) => box.querySelector(selector);
+  for (const { file, about, run: { command } } of EXAMPLES.filter((e) => e.run.command.startsWith("nextflow run "))) {
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.title = about;
+    pill.innerHTML = `<svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg>${file}`;
+    pill.onclick = () => {
+      starting(command);
+      type(command);
+    };
+    $(".flow-pick div").append(pill);
+  }
   let run = null, events = [], objects = [];
   let tour = null, drawing = false, again = false; // again: it has been played to its end
-  let recorded = false;   // `run` is the one in hello.json, not one of this machine's
   let waiting = "";       // a run that a button has started, until Nextflow's log has it
   const scripts = new Map(); // of each task's folder
 
@@ -297,16 +311,19 @@ export function setUpLive(box, type, shown) {
   }
 
   function draw() {
-    $(".flow-save").hidden = recorded || !run?.end || !story.legs.length;
-    if (waiting || run) $(".flow-head code").textContent = waiting || run.command;
+    const some = Boolean(waiting || run); // else there is nothing to show yet
+    $(".flow-head").hidden = $(".flow-figure").hidden = !some;
+    $(".flow-pick p").innerHTML = some ? "Run another:" : PICK;
+    $(".flow-save").hidden = !run?.end || !story.legs.length;
+    if (some) $(".flow-head code").textContent = waiting || run.command;
     if (waiting) {
       $(".flow-state").textContent = "Starting…";
       $(".flow-state").dataset.is = "running";
     }
     if (waiting || !run) return;
-    const state = recorded ? "Recorded example" : run.end ? (run.error ? (run.error === "stopped" ? "Stopped" : "Failed") : `Done in ${((run.end - run.start) / 1000).toFixed(1)} s`) : run.tasks.length ? "Running…" : "Starting…";
+    const state = run.end ? (run.error ? (run.error === "stopped" ? "Stopped" : "Failed") : `Done in ${((run.end - run.start) / 1000).toFixed(1)} s`) : run.tasks.length ? "Running…" : "Starting…";
     if ($(".flow-state").textContent !== state) $(".flow-state").textContent = state;
-    $(".flow-state").dataset.is = recorded ? "recorded" : run.end ? (run.error ? "failed" : "done") : "running";
+    $(".flow-state").dataset.is = run.end ? (run.error ? "failed" : "done") : "running";
     // each step, to go to it, and what it is about, to look at in the terminal
     const list = $(".flow-events"), focus = list.contains(document.activeElement) && document.activeElement.dataset.key;
     list.replaceChildren(...events.map((e) => {
@@ -352,7 +369,6 @@ export function setUpLive(box, type, shown) {
     return /^[\w.~*/-]+$/.test(s) ? s : quote(p);
   };
   function lookAt(e) {
-    if (recorded) return; // its files are not in this machine
     if (e.step === 1 || e.step === 7) return `curl -s localhost:5000/ga4gh/drs/v1/objects/${/^[\w./-]+$/.test(e.object) ? e.object : quote(encodeURI(e.object))} | jq`;
     const task = taskOf(e.task);
     if (e.step === 3 && task.folder) return `cat ${path(`${task.folder}/.command.sh`)}`;
@@ -361,10 +377,9 @@ export function setUpLive(box, type, shown) {
 
   // the diagram, the first time that it is looked at
   async function open() {
-    if (drawing || !shown()) return;
+    if (drawing || !shown() || !(waiting || run)) return;
     drawing = true;
     try {
-      if (!run) await showRecorded().catch(console.debug);
       tour = await showDiagram($("#live"), $(".diagram-player"), $(".diagram-back"), story);
     } catch (err) {
       drawing = false;
@@ -372,28 +387,29 @@ export function setUpLive(box, type, shown) {
     }
   }
 
-  async function showRecorded() {
-    const { log, tasks, commands } = await (await fetch("hello.json")).json();
-    for (const [folder, script] of Object.entries(commands)) scripts.set(folder, script);
-    ({ run, events } = whatHappened(readLog(log, Number(tasks[0].logs[0].start_time.slice(0, 4))), tasks, []));
-    recorded = true;
-    retell(true);
+  // from a click until Nextflow's log has it, which can take a while
+  function starting(command) {
+    waiting = command;
     draw();
+    box.scrollTo(0, 0);
+    open().catch(console.debug);
   }
 
   let reading = false;
   return {
     get over() { return !run || Boolean(run.end); },
     open,
-    starting(command) {
-      waiting = command;
+    starting,
+    // the terminal is at its prompt: whatever was starting has run, or could not
+    idle() {
+      if (!waiting) return;
+      waiting = "";
       draw();
     },
-    async update(tasks, nowObjects, read, busy) { // busy: a command is running in the terminal
+    async update(tasks, nowObjects, read) {
       if (reading) return;
       reading = true;
       try {
-        await open();
         const folders = tasks.map(folderOf).filter((f) => f && !scripts.has(f)).slice(0, 20);
         const parts = (await read(command(folders))).split(/^@@ /m);
         const running = parts.some((p) => p.startsWith("running")), i = parts.findIndex((p) => p.startsWith("log\n"));
@@ -403,14 +419,13 @@ export function setUpLive(box, type, shown) {
         }
         const all = whatHappened(readLog(parts[i]), tasks, nowObjects, running);
         objects = nowObjects;
-        if (!busy || (all && all.run.id !== run?.id)) waiting = "";
-        if (!all) return draw();
+        if (!all) return;
         const another = all.run.id !== run?.id;
-        if (another) again = false;
+        if (another) again = false, waiting = "";
         ({ run, events } = all);
-        recorded = false;
         retell(another);
         draw();
+        await open();
       } finally {
         reading = false;
       }

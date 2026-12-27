@@ -198,7 +198,16 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 #live-view > * { flex: none; }
 .flow-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; min-height: 2.2rem; }
 .flow-head code { font-weight: 600; overflow-wrap: anywhere; }
-.flow-head code:empty { display: none; }
+.flow-head[hidden], .flow-figure[hidden] { display: none; }
+.flow-pick { width: 100%; max-width: 46rem; margin: 1.25rem auto .5rem; }
+.flow-head[hidden] ~ .flow-pick { margin-block: auto; padding: 1rem; text-align: center; }
+.flow-pick p { margin: 0 0 .75rem; color: var(--muted); }
+.flow-pick b { display: block; color: var(--fg); font-size: 1.1rem; }
+.flow-pick div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.flow-head[hidden] ~ .flow-pick div { justify-content: center; }
+.flow-pick button { min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.flow-pick .icon { color: var(--link); }
+@media (hover: hover) { .flow-pick button:hover { border-color: var(--accent); background: var(--line); } }
 .flow-state { font-size: .85rem; color: var(--muted); }
 .flow-state[data-is="done"] { color: var(--link); }
 .flow-state[data-is="failed"], .flow-events .failed { color: #e5484d; }
@@ -276,6 +285,18 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 #examples-list p { margin: .15rem 0 0; }
 .example-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .example-buttons .primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+/* an example's code, in GitHub's colours */
+.code { position: relative; margin-top: .6rem; --code: #f6f8fa; --code-fg: #1f2328; --code-line: #d1d9e0;
+  --comment: #59636e; --keyword: #cf222e; --string: #0a3069; --constant: #0550ae; --variable: #953800; --function: #6639ba; }
+:root:not([data-theme="light"]) .code { --code: #151b23; --code-fg: #f0f6fc; --code-line: #3d444d;
+  --comment: #9198a1; --keyword: #ff7b72; --string: #a5d6ff; --constant: #79c0ff; --variable: #ffa657; --function: #d2a8ff; }
+.code[hidden], .code [hidden] { display: none; }
+.code pre { margin: 0; padding: .8rem 1rem; max-height: 24rem; overflow: auto; border: 1px solid var(--code-line); border-radius: 6px;
+  background: var(--code); color: var(--code-fg); font-size: .78rem; line-height: 1.45; }
+.code code { font-size: 1em; }
+.code .icon-button { position: absolute; top: .4rem; right: .4rem; border-color: var(--code-line); background: var(--code); color: var(--comment); }
+.code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
+.code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
 #examples-list .example-then { margin-top: .55rem; }
 .example-then button { vertical-align: -.3em; padding: .15rem .5rem; font-size: .8rem; }
 /* how it works, which can be folded away */
@@ -406,15 +427,14 @@ dialog details p { margin: .4rem 0; }
     grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
   }
   .term-box, #tasks { grid-area: 1 / 1; }
-  :root:not([data-view="terminal"]) :is(#terminal, #loading), :root:is([data-view="tes"], [data-view="drs"]) :is(.commands, #toast), :root[data-view="terminal"] #tasks { visibility: hidden; }
+  :root:not([data-view="terminal"]) :is(#terminal, #loading, .commands), :root:is([data-view="tes"], [data-view="drs"]) #toast, :root[data-view="terminal"] #tasks { visibility: hidden; }
   :root:not([data-view="terminal"]) :is(#font-smaller, #font-larger) { display: none; } /* they are first, so the others stay where they are */
   #tasks { margin-top: calc(env(safe-area-inset-top) + 3.05rem); } /* under the title and tools, which every view has */
 
-  /* the commands stay where they are, under the diagram too */
+  /* the pill shows over the diagram too: a workflow that is run there can have to wait */
   .panes { background: var(--term); }
-  :root[data-view="live"] #tasks { margin-bottom: 3.75rem; }
   :root[data-view="live"] .term-box { z-index: 1; background: none; pointer-events: none; }
-  :root[data-view="live"] .term-box :is(button, .commands) { pointer-events: auto; }
+  :root[data-view="live"] .tools { pointer-events: auto; }
 
   /* title and tools, the terminal, then the commands, in reach of a thumb */
   .term-box {
@@ -443,6 +463,7 @@ dialog details p { margin: .4rem 0; }
   :root:not([data-busy]) #stop, :root[data-busy] #run-hello { display: none; }
   .bar .commands #stop { order: -1; border-color: #e5484d; }
   #toast { bottom: 4.6rem; border-radius: .9rem; }
+  :root[data-view="live"] #toast { bottom: 1rem; }
 
   /* the keyboard takes most of the screen: only the terminal and its keys */
   :root[data-typing] .bar, :root[data-typing] #views { display: none; }

@@ -53,7 +53,7 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
 | `nextflow-java-args` | The `--add-opens` flags that Nextflow's own launcher gives Java |
 | `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |
-| `prompt.sh` | The shell's prompt, in the look of Oh My Zsh's robbyrussell theme |
+| `prompt.sh` | The shell's prompt, in the look of Oh My Zsh's robbyrussell theme, and a `cat` that colours files with [bat](https://github.com/sharkdp/bat) |
 | `nocontainer` | A stand-in for `docker` that Funnel uses to run each task |
 | `funnel/funnel.yaml` | Funnel's config for the demo |
 | `funnel/funnel-slim.patch` | A patch to Funnel v0.11.8 that adds a `funnel_slim` build tag |
@@ -85,9 +85,9 @@ downloads and starts, an animation has the terminal's place (`web/loading.js`),
 over a pill that rises into place, fills up and goes back down. Then:
 
 - **Run hello.nf** and **List TES tasks** type a command into the terminal;
-  **Stop** sends Ctrl-C. On phones they are under the terminal and the
-  **Diagram** tab: a workflow started there is followed there.
-- **Examples** has every example in the machine's home folder, to run or read.
+  **Stop** sends Ctrl-C.
+- **Examples** has every example in the machine's home folder, to run, or to
+  read on the page (`web/code.js` colours it).
   To add one, put the file in `examples/`, and what to run and what it should
   print in `web/examples.js`. `node run.mjs --examples` then checks it too, as
   `demo.yml` does before it publishes anything. A new file needs a new machine
@@ -98,10 +98,9 @@ over a pill that rises into place, fills up and goes back down. Then:
   the guide's diagram and timeline, with its own names, tasks, files and DRS
   objects, and a list of its steps (`web/live.js`). What it shows comes from
   Nextflow's log, Funnel's TES API and `drs-lite`; it is read only while the tab
-  is open. Until a workflow has been run, it plays a recorded run of `hello.nf`
-  (`web/hello.json`: the log lines, tasks and commands that `web/live.js`
-  reads, saved from a real run). Its download button saves the run as an animated SVG, for a README, or
-  a GIF (`web/export.js`). The names it puts in place of those of `drs.nf` are in
+  is open. Before the first run, it offers the workflows among the examples.
+  Its download button saves the run as an animated SVG, for a README, or a GIF
+  (`web/export.js`). The names it puts in place of those of `drs.nf` are in
   `TEXTS` in `web/live.js`; `site.mjs` fails if `architecture.py` has a new one
   that isn't.
 - A short guide opens with the page (unless "Don't show this when the page
@@ -479,8 +478,7 @@ when choosing a host:
 ### On GitHub Pages
 
 `.github/workflows/demo.yml` builds the demo on every pull request that
-changes it, and on pushes to `main` (and, in
-nextflow-io/nf-ga4gh for now, to `demo/in-browser`) publishes it on GitHub Pages. To turn
+changes it, and on pushes to `main` publishes it on GitHub Pages. To turn
 publishing on, set **Settings → Pages → Source** to **GitHub Actions**. It can
 also be run by hand from the Actions tab.
 

@@ -2,6 +2,7 @@
 import { showDiagram } from "./diagram.js";
 import { EXAMPLES } from "./examples.js";
 import { setUpLive } from "./live.js";
+import { highlight } from "./code.js";
 import { startLoading } from "./loading.js";
 import { steady } from "./steady.js";
 import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
@@ -663,6 +664,47 @@ function setUpAbout() {
   return () => (shown ? drawDiagram() : open());
 }
 
+// A button that opens and closes an example's code, and the code, which is
+// fetched the first time.
+function codeOf(file) {
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.innerHTML = '<svg class="icon" aria-hidden="true"><use href="icons.svg#file-code"/></svg><span>Show the code</span>';
+  const box = document.createElement("div");
+  Object.assign(box, { className: "code", id: `code-${file}`, hidden: true });
+  box.innerHTML = `<pre tabindex="0" aria-label="The code of ${file}"><code>Loading…</code></pre>
+    <button class="icon-button" type="button" aria-label="Copy the code" title="Copy the code" hidden><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg></button>`;
+  toggle.setAttribute("aria-controls", box.id);
+  toggle.ariaExpanded = "false";
+  const code = box.querySelector("code"), copy = box.querySelector("button"), icon = copy.querySelector("use");
+  let text;
+  toggle.onclick = async () => {
+    box.hidden = !box.hidden;
+    toggle.ariaExpanded = String(!box.hidden);
+    toggle.lastChild.textContent = box.hidden ? "Show the code" : "Hide the code";
+    if (box.hidden || text) return;
+    try {
+      const res = await fetch(`examples/${file}`);
+      if (!res.ok) throw new Error(res.status);
+      text = await res.text();
+      code.innerHTML = highlight(text.trimEnd(), file);
+      copy.hidden = !navigator.clipboard;
+    } catch {
+      code.textContent = "The code could not be loaded. Close this and open it to try again.";
+    }
+  };
+  copy.onclick = async () => {
+    await navigator.clipboard.writeText(text);
+    icon.setAttribute("href", "icons.svg#check");
+    copy.title = copy.ariaLabel = "Copied";
+    setTimeout(() => {
+      icon.setAttribute("href", "icons.svg#copy");
+      copy.title = copy.ariaLabel = "Copy the code";
+    }, 1500);
+  };
+  return [toggle, box];
+}
+
 // The Examples menu. Like the guide's, its commands wait for the machine if they must.
 function setUpExamples() {
   const examples = $("examples");
@@ -691,8 +733,9 @@ function setUpExamples() {
     buttons.className = "example-buttons";
     buttons.setAttribute("role", "group");
     buttons.setAttribute("aria-labelledby", title.id);
-    buttons.append(button("player-play", "Run", first.command, "primary"), button("file-code", "Show the code", `cat ${file}`));
-    item.append(title, text, buttons);
+    const [toggle, code] = codeOf(file);
+    buttons.append(button("player-play", "Run", first.command, "primary"), toggle);
+    item.append(title, text, buttons, code);
     if (then) {
       const next = document.createElement("p");
       next.className = "hint example-then";
@@ -953,7 +996,7 @@ async function main() {
             const line = queued;
             queued = null;
             type(line);
-          }
+          } else live.idle();
         }
       },
     })).catch(() => {});
@@ -1121,12 +1164,11 @@ async function main() {
     const running = root.hasAttribute("data-busy");
     if (drawing || !shown("live") || (!running && live.over && drew === now)) return;
     drawing = true;
-    const busy = !atPrompt;
     try {
       const get = async (url) => (await vm.fetch(url)).json();
       const [tasks, drs] = await Promise.all([
         get("http://localhost:8000/v1/tasks?view=FULL"), get("http://localhost:5000/ga4gh/drs/v1/objects")]);
-      await live.update(tasks.tasks ?? [], drs.objects ?? [], async (command) => (await vm.exec("sh", ["-c", command])).stdout, busy);
+      await live.update(tasks.tasks ?? [], drs.objects ?? [], async (command) => (await vm.exec("sh", ["-c", command])).stdout);
       drew = now;
     } catch (err) {
       console.debug("diagram:", err); // busy; try again on the next tick

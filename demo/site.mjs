@@ -32,6 +32,9 @@ await cp(join(mods, "@xterm/xterm/css/xterm.css"), join(site, "xterm/xterm.css")
 await cp(join(mods, "@xterm/addon-fit/lib/addon-fit.mjs"), join(site, "xterm/addon-fit.mjs"));
 await cp(join(mods, "@xterm/addon-web-links/lib/addon-web-links.mjs"), join(site, "xterm/addon-web-links.mjs"));
 await cp(join(mods, "fzstd/esm/index.mjs"), join(site, "fzstd.mjs"));
+// the examples' code, for the Examples menu: the same files as in the machine
+await cp(join(here, "examples"), join(site, "examples"), { recursive: true });
+for (const file of ["hello.nf", "drs.nf"]) await cp(join(here, file), join(site, "examples", file));
 await writeIcons();
 await checkTexts();
 // Cross-origin isolation, for the machine's several CPUs, on hosts that read
@@ -125,7 +128,7 @@ async function writeIcons() {
   const tabler = join(mods, "@tabler/icons");
   const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
     "external-link", "download", "player-play", "player-stop", "file-code", "list-details", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "sitemap",
-    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "message-report", "apps"];
+    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "message-report", "apps", "copy", "check"];
   const inner = async (name) => (await readFile(join(tabler, "icons/outline", `${name}.svg`), "utf8"))
     .replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, "").replace(/<\/svg>\s*$/, "").trim();
   // on each symbol: an icon drawn through <use> doesn't inherit from the sprite's root
