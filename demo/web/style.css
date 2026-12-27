@@ -265,7 +265,10 @@ button.start .hint { display: block; font-size: .8rem; line-height: 1.35; margin
 @media (max-width: 520px) { .starts { grid-template-columns: 1fr; } }
 /* words that open one of the panel's views */
 button.link { display: inline; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--link); text-decoration: underline; cursor: pointer; }
-.notice { margin: .8rem 0 0; padding: .55rem .75rem; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius); font-size: .85rem; }
+/* like GitHub's [!IMPORTANT], in its purples */
+.notice { --important: #ab7df8; margin: .9rem 0 0; padding: .3rem 0 .3rem .9rem; border-left: .25em solid var(--important); font-size: .85rem; }
+:root[data-theme="light"] .notice { --important: #8250df; }
+.notice-title { display: flex; align-items: center; gap: .4rem; color: var(--important); font-weight: 600; }
 .notice p { margin: 0; }
 .notice p + p { margin-top: .35rem; }
 /* how it works, which can be folded away */

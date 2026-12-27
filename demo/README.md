@@ -19,11 +19,16 @@ instead of 45 s (see "Keeping Nextflow warm" below).
 This is a prototype, so there are three things to know:
 - Tasks run directly on the machine, not in containers, so a process's
   `container` setting is ignored.
-- The guest has no network, so `s3://`, `https://` and outside `drs://`
-  files don't load. The demo needs no credentials: don't enter real ones,
-  which could end up in logs or in an exported diagram. The guide says both.
+- The guest has no network.
 - The visitor works as the guest's ordinary account, `user`. Funnel runs
   as root, because the Docker stand-in needs it.
+
+> [!IMPORTANT]
+> **Don't enter real passwords, keys or tokens.** The demo doesn't need any,
+> and they could end up in logs or in a diagram you export.
+>
+> **The machine has no network access,** so `s3://`, `https://` and outside
+> `drs://` files won't load. Try the sample files in `~/drs` instead.
 
 This branch is based on `fix/tes-ansi-deadlock`. On the emulated machine,
 about one run in four hung with Nextflow's ANSI progress display on (the
