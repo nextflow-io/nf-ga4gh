@@ -49,7 +49,8 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES and DRS settings in the machine's Nextflow config |
 | `drs.nf`, `drs/` | The DRS workflow; `drs-lite`, the demo's DRS server (Go, standard library only; see [`drs/README.md`](drs/README.md) to run it on its own); and its first object, `drs/inputs/sequences.fa` |
-| `examples/` | More to run: `scatter.nf`, `pipeline.nf`, `retry.nf`, and `tes.sh`, which sends a TES task with `curl`. The page's menu of them is in `web/examples.js` |
+| `examples/` | More to run: `scatter.nf`, `pipeline.nf`, `retry.nf`, `tes.sh`, which sends a TES task with `curl`, and `compliance.sh`, which runs GA4GH's [OpenAPI test runner](https://github.com/ga4gh/openapi-test-runner) against Funnel. The page's menu of them is in `web/examples.js` |
+| `compliance/requirements.txt` | The Python packages of the OpenAPI test runner, at fixed versions |
 | `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
 | `nextflow-java-args` | The `--add-opens` flags that Nextflow's own launcher gives Java |
 | `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |

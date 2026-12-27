@@ -1,0 +1,21 @@
+# What the OpenAPI test runner needs to run, at fixed versions. All of them work
+# without their compiled parts, so they fit whichever Python Alpine has.
+attrs==26.1.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+click==8.5.1
+colorlog==6.12.0
+dotmap==1.3.30
+ga4gh-testbed-lib==0.2.2
+idna==3.22
+Jinja2==3.1.6
+jsonschema==3.2.0
+MarkupSafe==3.0.4
+polling2==0.5.0
+pydantic==1.10.27
+pyrsistent==0.20.0
+PyYAML==6.0.5
+requests==2.34.2
+six==1.17.0
+typing_extensions==4.16.0
+urllib3==2.8.1

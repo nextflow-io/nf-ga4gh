@@ -45,7 +45,7 @@ const cpus = Number(args.cpus);
 const memoryMiB = Number(args.memory);
 const assets = resolve(args.assets);
 const out = resolve(args.out);
-const missing = ["nextflow.jar", "nf-ga4gh.zip", "nf-ga4gh.version", "funnel", "drs-lite"].filter((f) => !existsSync(join(assets, f)));
+const missing = ["nextflow.jar", "nf-ga4gh.zip", "nf-ga4gh.version", "funnel", "drs-lite", "compliance"].filter((f) => !existsSync(join(assets, f)));
 if (missing.length) {
   console.error(`Missing from ${assets}: ${missing.join(", ")}. Run ./fetch-assets.sh first (and check that it finished).`);
   process.exit(1);
@@ -62,8 +62,8 @@ const PACKAGES = `
 sed -n 's#/main$#/community#p' /etc/apk/repositories >> /etc/apk/repositories
 # bash runs Nextflow's task scripts; BusyBox has the rest, unshare and mount included.
 # For visitors: curl and jq to try the TES API by hand, tmux to split the terminal,
-# bat to colour what cat shows (prompt.sh).
-apk add --no-cache bash curl jq tmux bat >/dev/null
+# bat to colour what cat shows (prompt.sh), python3 for the compliance tests.
+apk add --no-cache bash curl jq tmux bat python3 >/dev/null
 # a Java runtime with only the modules Nextflow uses, and a CDS archive.
 # Its classes, like Nextflow's, are stored uncompressed: the snapshot is
 # compressed as a whole, and zstd does far better on class files than on
@@ -132,6 +132,7 @@ for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.s
   "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server"])
   await copyFile(join(here, f), join(stage, f.split("/").pop()));
 await cp(join(here, "examples"), join(stage, "examples"), { recursive: true });
+await cp(join(assets, "compliance"), join(stage, "compliance"), { recursive: true });
 if (args.ca) await copyFile(resolve(args.ca), join(stage, "extra-ca.crt"));
 
 const secs = (t) => ((Date.now() - t) / 1000).toFixed(1) + " s";
@@ -195,7 +196,12 @@ install -o user -g user -m 644 /host/hello.nf /host/drs.nf /host/examples/* /hom
 # whatever drs.nf publishes to ~/drs/results
 install -d -o user -g user /home/user/drs /home/user/drs/inputs /home/user/drs/results
 install -o user -g user -m 644 /host/sequences.fa /home/user/drs/inputs/
-du -sh /usr/local/bin/funnel /usr/local/bin/drs-lite /opt/nextflow/home/plugins`);
+# The compliance tests (compliance.sh), with Python's compiled files made here,
+# where the machine's own Python is. The runner writes a page of its report in web/.
+cp -r /host/compliance /opt/compliance
+python3 -m compileall -q --invalidation-mode unchecked-hash -j 0 /opt/compliance
+chown -R user:user /opt/compliance/compliance_suite/web
+du -sh /opt/compliance /usr/local/bin/funnel /usr/local/bin/drs-lite /opt/nextflow/home/plugins`);
 
 // The disk: this machine's files, compressed, in the format of the Alpine
 // image that it started from. Not what is mounted on them, such as /tmp.
