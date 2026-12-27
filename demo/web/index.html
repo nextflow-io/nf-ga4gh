@@ -34,16 +34,6 @@
 
       <details id="how" open>
         <summary>How it works</summary>
-        <p>
-          The page runs <a href="https://github.com/pithings/unkernel" target="_blank" rel="noopener">unkernel</a>,
-          Linux in WebAssembly, restored from a snapshot in which everything is already running.
-          <a href="https://www.nextflow.io/" target="_blank" rel="noopener">Nextflow</a> with
-          <a href="https://github.com/nextflow-io/nf-ga4gh" target="_blank" rel="noopener">nf-ga4gh</a> sends each task to
-          <a href="https://github.com/ohsu-comp-bio/funnel" target="_blank" rel="noopener">Funnel</a> over the
-          <a href="https://ga4gh.github.io/task-execution-schemas/" target="_blank" rel="noopener">TES API</a>,
-          and reads <code>drs://</code> inputs from <code>drs-lite</code>, a small
-          <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">DRS</a> server.
-        </p>
         <figure class="diagram">
           <div id="diagram"></div>
           <figcaption id="diagram-player" class="diagram-player" hidden>
