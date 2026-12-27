@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TES compatibility matrix</title>
+  <meta name="description" content="Which GA4GH TES server works with your storage, compute and database: Funnel, TESK, Poiesis, TES on Azure, Gen3 Workflow and proTES.">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="matrix.css">
+  <script>
+    // the demo's theme, before the first paint
+    document.documentElement.dataset.theme =
+      (new URLSearchParams(location.search).get("theme") || localStorage.getItem("theme")) === "dark" ? "dark" : "light";
+  </script>
+</head>
+<body>
+  <header>
+    <p><a href="../">nf-ga4gh in your browser</a></p>
+    <h1>Which TES server fits your data and your compute</h1>
+    <p>Funnel covers the most compute and databases. Poiesis has S3, Google and Azure buckets all tested on Kubernetes. Choose what you have:</p>
+    <div class="pick">
+      <label>My data is in <select id="data"></select></label>
+      <label>I want to run on <select id="run"></select></label>
+    </div>
+    <div id="fit" aria-live="polite"></div>
+  </header>
+  <main>
+    <h2>The whole matrix</h2>
+    <p>Every cell with an answer links to the file it was read from. <b>Tested</b>: the project's own CI runs it, against the real thing or an emulator.
+      <b>Yes</b>: it is in the code or docs, but CI doesn't show it at work. <b>Not found</b>: not in either.</p>
+    <div id="tables"></div>
+    <h2>What is missing</h2>
+    <ul id="gaps"></ul>
+    <h2>Clients that send tasks to these servers</h2>
+    <table class="clients"><tbody id="clients"></tbody></table>
+    <h2>How this was made</h2>
+    <p>Read from each project's source code on 27 December 2026, at the versions below. No server was tried against a real cloud account.
+      Something wrong or out of date? <a href="https://github.com/nextflow-io/nf-ga4gh/issues">Open an issue</a>, or change
+      <a href="https://github.com/nextflow-io/nf-ga4gh/blob/main/demo/web/matrix/matrix.js">the data</a>.</p>
+    <p id="from"></p>
+  </main>
+  <script type="module" src="matrix.js"></script>
+</body>
+</html>

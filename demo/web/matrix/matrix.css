@@ -1,0 +1,37 @@
+/* The matrix's page, over the demo's own style.css, for its colours and type */
+html, body { height: auto; }
+body { overflow: visible; overflow-x: clip; }
+header, main { max-width: 80rem; margin: 0 auto; padding: 1.5rem max(1rem, 4vw); }
+h1, h2, h3 { font-family: var(--heading-font); line-height: 1.15; margin: 0 0 .5em; }
+h1 { font-size: clamp(1.75rem, 4.5vw, 2.75rem); max-width: 20em; }
+main h2 { margin-top: 2rem; }
+p { max-width: 70ch; margin: 0 0 1em; }
+
+.pick { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
+.pick label { flex: 1 1 14rem; font-weight: 600; }
+select {
+  display: block; width: 100%; height: 3rem; margin-top: .25rem; padding: 0 .75rem;
+  font: 1rem var(--font); color: var(--fg); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--radius);
+}
+select:focus-visible, a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+#fit { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; margin-top: 1rem; }
+#fit div { padding: .8rem 1rem; border: 1px solid var(--accent); border-radius: var(--radius); }
+#fit .no { border-color: var(--line); }
+#fit h3 { margin: 0; }
+#fit p { margin: 0; font-size: .95rem; }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; min-width: 65rem; table-layout: fixed; border-collapse: collapse; font-size: .875rem; margin-bottom: 2rem; }
+.clients { min-width: 0; table-layout: auto; }
+th, td { text-align: start; vertical-align: top; padding: .55rem .5rem; border-top: 1px solid var(--line); overflow-wrap: break-word; }
+thead th { border-top: 0; border-bottom: 2px solid var(--fg); }
+th.name { position: sticky; left: 0; width: 9.5rem; padding-left: 0; background: var(--bg); font-weight: 600; }
+td a { color: inherit; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+td b { display: block; }
+.t b, .y b { color: var(--link); }
+.t { background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+.n { color: var(--muted); }
+.n b { font-weight: 400; }
+
+#gaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem 2rem; margin: 0; padding: 0; list-style: none; }
+#gaps h3 { margin: 0 0 .2em; font-size: 1rem; }

@@ -30,10 +30,10 @@ This is a prototype, so there are three things to know:
 > **The machine has no network access,** so `s3://`, `https://` and outside
 > `drs://` files won't load. Try the sample files in `~/drs` instead.
 
-This branch is based on `fix/tes-ansi-deadlock`. On the emulated machine,
-about one run in four hung with Nextflow's ANSI progress display on (the
+The demo needs nf-ga4gh 1.6.2 or later. Before that, about one run in four
+hung on the emulated machine with Nextflow's ANSI progress display on (the
 default in a terminal). The cause was a lock-order deadlock between that
-display and nf-ga4gh's logging, which can also happen on ordinary machines.
+display and nf-ga4gh's logging, which could also happen on ordinary machines.
 
 ## Contents
 
@@ -47,9 +47,11 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
+| `web/matrix/` | A page of its own, `matrix/` on the site: which TES servers work with which storage, compute and databases. Its data is in `matrix.js`, read by hand from each project's code |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES and DRS settings in the machine's Nextflow config |
 | `drs.nf`, `drs/` | The DRS workflow; `drs-lite`, the demo's DRS server (Go, standard library only; see [`drs/README.md`](drs/README.md) to run it on its own); and its first object, `drs/inputs/sequences.fa` |
-| `examples/` | More to run: `scatter.nf`, `pipeline.nf`, `retry.nf`, and `tes.sh`, which sends a TES task with `curl`. The page's menu of them is in `web/examples.js` |
+| `examples/` | More to run: `scatter.nf`, `pipeline.nf`, `retry.nf`, `tes.sh`, which sends a TES task with `curl`, and `compliance.sh`, which runs GA4GH's [OpenAPI test runner](https://github.com/ga4gh/openapi-test-runner) against Funnel. The page's menu of them is in `web/examples.js` |
+| `compliance/requirements.txt` | The Python packages of the OpenAPI test runner, at fixed versions |
 | `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
 | `nextflow-java-args` | The `--add-opens` flags that Nextflow's own launcher gives Java |
 | `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |

@@ -7,8 +7,10 @@
 #                  funnel/funnel-slim.patch and the funnel_slim tag: only the
 #                  local backend, boltdb/badger and local/http/ftp storage
 #   drs-lite       the demo's DRS server (drs/), for linux/arm64
+#   compliance/    GA4GH's OpenAPI test runner (RUNNER_REF) with its TES tests,
+#                  and the Python packages in compliance/requirements.txt
 #
-# Needs curl, git, Go 1.26+ and Java 17+ (for the plugin build).
+# Needs curl, git, Go 1.26+, Java 17+ (for the plugin build) and Python 3 with pip.
 # A file already in ./assets is kept; delete it to fetch or build it again.
 set -euo pipefail
 
@@ -18,6 +20,8 @@ assets="$here/assets"
 NXF_VER="${NXF_VER:-25.10.4}"
 FUNNEL_REPO="${FUNNEL_REPO:-https://github.com/calypr/funnel}"
 FUNNEL_REF="${FUNNEL_REF:-v0.11.8}"
+# the commit that Funnel's own CI uses
+RUNNER_REF="${RUNNER_REF:-bc3eb911e877521409348e0225852d072d4de196}"
 mkdir -p "$assets"
 
 if [ ! -s "$assets/nextflow.jar" ]; then
@@ -49,6 +53,20 @@ if [ ! -s "$assets/drs-lite" ]; then
   echo "== drs-lite, linux/arm64"
   (cd "$here/drs" && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 \
     go build -trimpath -ldflags "-s -w" -o "$assets/drs-lite" .)
+fi
+
+if [ ! -d "$assets/compliance" ]; then
+  echo "== OpenAPI test runner ${RUNNER_REF:0:7}"
+  part="$assets/compliance.part"
+  mkdir -p "$part"
+  curl -fsSL "https://github.com/ga4gh/openapi-test-runner/archive/$RUNNER_REF.tar.gz" |
+    tar -xz -C "$part" --strip-components 1 "openapi-test-runner-$RUNNER_REF"/{LICENSE,compliance_suite,docs/test_config,templates,tests}
+  # for the machine's Python, not this one: compiled parts that don't fit it
+  # are not loaded, and the packages have the same in Python
+  python3 -m pip install -q --disable-pip-version-check --upgrade --target "$part/lib" --no-deps --no-compile \
+    --only-binary=:all: --platform any --platform musllinux_1_2_aarch64 --python-version 3.14 \
+    -r "$here/compliance/requirements.txt"
+  mv "$part" "$assets/compliance"
 fi
 
 ls -l "$assets"

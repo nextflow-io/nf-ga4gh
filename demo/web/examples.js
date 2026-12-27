@@ -16,4 +16,6 @@ export const EXAMPLES = [
     run: { command: "nextflow run retry.nf", prints: /worked on attempt 2, with 128 MB/ } },
   { file: "tes.sh", about: "A TES task without Nextflow: sent to Funnel with curl.",
     run: { command: "sh tes.sh", prints: /COMPLETE\s+hello from a TES task, sent with curl/ } },
+  { file: "compliance.sh", about: "GA4GH's own tests for TES servers, run against this Funnel. About a minute.",
+    run: { command: "sh compliance.sh", prints: /\b(\d+) of \1 tests passed/ } },
 ];
