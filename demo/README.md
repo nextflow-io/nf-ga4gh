@@ -30,10 +30,10 @@ This is a prototype, so there are three things to know:
 > **The machine has no network access,** so `s3://`, `https://` and outside
 > `drs://` files won't load. Try the sample files in `~/drs` instead.
 
-This branch is based on `fix/tes-ansi-deadlock`. On the emulated machine,
-about one run in four hung with Nextflow's ANSI progress display on (the
+The demo needs nf-ga4gh 1.6.2 or later. Before that, about one run in four
+hung on the emulated machine with Nextflow's ANSI progress display on (the
 default in a terminal). The cause was a lock-order deadlock between that
-display and nf-ga4gh's logging, which can also happen on ordinary machines.
+display and nf-ga4gh's logging, which could also happen on ordinary machines.
 
 ## Contents
 

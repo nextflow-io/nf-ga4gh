@@ -10,6 +10,10 @@ The [Task Execution Schema](https://github.com/ga4gh/task-execution-schemas) (TE
 
 The [Data Repository Service](https://github.com/ga4gh/data-repository-service-schemas) (DRS) API by the [GA4GH](https://www.ga4gh.org) standardization initiative provides a generic interface for retrieving scientific data objects (genomic files, etc.) via a persistent, resolvable identifier, regardless of which repository hosts them.
 
+## Try it in your browser
+
+[The demo](https://nextflow-io.github.io/nf-ga4gh/) runs Nextflow with this plugin, a TES server ([Funnel](https://github.com/calypr/funnel)) and a small DRS server in a browser tab, with nothing to install. It is a prototype: don't enter real credentials. How it works is in [`demo/`](demo/README.md).
+
 ## Get Started
 
 To use this plugin, add it to your `nextflow.config`:
