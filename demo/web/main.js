@@ -1,6 +1,8 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { showDiagram } from "./diagram.js";
 import { EXAMPLES } from "./examples.js";
+import { busy, setUpTasks } from "./tasks.js";
+import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
 import { highlight } from "./code.js";
 import { startLoading } from "./loading.js";
@@ -239,26 +241,6 @@ async function download(parts, { compressedBytes }) {
 // one points at a Wisp proxy that is never there: the demo has no network.
 const offline = { kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/" } };
 
-function showTasks(tasks) {
-  const body = $("tasks-body");
-  body.replaceChildren();
-  if (!tasks.length) {
-    const row = body.insertRow();
-    const cell = row.insertCell();
-    cell.colSpan = 3;
-    cell.textContent = "No tasks yet";
-    return;
-  }
-  for (const t of tasks) {
-    const row = body.insertRow();
-    row.insertCell().textContent = t.id.slice(-8);
-    row.insertCell().textContent = t.name ?? "";
-    const state = row.insertCell();
-    state.textContent = t.state ?? "UNKNOWN";
-    state.className = `state-${t.state}`;
-  }
-}
-
 // The light and dark toggle: the page's colours, and the terminal's to match.
 // It shows a sun on the dark theme (click for light) and a moon on the light.
 let term; // the terminal, once it exists
@@ -357,7 +339,7 @@ function setUpPanel() {
 
 // The terminal's text size: 15 px to start with (14 on phones), 8 to 28 with the buttons
 // (or ?font=N in the URL); the page remembers it.
-// The panel's views: Funnel's TES tasks, the DRS objects drs-lite serves, and the
+// The panel's views: the TES tasks, the DRS objects drs-lite serves, and the
 // diagram of the last run.
 function setUpPanelTabs() {
   const tabs = [$("tab-tes"), $("tab-drs"), $("tab-live")];
@@ -771,11 +753,12 @@ function toast(text, seconds = 6) {
   toast.timer = setTimeout(hideToast, seconds * 1000);
 }
 
-// Funnel's web dashboard in a frame, through sw.js: the worker passes the
-// dashboard's requests here, and this page fetches them from Funnel in the VM.
-// The worker starts while the machine downloads; the frame opens once the
-// machine is running (startDashboard). Where there are no service workers
-// (Firefox in a private window, for one), a table of tasks stands in.
+// The TES server's own web dashboard in a frame, if it has one (Funnel does), through
+// sw.js: the worker passes the dashboard's requests here, and this page fetches them
+// from the server in the VM. The worker starts while the machine downloads; the frame
+// opens once the machine is running (startDashboard). The list of tasks (tasks.js) is
+// for every server, and where there are no service workers (Firefox in a private
+// window, for one). A button switches between the two; the page remembers which.
 let machineStarted;
 const machine = new Promise((resolve) => (machineStarted = resolve));
 
@@ -835,7 +818,7 @@ async function setUpDashboard(worker) {
     const port = event.ports[0];
     try {
       const vm = await machine;
-      const res = await vm.fetch("http://localhost:8000" + path, { method, headers, body });
+      const res = await vm.fetch(new URL(tes.endpoint).origin + path, { method, headers, body });
       const bytes = await res.arrayBuffer();
       port.postMessage({ status: res.status, headers: [...res.headers], body: bytes }, [bytes]);
     } catch (err) {
@@ -845,15 +828,30 @@ async function setUpDashboard(worker) {
   return true;
 }
 
-// Returns the dashboard's frame, or null where the table stands in.
+// Returns the dashboard's frame, or null where there is only the list.
 async function startDashboard(ready) {
-  if (!(await ready)) {
-    $("dashboard-box").hidden = true;
-    $("tasks-table").hidden = false;
-    return null;
-  }
-  $("dashboard-tab").hidden = false;
-  return $("dashboard");
+  const has = (await ready) && tes.dashboard, button = $("tasks-as");
+  const show = (list) => {
+    $("dashboard-box").hidden = list;
+    $("tasks-list").hidden = !list;
+    $("dashboard-tab").hidden = button.hidden = !has;
+    if (list) delete root.dataset.dashboard;
+    else root.dataset.dashboard = "";
+    setIcon(button, list ? "layout-dashboard" : "list-details");
+    setLabel(button, list ? `Show ${tes.name}'s dashboard` : "Show the tasks as a list");
+    document.dispatchEvent(new Event("viewchange"));
+  };
+  show(!has || localStorage.getItem("tasksAs") === "list");
+  // phones have no row of buttons over the panel: there it is in the view's corner
+  const place = () => (phone.matches ? $("tes-view").append(button) : $("dashboard-tab").before(button));
+  phone.addEventListener("change", place);
+  place();
+  button.onclick = () => {
+    const list = $("tasks-list").hidden;
+    localStorage.setItem("tasksAs", list ? "list" : "dashboard");
+    show(list);
+  };
+  return has ? $("dashboard") : null;
 }
 
 async function main() {
@@ -913,6 +911,7 @@ async function main() {
   }
 
   const info = await get("demo.json", (res) => res.json());
+  Object.assign(tes, info.tes);
   showVersions(info);
   if (info.cpus > 1 && reloadForIsolation(await worker)) {
     return;
@@ -1097,14 +1096,18 @@ async function main() {
   runCommand = type;
   if (pending) type(pending);
   $("run-hello").onclick = () => run("nextflow run hello.nf");
-  $("list-tasks").onclick = () => run("curl -s 'localhost:8000/v1/tasks?view=MINIMAL' | jq");
+  $("list-tasks").onclick = () => run(`curl -s '${tes.endpoint.replace("http://", "")}/v1/tasks?view=MINIMAL' | jq`);
   $("stop").onclick = () => {
     pty?.write("\x03"); // Ctrl-C
     focusTerminal();
   };
 
-  // The TES side: Funnel's dashboard, or a table of what it reports where the
-  // dashboard can't be shown.
+  // The TES side: the server's dashboard, and a list of what its API reports.
+  const showTasks = setUpTasks($("tasks-list"), async (path) => {
+    const res = await vm.fetch(tes.endpoint + path);
+    if (!res.ok) throw new Error(`${path}: ${res.status}`);
+    return res.json();
+  });
   const dashboard = await startDashboard(dashboardReady);
   let seen = "";
   let reloaded = 0;
@@ -1112,7 +1115,7 @@ async function main() {
   // The dashboard loads when it is first looked at, and doesn't refresh
   // itself: reload it when a task has changed, at most every 2 seconds.
   const showDashboard = () => {
-    if (!dashboard || !shown("tes")) return;
+    if (!dashboard || !shown("tes") || $("dashboard-box").hidden) return;
     if (!dashboard.src) {
       dashboard.src = "tasks"; // beside this page, in the worker's scope
       $("dashboard-wait").hidden = true;
@@ -1125,7 +1128,7 @@ async function main() {
   showDashboard();
   const poll = async () => {
     try {
-      const res = await vm.fetch("http://localhost:8000/v1/tasks?view=BASIC");
+      const res = await vm.fetch(`${tes.endpoint}/v1/tasks?view=BASIC`);
       if (res.ok) {
         const tasks = (await res.json()).tasks ?? [];
         showTasks(tasks);
@@ -1133,11 +1136,11 @@ async function main() {
         const badge = $("tes-badge");
         badge.textContent = tasks.length;
         badge.hidden = !tasks.length;
-        badge.classList.toggle("busy", tasks.some((t) => !t.state || /^(QUEUED|INITIALIZING|RUNNING|UNKNOWN)$/.test(t.state)));
+        badge.classList.toggle("busy", tasks.some(busy));
         showDashboard();
       }
     } catch {
-      // Funnel is busy or restarting; try again on the next tick.
+      // the server is busy or restarting; try again on the next tick.
     }
     setTimeout(poll, 1000);
   };
@@ -1169,7 +1172,7 @@ async function main() {
     try {
       const get = async (url) => (await vm.fetch(url)).json();
       const [tasks, drs] = await Promise.all([
-        get("http://localhost:8000/v1/tasks?view=FULL"), get("http://localhost:5000/ga4gh/drs/v1/objects")]);
+        get(`${tes.endpoint}/v1/tasks?view=FULL`), get("http://localhost:5000/ga4gh/drs/v1/objects")]);
       await live.update(tasks.tasks ?? [], drs.objects ?? [], async (command) => (await vm.exec("sh", ["-c", command])).stdout);
       drew = now;
     } catch (err) {
@@ -1204,7 +1207,8 @@ function showVersions(info) {
   const runs = [
     info.nextflow && ["Nextflow", info.nextflow, `https://github.com/nextflow-io/nextflow/releases/tag/v${info.nextflow}`],
     info.nfGa4gh && ["nf-ga4gh", info.nfGa4gh, info.commit ? info.commit.url.replace("/commit/", "/tree/") : "https://github.com/nextflow-io/nf-ga4gh"],
-    info.funnel && ["Funnel", info.funnel, `https://github.com/ohsu-comp-bio/funnel/releases/tag/v${info.funnel}`],
+    info.tes ? [info.tes.name, info.tes.version, info.tes.link]
+      : info.funnel && ["Funnel", info.funnel, `https://github.com/ohsu-comp-bio/funnel/releases/tag/v${info.funnel}`],
     // its builds have a date and a commit after the version
     info.unkernel && ["unkernel", info.unkernel.split("-")[0], `https://www.npmjs.com/package/unkernel/v/${info.unkernel}`],
   ].filter(Boolean);

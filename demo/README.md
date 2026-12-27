@@ -46,15 +46,17 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
 | `preview.mjs` | Shows the page as you edit it, with the published site's machine instead of one you build |
 | `web/guide.md`, `guide.mjs` | The words of the guide that opens with the page, and what turns them into HTML |
+| `web/tes.js`, `web/tasks.js` | Which TES server the machine has (from `demo.json`, which `build.mjs` writes), and the list of its tasks, for any server |
 | `pictures.mjs` | Draws the icon, and the pictures that links to the pages show, into `web/` |
 | `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
 | `web/matrix/` | A page of its own, `matrix/` on the site: which TES servers work with which storage, compute and databases. Its data is in `matrix.js`, read by hand from each project's code |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES and DRS settings in the machine's Nextflow config |
+| `examples/hello.wdl`, `sprocket.toml` | The same workflow in WDL, and the settings with which [Sprocket](https://sprocket.bio) sends it to the TES server |
 | `drs.nf`, `drs/` | The DRS workflow; `drs-lite`, the demo's DRS server (Go, standard library only; see [`drs/README.md`](drs/README.md) to run it on its own); and its first object, `drs/inputs/sequences.fa` |
-| `examples/` | More to run: `scatter.nf`, `pipeline.nf`, `retry.nf`, `tes.sh`, which sends a TES task with `curl`, and `compliance.sh`, which runs GA4GH's [OpenAPI test runner](https://github.com/ga4gh/openapi-test-runner) against Funnel. The page's menu of them is in `web/examples.js` |
-| `compliance/requirements.txt` | The Python packages of the OpenAPI test runner, at fixed versions |
+| `examples/` | More to run: `scatter.nf`, `pipeline.nf`, `retry.nf`, `tes.sh`, which sends a TES task with `curl`, `py-tes.py`, which does it from Python with [py-tes](https://github.com/ohsu-comp-bio/py-tes), and `compliance.sh`, which runs GA4GH's [OpenAPI test runner](https://github.com/ga4gh/openapi-test-runner) against Funnel. The page's menu of them is in `web/examples.js` |
+| `compliance/requirements.txt` | The Python packages of the OpenAPI test runner, and py-tes, at fixed versions |
 | `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
 | `nextflow-java-args` | The `--add-opens` flags that Nextflow's own launcher gives Java |
 | `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |
@@ -112,8 +114,8 @@ over a pill that rises into place, fills up and goes back down. Then:
   print in `web/examples.js`. `node run.mjs --examples` then checks it too, as
   `demo.yml` does before it publishes anything. A new file needs a new machine
   (`node build.mjs`).
-- The panel beside the terminal has three tabs: **TES tasks** (Funnel's
-  dashboard), **DRS objects** (what `drs-lite` serves, with a count) and
+- The panel beside the terminal has three tabs: **TES tasks** (a list
+  from the TES API, or Funnel's dashboard), **DRS objects** (what `drs-lite` serves, with a count) and
   **Diagram**: the last `nextflow run`, of any workflow (or one of the nine before it, from
   a list, as Nextflow keeps their logs), played as it goes on
   the guide's diagram and timeline, with its own names, tasks, files and DRS

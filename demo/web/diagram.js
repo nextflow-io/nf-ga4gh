@@ -3,6 +3,7 @@
 // view and writes diagram.json; this draws it, and moves from view to view.
 // What goes on in it, step by step, is in tour.js: a run of drs.nf, unless it is
 // given another story, as the Diagram tab does (live.js).
+import { known, named, tes } from "./tes.js";
 import { DRS_NF, startTour } from "./tour.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -16,6 +17,9 @@ export async function showDiagram(box, player, back, story = DRS_NF) {
   const res = await fetch("diagram.json");
   if (!res.ok) throw new Error(res.statusText);
   const data = await res.json();
+  await known;
+  data.inner = data.inner.replaceAll("Funnel", tes.name);
+  for (const { items } of [data.wide, data.narrow]) for (const item of items) if (item.svg) item.svg = named(item.svg);
   // two diagrams on a page need names of their own for their markers
   const { prefix = "" } = story, ref = (id) => `url(#${prefix}${id})`;
   data.inner = data.inner.replaceAll(' id="', ` id="${prefix}`);

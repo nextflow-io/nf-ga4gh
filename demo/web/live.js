@@ -1,10 +1,11 @@
 // The Diagram tab: the workflow that was run last, or an earlier one, drawn from
 // what the machine says of it. Nextflow's log has the DRS objects it asked for and the tasks it
-// sent; Funnel has the tasks' states, times and files; drs-lite has what was
+// sent; the TES server has the tasks' states, times and files; drs-lite has what was
 // published. What happened is played in order, slowly enough to follow, on the
 // guide's diagram (diagram.js), with this run's names in place of those of drs.nf.
 import { showDiagram } from "./diagram.js";
 import { name } from "./tour.js";
+import { tes } from "./tes.js";
 import { EXAMPLES } from "./examples.js";
 
 const NEXTFLOW = {
@@ -101,15 +102,15 @@ export function whatHappened(lines, allTasks, objects, running = false) {
     run.tasks.push({ id, name, folder, failed, outputs, exit: executor?.end_time ? executor.exit_code ?? 0 : undefined,
       ms: executor?.end_time && Date.parse(executor.end_time) - Date.parse(executor.start_time),
       inputs: visible(task?.inputs).map((f) => ({ name: base(f.path), url: f.url, from: run.origins[f.url] })) });
-    add(`send ${id}`, at, 3, `The TES client sends ${name} to Funnel`, { task: id, state: "QUEUED" });
+    add(`send ${id}`, at, 3, `The TES client sends ${name} to ${tes.name}`, { task: id, state: "QUEUED" });
     const began = Date.parse(executor?.start_time ?? log?.start_time ?? "");
-    if (began) add(`run ${id}`, Math.max(began, at + 1), 4, `Funnel runs ${name}`, { task: id, state: "RUNNING" });
+    if (began) add(`run ${id}`, Math.max(began, at + 1), 4, `${tes.name} runs ${name}`, { task: id, state: "RUNNING" });
     const ended = Date.parse(executor?.end_time ?? "");
     if (ended && outputs.length && !failed) add(`write ${id}`, Math.max(ended, at + 2), 5,
       outputs[0].name === ".command.out" ? `${name} prints its output` : `${name} writes ${outputs.map((f) => f.name).join(", ")}`, { task: id });
     const seen = folder && lines.find((l) => l.kind === "finished" && l.found[2] === folder);
     if (seen && /COMPLETE/.test(task.state) || failed) add(`done ${id}`, Math.max(at + 3, seen?.at ?? (Date.parse(log?.end_time ?? "") || at + 3)), 6,
-      failed ? `Funnel reports that ${name} failed: ${task.state}` : `Funnel reports that ${name} is complete`, { task: id, state: task.state, failed });
+      failed ? `${tes.name} reports that ${name} failed: ${task.state}` : `${tes.name} reports that ${name} is complete`, { task: id, state: task.state, failed });
   }
   // drs-lite's times are in whole seconds
   const written = new Map(run.tasks.flatMap((t) => t.outputs.map((f) => [f.name, t.id])));
@@ -140,11 +141,11 @@ const LEGS = {
   2: (e) => ({ color: "green", icon: "file-text", label: base(e.object), between: CLIENTS.drs, ...(e.direct
     ? { say: `${G("drs-lite")} sends the file, which Nextflow reads itself.` }
     : { also: ["work", "files"], say: `${G("drs-lite")} sends the file, and Nextflow stages it for the task.` }) }),
-  3: (e, t) => ({ color: "blue", icon: "clipboard-list", label: t.name, between: CLIENTS.tes, say: `The ${B("TES client")} posts ${B(t.name)} to ${B("Funnel")}.` }),
-  4: (e, t) => ({ color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], say: `${B("Funnel")} runs ${B(t.name)}${t.inputs.length ? `, which reads ${esc(cut(t.inputs[0].name, 28))}` : ""}.` }),
+  3: (e, t) => ({ color: "blue", icon: "clipboard-list", label: t.name, between: CLIENTS.tes, say: `The ${B("TES client")} posts ${B(t.name)} to ${B(tes.name)}.` }),
+  4: (e, t) => ({ color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], say: `${B(tes.name)} runs ${B(t.name)}${t.inputs.length ? `, which reads ${esc(cut(t.inputs[0].name, 28))}` : ""}.` }),
   5: (e, t) => ({ color: "blue", icon: "file-plus", label: "write", between: ["task", "work"], say: `${B(t.name)} writes ${esc(cut(title(t.outputs[0].name), 28))} to the ${A("work directory")}.` }),
   6: (e, t) => ({ color: "blue", icon: e.failed ? "x" : "circle-check", label: e.state, answer: true, between: CLIENTS.tes,
-    say: `The ${B("TES client")} asks ${B("Funnel")} about ${B(t.name)}: ${e.failed ? R(e.state) : esc(e.state)}.` }),
+    say: `The ${B("TES client")} asks ${B(tes.name)} about ${B(t.name)}: ${e.failed ? R(e.state) : esc(e.state)}.` }),
   7: (e) => ({ color: "amber", icon: "upload", label: base(e.object), between: ["nextflow", "drs"], also: ["work", "files"], say: `${A("Nextflow")} publishes ${esc(cut(base(e.object), 28))}, a new object in ${G("drs-lite")}.` }),
 };
 const CHAPTER = ["", "Ask", "Get", "Submit", "Run", "Write", "Check", "Publish"];

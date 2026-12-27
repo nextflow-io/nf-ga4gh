@@ -2,7 +2,7 @@
 // (setUpExamples in main.js) and for `node run.mjs --examples`, which runs every
 // command here and looks for what it `prints`.
 export const EXAMPLES = [
-  { file: "hello.nf", about: "Two tasks, sent to Funnel over the GA4GH TES API.",
+  { file: "hello.nf", about: "Two tasks, sent to a TES server over the GA4GH TES API.",
     run: { command: "nextflow run hello.nf", prints: /hello (wasm|linux) from a TES task[^]*hello (wasm|linux) from a TES task/ } },
   { file: "drs.nf", about: "Reads a GA4GH DRS object and publishes a new one.",
     run: { command: "nextflow run drs.nf", prints: /published as drs:/ } },
@@ -14,8 +14,12 @@ export const EXAMPLES = [
     then: { label: "Resume with --min 60", about: "only the last two steps run again", command: "nextflow run pipeline.nf -resume --min 60", prints: /Cached process > READS[^]*of 200 reads kept/ } },
   { file: "retry.nf", about: "A task that fails on purpose, which Nextflow sends again with more memory.",
     run: { command: "nextflow run retry.nf", prints: /worked on attempt 2, with 128 MB/ } },
-  { file: "tes.sh", about: "A TES task without Nextflow: sent to Funnel with curl.",
+  { file: "tes.sh", about: "A TES task without Nextflow: sent with curl.",
     run: { command: "sh tes.sh", prints: /COMPLETE\s+hello from a TES task, sent with curl/ } },
-  { file: "compliance.sh", about: "GA4GH's own tests for TES servers, run against this Funnel. About a minute.",
+  { file: "hello.wdl", about: "The two tasks of hello.nf from another language and engine: WDL, run by Sprocket.",
+    run: { command: "sprocket run hello.wdl --target hello", prints: /hello wasm from a TES task, sent by Sprocket[^]*hello linux from a TES task, sent by Sprocket/ } },
+  { file: "py-tes.py", about: "A TES task from Python, with the py-tes library.",
+    run: { command: "python3 py-tes.py", prints: /COMPLETE\s+hello from a TES task, sent with py-tes\s+TGTAATC/ } },
+  { file: "compliance.sh", about: "GA4GH's own tests for TES servers, run against this one. About a minute.",
     run: { command: "sh compliance.sh", prints: /\b(\d+) of \1 tests passed/ } },
 ];

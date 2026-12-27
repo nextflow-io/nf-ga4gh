@@ -172,10 +172,32 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 :root:not([data-theme="light"]) #dashboard-box { filter: invert(.9) hue-rotate(180deg); }
 #dashboard-box[hidden] { display: none; }
 
-/* Where the dashboard can't be shown: a table of tasks */
-#tasks-table { padding: .9rem; overflow: auto; }
-#tasks-table h2 { margin: 0; font-size: 1rem; }
-#tasks-table .hint { font-size: .85rem; margin: .25rem 0 .5rem; }
+/* The tasks as a list (tasks.js), for every TES server */
+#tes-view { position: relative; }
+#tes-view > #tasks-as { position: absolute; right: .8rem; bottom: .8rem; padding: .7rem; border-radius: 99px; background: var(--bg); box-shadow: 0 2px 10px rgb(0 0 0 / .3); }
+#tes-view > #tasks-as[hidden] { display: none; }
+#tasks-list { flex: 1; min-height: 0; padding: .6rem; overflow: auto; }
+#tasks-list > .hint { margin: 1rem .3rem; font-size: .9rem; }
+.task { border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.5); margin-bottom: .45rem; }
+.task > summary { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; cursor: pointer; list-style: none; }
+.task > summary::-webkit-details-marker { display: none; }
+.task > summary::before { content: ""; flex: none; width: .4rem; height: .4rem; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+.task[open] > summary::before { transform: rotate(45deg); }
+.task > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: inherit; }
+.task b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: .9rem; }
+.task-time { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.task-state { font-size: .78rem; font-weight: 600; padding: .05rem .55rem; border-radius: 99px; white-space: nowrap; color: var(--link); background: color-mix(in srgb, currentColor 13%, transparent); }
+.task-state[data-looks="busy"] { color: var(--muted); }
+.task-state[data-looks="failed"] { color: #c62828; }
+:root:not([data-theme="light"]) .task-state[data-looks="failed"] { color: #ff8a80; }
+.task-body { padding: 0 .7rem .7rem 1.7rem; font-size: .85rem; }
+.task-log { margin-top: .6rem; }
+.task-log summary { margin-bottom: .3rem; font-size: .75rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+.task-body h3 { margin: .6rem 0 .15rem; font-size: .75rem; font-weight: 600; color: var(--muted); }
+.task-body p, .task-body ul { margin: 0; overflow-wrap: anywhere; }
+.task-body ul { padding: 0; list-style: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+.task-body pre { margin: 0; padding: .45rem .6rem; max-height: 14rem; overflow: auto; border-radius: var(--radius); background: color-mix(in srgb, var(--fg) 6%, transparent); font: .9em/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 th, td { text-align: left; padding: .3rem .25rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
@@ -398,7 +420,7 @@ dialog details p { margin: .4rem 0; }
 @media (max-width: 560px) { .diagram-player { gap: .4rem; } .chapters button { font-size: .66rem; } }
 @container (max-width: 330px) { .diagram-player { gap: .2rem; } .chapters button { font-size: .6rem; } }
 /* the dashboard's own tab only goes with the TES view */
-#tasks:not([data-view="tes"]) #dashboard-tab { display: none; }
+#tasks:not([data-view="tes"]) :is(#dashboard-tab, #tasks-as), :root:not([data-dashboard]) #dashboard-tab { display: none; }
 /* the guide opens with its content focused, so Tab starts at the first button */
 .dialog-body:focus { outline: none; }
 

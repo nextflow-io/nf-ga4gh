@@ -98,7 +98,7 @@
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span class="label">Run hello.nf</span></button>
           <button id="examples-open" type="button" title="Workflows to run, and their code">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#apps"/></svg><span class="label">Examples</span></button>
-          <button id="list-tasks" type="button" disabled title="Ask Funnel for its tasks over the TES API">
+          <button id="list-tasks" type="button" disabled title="Ask the server for its tasks over the TES API">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg><span class="label">List TES tasks</span></button>
           <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
@@ -161,6 +161,8 @@
           <button id="tab-live" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="live-view">Diagram</button>
         </div>
         <div class="pane-actions">
+          <button id="tasks-as" class="icon-button" type="button" hidden>
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg></button>
           <a id="dashboard-tab" class="icon-button" href="tasks" target="_blank" rel="noopener" hidden
             aria-label="Open the dashboard in a new tab" title="Open the dashboard in a new tab">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg></a>
@@ -171,17 +173,10 @@
       </div>
       <div id="tes-view" class="view" role="tabpanel" aria-labelledby="tab-tes">
         <div id="dashboard-box">
-          <iframe id="dashboard" title="Funnel dashboard"></iframe>
-          <p id="dashboard-wait">Funnel's dashboard appears here once the machine has started.</p>
+          <iframe id="dashboard" title="The TES server's dashboard"></iframe>
+          <p id="dashboard-wait">The tasks appear here once the machine has started.</p>
         </div>
-        <div id="tasks-table" hidden>
-          <h2>TES tasks</h2>
-          <p class="hint">What Funnel reports at <code>GET /v1/tasks</code>, refreshed every second.</p>
-          <table>
-            <thead><tr><th scope="col">Task</th><th scope="col">Name</th><th scope="col">State</th></tr></thead>
-            <tbody id="tasks-body"><tr><td colspan="3">No tasks yet</td></tr></tbody>
-          </table>
-        </div>
+        <div id="tasks-list" hidden></div>
       </div>
       <div id="drs-view" class="view" role="tabpanel" aria-labelledby="tab-drs" hidden>
         <p class="hint">

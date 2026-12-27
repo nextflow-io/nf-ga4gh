@@ -2,7 +2,7 @@
 
 ## Start here
 
-- [Run hello.nf](<run:nextflow run hello.nf> "player-play") Two tasks, sent to Funnel over the GA4GH TES API
+- [Run hello.nf](<run:nextflow run hello.nf> "player-play") Two tasks, sent to a TES server over the GA4GH TES API
 - [Run drs.nf](<run:nextflow run drs.nf> "database") Reads a GA4GH DRS object and publishes a new one
 
 Then watch the results in the [TES tasks](#tab/tes), [DRS objects](#tab/drs) and [Diagram](#tab/live) tabs,

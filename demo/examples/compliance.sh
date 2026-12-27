@@ -1,4 +1,4 @@
-# Is this TES server compliant? GA4GH's own tests, sent to Funnel by the
+# Is this TES server compliant? GA4GH's own tests, sent to it by the
 # OpenAPI test runner (github.com/ga4gh/openapi-test-runner). About a minute:
 # some tests wait for a task to finish.
 server=${1:-http://localhost:8000/}

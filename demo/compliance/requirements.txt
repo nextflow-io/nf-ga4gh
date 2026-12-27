@@ -19,3 +19,6 @@ requests==2.34.2
 six==1.17.0
 typing_extensions==4.16.0
 urllib3==2.8.1
+# and for py-tes.py: the TES client library (--no-deps leaves out pytest and Sphinx, which it asks for)
+py-tes==1.1.4
+python-dateutil==4.0.0
