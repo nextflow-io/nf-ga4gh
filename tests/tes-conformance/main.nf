@@ -16,6 +16,8 @@
  *               support; Nextflow must still find both files
  *   OPTIONAL    doesn't write an optional output, nor one alternative of a
  *               brace group; neither may fail the task
+ *   DIRECTORY   creates the directories of its outputs with `mkdir`, which
+ *               fails if the server created them before the task ran
  *
  * Every task's TES task ID is recorded as `native_id` in the trace.
  */
@@ -103,6 +105,21 @@ process OPTIONAL {
     """
 }
 
+process DIRECTORY {
+    tag 'directory'
+
+    output:
+    path 'chunks/*.txt', emit: chunks
+    path 'stats/count', emit: count
+    path 'results', type: 'dir', emit: results
+
+    script:
+    """
+    mkdir chunks stats results
+    touch chunks/a.txt chunks/b.txt stats/count results/c.txt
+    """
+}
+
 workflow {
     SUCCESS()
     CONSUME(SUCCESS.out).view { "CONSUME: ${it.trim()}" }
@@ -117,5 +134,15 @@ workflow {
     OPTIONAL.out.found.view { file ->
         assert file.name == 'x.txt'
         "OPTIONAL: ${file.name}"
+    }
+    DIRECTORY()
+    DIRECTORY.out.chunks.view { files ->
+        assert files*.name.sort() == ['a.txt', 'b.txt']
+        "DIRECTORY: ${files*.name.sort().join(' ')}"
+    }
+    DIRECTORY.out.count.view { file -> "DIRECTORY: ${file.name}" }
+    DIRECTORY.out.results.view { dir ->
+        assert dir.list() as List == ['c.txt']
+        "DIRECTORY: ${dir.name}"
     }
 }

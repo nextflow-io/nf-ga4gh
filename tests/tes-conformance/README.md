@@ -23,6 +23,7 @@ request (`.github/workflows/tes.yml`):
 | `RETRY` | exits 7 twice, then 0 | three distinct TES tasks; Nextflow exit status and attempt number match each one |
 | `BRACE` | writes `a1.txt` to `a3.txt`, declares `*{1,2}.txt` | Nextflow collects exactly `a1.txt` and `a2.txt`, although TES doesn't support brace groups |
 | `OPTIONAL` | declares an optional output and `{x,y}.txt`, writes only `x.txt` | the missing files don't fail the task; Nextflow collects `x.txt` |
+| `DIRECTORY` | creates the directories of its outputs with `mkdir`: `chunks/*.txt`, `stats/count` and `results` (`type: 'dir'`) | the server hasn't created them before; Nextflow collects all of them |
 
 For every task attempt, the trace's `native_id` must be the TES task ID,
 and `GET /v1/tasks/{id}?view=FULL` must report the expected state with an

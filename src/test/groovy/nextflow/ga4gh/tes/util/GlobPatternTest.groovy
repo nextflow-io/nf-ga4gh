@@ -108,4 +108,23 @@ class GlobPatternTest extends Specification {
         // no character to put in brackets
         '--'                | '--*'
     }
+
+    def 'should turn the first directory of a wildcard path into a wildcard'() {
+        expect:
+        GlobPattern.toWildcardRoot(PATH) == EXPECTED
+
+        where:
+        PATH                | EXPECTED
+        'chunks/*.txt'      | 'chunk[*s]/*.txt'
+        'a/b/*.txt'         | '[*a]/b/*.txt'
+        './chunks/*.txt'    | './chunk[*s]/*.txt'
+        'a/b[12]/c.txt'     | '[*a]/b[12]/c.txt'
+        // no directory, or already a wildcard
+        '*.txt'             | '*.txt'
+        '**.txt'            | '**.txt'
+        '*_out/a.txt'       | '*_out/a.txt'
+        '[ab]/c/*.txt'      | '[ab]/c/*.txt'
+        // no character to put in brackets
+        '-/*.txt'           | '-/*.txt'
+    }
 }

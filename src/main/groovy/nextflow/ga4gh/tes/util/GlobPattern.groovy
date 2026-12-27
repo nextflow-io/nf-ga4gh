@@ -110,6 +110,20 @@ class GlobPattern {
     }
 
     /**
+     * Turn the first directory of a wildcard path into a wildcard that only
+     * matches its name.
+     *
+     * @param path A wildcard path, e.g. `chunks/*.txt`
+     * @return The path with a wildcard for the first directory, e.g. `chunk[*s]/*.txt`,
+     *      or the same path when it has none or it is a wildcard already
+     */
+    static String toWildcardRoot(String path) {
+        final matcher = path =~ /^(?:[^*?\[\/]+\/)+/
+        final dirs = matcher.find() ? matcher.group() : ''
+        return dirs =~ /[\p{L}\p{N}_]/ ? toWildcard(dirs) + path.substring(dirs.length()) : path
+    }
+
+    /**
      * Write the wildcard characters of a file name as bracket expressions, so
      * that they only match themselves.
      */
