@@ -10,6 +10,8 @@ or try [more examples](#button/more-examples).
 
 Choosing a TES server of your own? See [which one fits your data and your compute](matrix/).
 
+Arranged it the way you like? [Share this setup](#button/share-this) as a link, or keep the link for yourself.
+
 > [!IMPORTANT]
 > **Don't enter real passwords, keys or tokens.** The demo doesn't need any, and they could end up
 > in logs or in a diagram you export.

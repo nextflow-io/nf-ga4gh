@@ -4,6 +4,7 @@ import { EXAMPLES } from "./examples.js";
 import { busy, setUpTasks } from "./tasks.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
+import { linked, setUpShare, unlink } from "./share.js";
 import { highlight } from "./code.js";
 import { startLoading } from "./loading.js";
 import { steady } from "./steady.js";
@@ -76,7 +77,7 @@ function animate() {
 }
 
 // Whether the guide or the examples are over the page.
-const covered = () => $("about").open || $("examples").open;
+const covered = () => ["about", "examples", "share"].some((id) => $(id).open);
 
 const fetchSteadily = steady({ waiting: () => $("terminal").classList.contains("waiting") && status("Waiting for the network…") });
 
@@ -272,12 +273,14 @@ function setUpThemes() {
     const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("theme", theme);
+    unlink("theme");
     show();
     if (term) term.options.theme = terminalTheme();
   };
 }
 
 // Hiding and resizing the dashboard panel; the page remembers both.
+const PANEL = [10, 90]; // in a link, its part of the window's width, in percent
 function setUpPanel() {
   const toggle = $("panel");
   const show = () => {
@@ -290,6 +293,7 @@ function setUpPanel() {
     if (hidden) root.dataset.panel = "hidden";
     else delete root.dataset.panel;
     localStorage.setItem("panel", hidden ? "hidden" : "shown");
+    unlink("panel");
     show();
     document.dispatchEvent(new Event("viewchange"));
   };
@@ -306,9 +310,11 @@ function setUpPanel() {
     const w = Math.round(Math.min(Math.max(px, 256), window.innerWidth - 320));
     root.style.setProperty("--panel", `${w}px`);
     localStorage.setItem("panelWidth", String(w));
+    unlink("panel");
   };
-  const saved = Number(localStorage.getItem("panelWidth"));
-  if (saved) root.style.setProperty("--panel", `${saved}px`);
+  const share = linked("panel", PANEL), saved = Number(localStorage.getItem("panelWidth"));
+  if (share) root.style.setProperty("--panel", `${share}vw`);
+  else if (saved) root.style.setProperty("--panel", `${saved}px`);
   splitter.addEventListener("pointerdown", (e) => {
     splitter.setPointerCapture(e.pointerId);
     splitter.classList.add("dragging");
@@ -326,6 +332,7 @@ function setUpPanel() {
   splitter.addEventListener("dblclick", () => {
     root.style.removeProperty("--panel");
     localStorage.removeItem("panelWidth");
+    unlink("panel");
   });
   splitter.addEventListener("keydown", (e) => {
     const step = e.shiftKey ? 128 : 32;
@@ -338,12 +345,13 @@ function setUpPanel() {
 }
 
 // The terminal's text size: 15 px to start with (14 on phones), 8 to 28 with the buttons
-// (or ?font=N in the URL); the page remembers it.
+// (or ?font=N in a link, see share.js); the page remembers it.
 // The panel's views: the TES tasks, the DRS objects drs-lite serves, and the
 // diagram of the last run.
+const TABS = ["tes", "drs", "live"];
 function setUpPanelTabs() {
   const tabs = [$("tab-tes"), $("tab-drs"), $("tab-live")];
-  const select = (tab, focus = false) => {
+  const select = (tab, focus = false, keep = true) => {
     for (const t of tabs) {
       const on = t === tab;
       t.setAttribute("aria-selected", on);
@@ -351,7 +359,10 @@ function setUpPanelTabs() {
       $(t.getAttribute("aria-controls")).hidden = !on;
     }
     $("tasks").dataset.view = tab.id.slice(4);
-    localStorage.setItem("panelTab", $("tasks").dataset.view);
+    if (keep) {
+      localStorage.setItem("panelTab", $("tasks").dataset.view);
+      unlink("tab");
+    }
     document.dispatchEvent(new Event("viewchange"));
     if (focus) tab.focus();
   };
@@ -365,23 +376,24 @@ function setUpPanelTabs() {
       }
     };
   }
-  select(tabs.find((t) => t.id === `tab-${localStorage.getItem("panelTab")}`) ?? tabs[0]);
+  select(tabs.find((t) => t.id === `tab-${linked("tab", TABS) ?? localStorage.getItem("panelTab")}`) ?? tabs[0], false, false);
 }
 
 // Phones show one view at a time: the terminal, or one of the panel's.
 function setUpViews() {
   const buttons = [...$("views").children];
-  showView = (view) => {
+  showView = (view, tab = true) => { // the tab too, unless it is there already
     root.dataset.view = view;
     for (const b of buttons) {
       if (b.dataset.view === view) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     }
-    if (view === "terminal") document.dispatchEvent(new Event("viewchange"));
+    if (view === "terminal" || !tab) document.dispatchEvent(new Event("viewchange"));
     else $(`tab-${view}`).click();
   };
   for (const b of buttons) b.onclick = () => showView(b.dataset.view);
-  showView("terminal");
+  const share = phone.matches && linked("tab", TABS);
+  showView(share || "terminal", false);
 }
 let showView;
 
@@ -546,7 +558,7 @@ function showDrsObjects(objects) {
 const FONT = { default: phone.matches ? 14 : 15, min: 8, max: 28 };
 
 function fontSize() {
-  const asked = Number(new URLSearchParams(location.search).get("font") || localStorage.getItem("fontSize"));
+  const asked = linked("font", [FONT.min, FONT.max]) ?? Number(localStorage.getItem("fontSize"));
   return asked >= FONT.min && asked <= FONT.max ? asked : FONT.default;
 }
 
@@ -564,6 +576,7 @@ function setUpFontSize(fit) {
     term.options.fontSize = size;
     if (size === FONT.default) localStorage.removeItem("fontSize");
     else localStorage.setItem("fontSize", String(size));
+    unlink("font");
     fit.fit(); // the same box holds more or fewer rows and columns now
     show();
     focusTerminal();
@@ -642,7 +655,7 @@ function setUpAbout() {
     else localStorage.removeItem("about");
   };
   // the page has opened it already, before this script came, unless it was in doubt
-  const shown = "shown" in about.dataset || skip.checked;
+  const shown = "shown" in about.dataset || skip.checked || linkedExample();
   return () => (shown ? drawDiagram() : open());
 }
 
@@ -829,6 +842,7 @@ async function setUpDashboard(worker) {
 }
 
 // Returns the dashboard's frame, or null where there is only the list.
+const TASKS_AS = ["list", "dashboard"];
 async function startDashboard(ready) {
   const has = (await ready) && tes.dashboard, button = $("tasks-as");
   const show = (list) => {
@@ -841,7 +855,7 @@ async function startDashboard(ready) {
     setLabel(button, list ? `Show ${tes.name}'s dashboard` : "Show the tasks as a list");
     document.dispatchEvent(new Event("viewchange"));
   };
-  show(!has || localStorage.getItem("tasksAs") === "list");
+  show(!has || (linked("tasks", TASKS_AS) ?? localStorage.getItem("tasksAs")) === "list");
   // phones have no row of buttons over the panel: there it is in the view's corner
   const place = () => (phone.matches ? $("tes-view").append(button) : $("dashboard-tab").before(button));
   phone.addEventListener("change", place);
@@ -849,9 +863,33 @@ async function startDashboard(ready) {
   button.onclick = () => {
     const list = $("tasks-list").hidden;
     localStorage.setItem("tasksAs", list ? "list" : "dashboard");
+    unlink("tasks");
     show(list);
   };
   return has ? $("dashboard") : null;
+}
+
+// The setup that a link has (share.js), as far as it is not what a first visit has.
+function setup() {
+  const set = (value, first) => (value === first ? null : value);
+  const width = root.style.getPropertyValue("--panel") && !phone.matches ? Math.round(100 * $("tasks").getBoundingClientRect().width / innerWidth) : null;
+  return {
+    tab: set($("tasks").dataset.view, TABS[0]),
+    tasks: tes.dashboard && (linked("tasks", TASKS_AS) ?? localStorage.getItem("tasksAs")) === "list" ? "list" : null,
+    panel: root.dataset.panel === "hidden" ? "hidden" : width || null,
+    theme: set(root.dataset.theme, "light"),
+    font: set(term.options.fontSize, FONT.default),
+  };
+}
+const linkedExample = () => EXAMPLES.find((e) => e.file === linked("run", EXAMPLES.map((x) => x.file)));
+function setUpSharing() {
+  const open = setUpShare($("share"), { setup, examples: EXAMPLES.map((e) => [e.file, e.file]) });
+  $("share-open").onclick = open;
+  $("share-this").onclick = () => {
+    $("about").close();
+    open();
+  };
+  $("share").addEventListener("close", focusTerminal);
 }
 
 async function main() {
@@ -882,6 +920,7 @@ async function main() {
   term.open($("terminal"));
   fit.fit();
   setUpFontSize(fit);
+  setUpSharing();
   setUpTouchScroll();
   // the terminal follows its box: the window, the splitter, the panel hidden or shown
   new ResizeObserver(() => fit.fit()).observe($("terminal"));
@@ -925,6 +964,9 @@ async function main() {
   }
 
   if (closed) await askToTryAgain(closed);
+  const example = linkedExample();
+  unlink("run"); // once, not after every reload
+  if (example) run(example.run.command);
   note("starting the machine");
   const snapshot = await download(info.snapshotParts, info);
   status("Starting the machine…");

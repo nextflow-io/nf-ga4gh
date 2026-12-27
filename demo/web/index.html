@@ -28,7 +28,7 @@
     document.documentElement.dataset.theme =
       (new URLSearchParams(location.search).get("theme") || localStorage.getItem("theme")) === "dark" ? "dark" : "light";
     document.documentElement.dataset.view = "terminal"; // on phones, which show one view at a time
-    if (localStorage.getItem("panel") === "hidden") document.documentElement.dataset.panel = "hidden";
+    if ((new URLSearchParams(location.search).get("panel") || localStorage.getItem("panel")) === "hidden") document.documentElement.dataset.panel = "hidden";
   </script>
 </head>
 <body>
@@ -68,12 +68,28 @@
   </dialog>
   <script>
     // not after a crash: main.js asks about that first
-    if (localStorage.getItem("about") !== "skip" && !localStorage.getItem("doing")) {
+    if (localStorage.getItem("about") !== "skip" && !new URLSearchParams(location.search).has("run") && !localStorage.getItem("doing")) {
       const about = document.getElementById("about");
       about.showModal();
       about.dataset.shown = "";
     }
   </script>
+
+  <!-- a link to the page as it is set up (share.js) -->
+  <dialog id="share" aria-labelledby="share-title">
+    <div class="dialog-body">
+      <form method="dialog" class="dialog-close">
+        <button class="icon-button" aria-label="Close" title="Close (Esc)"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      </form>
+      <h2 id="share-title">Share this setup</h2>
+      <p class="hint">A link that opens the page as you have it now: the tab, the theme, the text size and the panel.</p>
+      <p><label>When it opens, run <select><option value="">nothing</option></select></label></p>
+      <div class="share-link"><input type="text" readonly aria-label="The link">
+        <button type="button" class="primary" data-do="copy"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg><span role="status">Copy the link</span></button>
+        <button type="button" data-do="send" hidden><svg class="icon" aria-hidden="true"><use href="icons.svg#share"/></svg>Send</button></div>
+      <p class="hint">The runs and files in this machine aren't in it: whoever opens it gets a machine of their own.</p>
+    </div>
+  </dialog>
 
   <!-- the examples in the machine's home folder, from examples.js -->
   <dialog id="examples" aria-labelledby="examples-title">
@@ -111,6 +127,7 @@
             <svg class="icon" aria-hidden="true"><use href="icons.svg#text-increase"/></svg></button>
           <button id="about-open" class="icon-only" type="button" aria-label="About this demo" title="About this demo">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#info-circle"/></svg></button>
+          <button id="share-open" class="icon-only not-phone" type="button" aria-label="Share this setup" title="Share this setup"><svg class="icon" aria-hidden="true"><use href="icons.svg#share"/></svg></button>
           <button id="theme" class="icon-only" type="button" aria-label="Switch to the dark theme" title="Switch to the dark theme">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#moon"/></svg></button>
           <button id="panel" class="icon-only" type="button" aria-controls="tasks" aria-expanded="true"

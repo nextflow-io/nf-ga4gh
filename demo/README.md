@@ -47,6 +47,7 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `preview.mjs` | Shows the page as you edit it, with the published site's machine instead of one you build |
 | `web/guide.md`, `guide.mjs` | The words of the guide that opens with the page, and what turns them into HTML |
 | `web/tes.js`, `web/tasks.js` | Which TES server the machine has (from `demo.json`, which `build.mjs` writes), and the list of its tasks, for any server |
+| `web/share.js` | Links to the page as it is set up: reads them, and makes them |
 | `pictures.mjs` | Draws the icon, and the pictures that links to the pages show, into `web/` |
 | `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
@@ -140,15 +141,22 @@ over a pill that rises into place, fills up and goes back down. Then:
   Funnel and the files stay as they are. If shells keep ending as they
   start, the page stops and waits for Enter.
 - The A− and A+ buttons change the terminal's text size, from 15 px to
-  start with, 14 on phones (8 to 28; `?font=18` sets it from the URL).
+  start with, 14 on phones (8 to 28).
 - The sun and moon button switches between the light theme (the default),
   after the Seqera site (its colours and shapes, but no logos and no web
-  fonts), and a dark one. `?theme=dark` (or `light`) picks one from the URL.
+  fonts), and a dark one.
 - The panel button, or the panel's own ×, hides the dashboard and gives the
   terminal the whole window. Drag the line between them (or focus it and use
   the arrow keys) to resize the panel; double-click it to reset.
 - Links in the terminal open in a new tab, and the dashboard has a button to
   open it in a tab of its own.
+
+- **Share this setup**, the button among the others and a link in the guide, makes
+  a link to the page as it is set up (`web/share.js`): `?tab=live`, `drs` or `tes`,
+  `tasks=list`, `panel=hidden` or its part of the width in percent, `theme=dark`,
+  `font=18`, and `run=` with the file of one of the examples, which runs once the
+  machine has started. The link has only what differs from a first visit. It counts for
+  the visit it opens, and what is changed after that is remembered as ever.
 
 The page remembers the text size, the theme, the panel's width and whether
 it is hidden.
