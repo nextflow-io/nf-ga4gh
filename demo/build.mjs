@@ -95,8 +95,9 @@ await sh("packages", `
 [ -f /host/extra-ca.crt ] && cat /host/extra-ca.crt >> /etc/ssl/certs/ca-certificates.crt
 sed -n 's#/main$#/community#p' /etc/apk/repositories >> /etc/apk/repositories
 # bash runs Nextflow's task scripts; BusyBox has the rest, unshare and mount included.
-# For visitors: curl and jq to try the TES API by hand, tmux to split the terminal.
-apk add --no-cache bash curl jq tmux >/dev/null
+# For visitors: curl and jq to try the TES API by hand, tmux to split the terminal,
+# bat to colour what cat shows (prompt.sh).
+apk add --no-cache bash curl jq tmux bat >/dev/null
 # a Java runtime with only the modules Nextflow uses, and a CDS archive.
 # Its classes, like Nextflow's, are stored uncompressed: the snapshot is
 # compressed as a whole, and zstd does far better on class files than on
@@ -151,6 +152,8 @@ cp /host/client.sh /opt/nextflow/nfwarm-client.sh
 cp /host/nextflow-java-args /opt/nextflow/java-args
 cp /host/funnel.yaml /opt/demo/
 install -m 644 /host/prompt.sh /etc/profile.d/kw-prompt.sh
+# bat has no language for Nextflow, whose own is made from Groovy's
+mkdir -p /etc/bat && printf '%s\\n' '--map-syntax "*.nf:Groovy"' '--map-syntax "*.config:Groovy"' --theme=base16 --style=plain --paging=never > /etc/bat/config
 cd /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} && unzip -q /host/nf-ga4gh.zip
 # the TES settings apply to every run, so \`nextflow run hello.nf\` is enough
 sed "s/PLUGIN_VERSION/${pluginVersion}/" /host/tes.config > /opt/nextflow/home/config
