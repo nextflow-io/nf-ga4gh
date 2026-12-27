@@ -17,7 +17,7 @@
 //   demo.json       how to restore it: cpus, memory, unkernel version, sizes;
 //                   and what it runs, and the commit it was built from (versions.mjs)
 import { createKernel, fetchDistro, directBackend, nodeFs, encodeSnapshot } from "unkernel";
-import { mkdir, readFile, writeFile, stat, copyFile, mkdtemp } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile, stat, copyFile, mkdtemp } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { zstdCompressSync, constants as zc } from "node:zlib";
 import { createHash } from "node:crypto";
@@ -56,6 +56,7 @@ for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel", "drs-lite"]) await co
 for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.sh", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "funnel/funnel.yaml",
   "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server"])
   await copyFile(join(here, f), join(stage, f.split("/").pop()));
+await cp(join(here, "examples"), join(stage, "examples"), { recursive: true });
 if (args.ca) await copyFile(resolve(args.ca), join(stage, "extra-ca.crt"));
 
 const secs = (t) => ((Date.now() - t) / 1000).toFixed(1) + " s";
@@ -155,7 +156,7 @@ cd /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} && unzip -q /host/nf-ga4
 sed "s/PLUGIN_VERSION/${pluginVersion}/" /host/tes.config > /opt/nextflow/home/config
 # the visitor's account owns Nextflow's home and CDS archive, which runs update
 chown -R user:user /opt/nextflow
-install -o user -g user -m 644 /host/hello.nf /host/drs.nf /home/user/
+install -o user -g user -m 644 /host/hello.nf /host/drs.nf /host/examples/* /home/user/
 # drs-lite serves the files under ~/drs: an input to start with, and
 # whatever drs.nf publishes to ~/drs/results
 install -d -o user -g user /home/user/drs /home/user/drs/inputs /home/user/drs/results

@@ -99,8 +99,8 @@ jobs:
         if: steps.machine.outputs.cache-hit != 'true'
         run: node build.mjs
 
-      - name: Check it runs hello.nf
-        run: node run.mjs
+      - name: Check it runs every example
+        run: node run.mjs --examples
 
       - name: Keep the machine for the next build
         if: steps.machine.outputs.cache-hit != 'true'

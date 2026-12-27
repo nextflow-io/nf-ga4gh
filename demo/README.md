@@ -42,13 +42,14 @@ display and nf-ga4gh's logging, which can also happen on ordinary machines.
 | `fetch-assets.sh` | Gathers the inputs into `assets/`: Nextflow's jar, the nf-ga4gh plugin (built from this checkout), and a slim Funnel for linux/arm64 |
 | `build.mjs` | Builds the machine in unkernel, warms it up and saves `out/root.erofs` (its disk), `out/demo.snap.zst` and `out/demo.json` |
 | `versions.mjs` | Reads the Nextflow, Funnel and nf-ga4gh versions from `assets/`, and the commit being built, for the page's About dialog (`node versions.mjs` prints them) |
-| `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`) |
+| `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`), or with `--examples`, all of the examples |
 | `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
 | `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES and DRS settings in the machine's Nextflow config |
 | `drs.nf`, `drs/` | The DRS workflow; `drs-lite`, the demo's DRS server (Go, standard library only; see [`drs/README.md`](drs/README.md) to run it on its own); and its first object, `drs/inputs/sequences.fa` |
+| `examples/` | More to run: `scatter.nf`, `pipeline.nf`, `retry.nf`, and `tes.sh`, which sends a TES task with `curl`. The page's menu of them is in `web/examples.js` |
 | `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
 | `nextflow-java-args` | The `--add-opens` flags that Nextflow's own launcher gives Java |
 | `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |
@@ -83,8 +84,13 @@ the right, and the controls over the top of the terminal. While the machine
 downloads and starts, an animation has the terminal's place (`web/loading.js`),
 over a pill that rises into place, fills up and goes back down. Then:
 
-- **Run hello.nf**, **Show hello.nf**, **Run drs.nf** and **List TES tasks**
-  type a command into the terminal; **Stop** sends Ctrl-C.
+- **Run hello.nf** and **List TES tasks** type a command into the terminal;
+  **Stop** sends Ctrl-C.
+- **Examples** has every example in the machine's home folder, to run or read.
+  To add one, put the file in `examples/`, and what to run and what it should
+  print in `web/examples.js`. `node run.mjs --examples` then checks it too, as
+  `demo.yml` does before it publishes anything. A new file needs a new machine
+  (`node build.mjs`).
 - The panel beside the terminal has three tabs: **TES tasks** (Funnel's
   dashboard), **DRS objects** (what `drs-lite` serves, with a count) and
   **Diagram**: the last `nextflow run`, of any workflow, played as it goes on
@@ -101,7 +107,7 @@ over a pill that rises into place, fills up and goes back down. Then:
   (`web/diagram.js`), and a tour of the run on it, step by step, with a
   timeline (`web/tour.js`). Under it, **Run hello.nf** and **Run drs.nf** close
   the guide and run their command, at once or as soon as the machine has
-  started, and links open the panel's views. Esc or a click outside the guide
+  started, and links open the panel's views and the examples. Esc or a click outside the guide
   closes it.
 - Commands from the buttons and the guide are typed only at the shell's
   prompt: one clicked while another runs waits for it to finish.
@@ -172,8 +178,8 @@ DRS 1.4 object, at `drs://localhost:5000/<path under ~/drs>`:
 There is no authentication and no upload API: a file written under `~/drs`
 is an object at once. `drs.nf` reads `drs://localhost:5000/inputs/sequences.fa`,
 works out each sequence's GC content in a TES task, and publishes the
-table to `~/drs/results`, which makes it a DRS object too. The page's
-**Run drs.nf** button runs it; the panel's **DRS objects** tab lists the
+table to `~/drs/results`, which makes it a DRS object too. It is in the
+page's guide and **Examples**; the panel's **DRS objects** tab lists the
 objects, and clicking one fetches it with `curl`.
 
 How the input reaches the task: nf-ga4gh resolves the `drs://` URI (the
@@ -475,7 +481,7 @@ publishing on, set **Settings → Pages → Source** to **GitHub Actions**. It c
 also be run by hand from the Actions tab.
 
 A full build takes about 13 minutes: it gathers the assets, builds the
-machine, checks that `hello.nf` runs, and assembles the site. The machine is
+machine, checks that every example runs, and assembles the site. The machine is
 kept in the repository's Actions cache, and used again until the plugin
 changes, or anything in this folder but the page and the docs. A change to the
 page is then online in a couple of minutes, and returning visitors keep the

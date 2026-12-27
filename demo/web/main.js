@@ -1,5 +1,6 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { showDiagram } from "./diagram.js";
+import { EXAMPLES } from "./examples.js";
 import { setUpLive } from "./live.js";
 import { startLoading } from "./loading.js";
 import { steady } from "./steady.js";
@@ -61,14 +62,18 @@ function failed(text) {
   loading = null;
   $("animation").hidden = true;
   $("toast").hidden = true;
-  $("about").close(); // it would be over the message
+  $("about").close(); // these would be over the message
+  $("examples").close();
   $("error-text").textContent = text;
   $("error").hidden = false;
 }
 function animate() {
   $("animation").hidden = false;
-  loading = startLoading($("animation"), () => $("about").open);
+  loading = startLoading($("animation"), covered);
 }
+
+// Whether the guide or the examples are over the page.
+const covered = () => $("about").open || $("examples").open;
 
 const fetchSteadily = steady({ waiting: () => $("terminal").classList.contains("waiting") && status("Waiting for the network…") });
 
@@ -656,6 +661,56 @@ function setUpAbout() {
   return () => (shown ? drawDiagram() : open());
 }
 
+// The Examples menu. Like the guide's, its commands wait for the machine if they must.
+function setUpExamples() {
+  const examples = $("examples");
+  const button = (icon, label, command, className = "") => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = className;
+    b.title = `Type ${command}`;
+    b.innerHTML = `<svg class="icon" aria-hidden="true"><use href="icons.svg#${icon}"/></svg>`;
+    b.append(label);
+    b.onclick = () => {
+      examples.close();
+      run(command);
+    };
+    return b;
+  };
+  for (const { file, about, run: first, then } of EXAMPLES) {
+    const item = document.createElement("li");
+    const title = document.createElement("h3");
+    title.textContent = file;
+    title.id = `example-${file}`;
+    const text = document.createElement("p");
+    text.className = "hint";
+    text.textContent = about;
+    const buttons = document.createElement("div");
+    buttons.className = "example-buttons";
+    buttons.setAttribute("role", "group");
+    buttons.setAttribute("aria-labelledby", title.id);
+    buttons.append(button("player-play", "Run", first.command, "primary"), button("file-code", "Show the code", `cat ${file}`));
+    item.append(title, text, buttons);
+    if (then) {
+      const next = document.createElement("p");
+      next.className = "hint example-then";
+      next.append("Then: ", button("refresh", then.label, then.command), ` ${then.about}.`);
+      item.append(next);
+    }
+    $("examples-list").append(item);
+  }
+  const open = () => examples.showModal();
+  $("examples-open").onclick = open;
+  $("more-examples").onclick = () => {
+    $("about").close();
+    open();
+  };
+  examples.addEventListener("close", focusTerminal);
+  examples.addEventListener("click", (e) => {
+    if (e.target === examples) examples.close();
+  });
+}
+
 function toast(text, seconds = 6) {
   const el = $("toast");
   const from = !el.hidden && el.getBoundingClientRect();
@@ -761,10 +816,11 @@ async function main() {
   setUpPanel();
   setUpPanelTabs();
   setUpViews();
-  const live = setUpLive($("live-view"), run, () => shown("live") && !$("about").open && !document.hidden);
+  const live = setUpLive($("live-view"), run, () => shown("live") && !covered() && !document.hidden);
   document.addEventListener("viewchange", () => live.open().catch(console.debug));
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
+  setUpExamples();
   const closed = closedWhile();
   if (!closed) openAbout();
   animate();
@@ -945,7 +1001,7 @@ async function main() {
   $("terminal").classList.remove("waiting");
   term.options.disableStdin = false;
   term.options.cursorBlink = true;
-  for (const id of ["run-hello", "run-drs", "show-hello", "list-tasks", "stop"]) $(id).disabled = false;
+  for (const id of ["run-hello", "list-tasks", "stop"]) $(id).disabled = false;
   progress(1);
   loading?.stop();
   loading = null;
@@ -995,8 +1051,6 @@ async function main() {
   runCommand = type;
   if (pending) type(pending);
   $("run-hello").onclick = () => type("nextflow run hello.nf");
-  $("run-drs").onclick = () => type("nextflow run drs.nf");
-  $("show-hello").onclick = () => type("cat hello.nf");
   $("list-tasks").onclick = () => type("curl -s 'localhost:8000/v1/tasks?view=MINIMAL' | jq");
   $("stop").onclick = () => {
     pty?.write("\x03"); // Ctrl-C

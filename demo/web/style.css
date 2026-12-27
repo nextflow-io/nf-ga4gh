@@ -90,8 +90,8 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 @media (min-width: 761px) {
 @container (max-width: 545px) { .demo, .zap { display: none; } }
 /* the secondary buttons' labels go first, then every label */
-@container (max-width: 1000px) { #show-hello .label, #list-tasks .label, #stop .label { display: none; } #show-hello, #list-tasks, #stop { padding: .35rem; } }
-@container (max-width: 760px) { .bar .label { display: none; } .bar button { padding: .35rem; } .bar button.primary { padding: .35rem .5rem; } }
+@container (max-width: 1000px) { #list-tasks .label, #stop .label { display: none; } #list-tasks, #stop { padding: .35rem; } }
+@container (max-width: 680px) { .bar .label { display: none; } .bar button { padding: .35rem; } .bar button.primary { padding: .35rem .5rem; } }
 @container (max-width: 460px) { .bar h1 { display: none; } }
 }
 
@@ -271,6 +271,15 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .notice-title { display: flex; align-items: center; gap: .4rem; color: var(--important); font-weight: 600; }
 .notice p { margin: 0; }
 .notice p + p { margin-top: .35rem; }
+/* the Examples menu */
+#examples-list { list-style: none; margin: .4rem 0 0; padding: 0; }
+#examples-list li { margin: 0; padding: .75rem 0; border-top: 1px solid var(--line); }
+#examples-list h3 { margin: 0; font: 600 .95rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+#examples-list p { margin: .15rem 0 0; }
+.example-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.example-buttons .primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+#examples-list .example-then { margin-top: .55rem; }
+.example-then button { vertical-align: -.3em; padding: .15rem .5rem; font-size: .8rem; }
 /* how it works, which can be folded away */
 dialog details { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .6rem; }
 dialog summary { cursor: pointer; font-weight: 600; }
@@ -425,7 +434,7 @@ dialog details p { margin: .4rem 0; }
   .commands::-webkit-scrollbar { display: none; }
   .bar .commands button { flex: none; min-height: 2.75rem; padding: 0 .9rem; font-size: .95rem; background: var(--term); }
   .bar .commands button.primary { background: var(--accent); }
-  #show-hello, #list-tasks { order: 1; }
+  #list-tasks { order: 1; }
   /* Stop takes the place of Run hello.nf while a command runs */
   :root:not([data-busy]) #stop, :root[data-busy] #run-hello { display: none; }
   .bar .commands #stop { order: -1; border-color: #e5484d; }
