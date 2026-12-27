@@ -11,6 +11,8 @@ const NEXTFLOW = {
   launched: /Launching `(.+?)` \[(.+?)\]/,
   copied: /Copying foreign file (drs:\S+) to work dir: (.*)/,
   kept: /Local cache found for foreign file (drs:\S+) at (.*)/,
+  // by the script itself, as splitFasta() does, not to copy it for a task
+  opened: /^(?!.*\[FileTransfer-).*\[DRS\] Opening input stream for: (drs:\S+)/,
   asked: /\[DRS\] Resolving object: (drs:\S+)/,
   sent: /\[TES\] Created task with ID: (\S+), name: (.*)/,
   reused: /\[(\w\w\/\w+)\] Cached process > (.*)/,
@@ -28,7 +30,7 @@ const FAILED = /ERROR|CANCEL|PREEMPT/;
 export const command = (folders) => `ps -o args | grep -q 'bin/[n]extflow .*run ' && echo "@@ running"; echo "@@ log"
 for f in $(ls -t ~/.nextflow.log* ~/*/.nextflow.log* 2>/dev/null); do
   head -n 1 "$f" | grep -q 'Launcher - .* run ' || continue
-  grep -E 'Launcher - |Launching .* \\[|foreign file drs:|\\[DRS\\] Resolving|Created task with ID|Cached process >|Task completed >|Session aborted|Execution complete' "$f" | cut -c1-700
+  grep -E 'Launcher - |Launching .* \\[|foreign file drs:|\\[DRS\\] Resolving|\\[DRS\\] Opening input stream|Created task with ID|Cached process >|Task completed >|Session aborted|Execution complete' "$f" | cut -c1-700
   break
 done
 for d in ${folders.map(quote).join(" ")}; do echo "@@ $d"; tail -n +2 "$d/.command.sh" 2>/dev/null | head -n 12 | cut -c1-200; echo; done`;
@@ -75,6 +77,12 @@ export function whatHappened(lines, allTasks, objects, running = false) {
       const reader = allTasks.find((t) => t.inputs?.some((f) => f.url === found[2]));
       const sent = reader && lines.find((l) => l.kind === "sent" && l.found[1] === reader.id);
       if (sent) add(`get ${found[1]}`, Math.min(asked.at + 50, sent.at - 1), 2, `drs-lite sends the file, ${base(found[2])}`, { object: object(found[1]) });
+    }
+    if (kind === "opened" && !events.some((e) => e.id === `ask ${found[1]}`)) {
+      const about = { object: object(found[1]), direct: true };
+      const sent = lines.find((l) => l.kind === "sent" && l.at >= at);
+      add(`ask ${found[1]}`, at, 1, `The DRS client asks drs-lite for ${about.object}`, about);
+      add(`get ${found[1]}`, Math.min(at + 50, sent ? sent.at - 1 : Infinity), 2, `drs-lite sends ${base(about.object)}, which Nextflow reads itself`, about);
     }
     if (kind === "reused") add(`reuse ${found[1]}`, at, 0, `${found[2]} is reused from an earlier run`);
     if (kind !== "sent") continue;
@@ -123,7 +131,9 @@ const title = (file) => (file === ".command.out" ? "its output" : file);
 const CLIENTS = { drs: ["drs-client", "drs"], tes: ["tes-client", "tes"] };
 const LEGS = {
   1: (e) => ({ color: "green", icon: "search", label: `${base(e.object)}?`, between: CLIENTS.drs, say: `The ${G("DRS client")} asks ${G("drs-lite")} for ${G(e.object)}.` }),
-  2: (e) => ({ color: "green", icon: "file-text", label: base(e.object), between: CLIENTS.drs, also: ["work", "files"], say: `${G("drs-lite")} sends the file, and Nextflow stages it for the task.` }),
+  2: (e) => ({ color: "green", icon: "file-text", label: base(e.object), between: CLIENTS.drs, ...(e.direct
+    ? { say: `${G("drs-lite")} sends the file, which Nextflow reads itself.` }
+    : { also: ["work", "files"], say: `${G("drs-lite")} sends the file, and Nextflow stages it for the task.` }) }),
   3: (e, t) => ({ color: "blue", icon: "clipboard-list", label: t.name, between: CLIENTS.tes, say: `The ${B("TES client")} posts ${B(t.name)} to ${B("Funnel")}.` }),
   4: (e, t) => ({ color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], say: `${B("Funnel")} runs ${B(t.name)}${t.inputs.length ? `, which reads ${esc(cut(t.inputs[0].name, 28))}` : ""}.` }),
   5: (e, t) => ({ color: "blue", icon: "file-plus", label: "write", between: ["task", "work"], say: `${B(t.name)} writes ${esc(cut(title(t.outputs[0].name), 28))} to the ${A("work directory")}.` }),
@@ -141,8 +151,8 @@ export const TEXTS = {
   "run drs.nf": (r) => (r.file ? `run ${cut(r.file, 16)}` : ""),
   "file('drs://localhost:5000/inputs/sequences.fa')": (r) => (r.usesDrs ? `file('drs://localhost:5000/${cut(r.object, 26)}')` : "no drs:// inputs in this run"),
   "asks the server for the object, then for the URL of its file,": (r, max, text) => (r.usesDrs ? text : ""),
-  "which Nextflow stages for the task": (r, max, text) => (r.usesDrs ? text : ""),
-  "becomes a file for the task": (r, max, text) => (r.usesDrs ? text : ""),
+  "which Nextflow stages for the task": (r, max, text) => (r.usesDrs ? (r.direct ? "which Nextflow reads itself" : text) : ""),
+  "becomes a file for the task": (r, max, text) => (r.usesDrs ? (r.direct ? "is read by Nextflow itself" : text) : ""),
   "drs://localhost:5000/": (r) => (r.usesDrs ? "drs://localhost:5000/" : "no drs:// inputs in this run"),
   "  inputs/sequences.fa": (r) => (r.usesDrs ? `  ${cut(r.object, 28)}` : ""),
   "inputs/sequences.fa": (r) => cut(r.object, 24),
@@ -268,7 +278,7 @@ export function setUpLive(box, type, shown) {
     const object = read ?? events.find((e) => e.object && !e.fresh)?.object ?? objects[0]?.id ?? "";
     const o = objects.find((x) => x.id === object);
     return {
-      file: run?.script ?? "", usesDrs: usesDrs(), task, object, size: o?.size ?? 0, sum: o?.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "",
+      file: run?.script ?? "", usesDrs: usesDrs(), direct: events.some((e) => e.direct && e.object === object), task, object, size: o?.size ?? 0, sum: o?.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "",
       published: (event?.fresh ? event : events.findLast((e) => e.fresh))?.object ?? "",
       input: task?.inputs[0]?.name ?? "", output: task?.outputs[0]?.name ?? "",
       script: (scripts.get(task?.folder) ?? "").split("\n"),
