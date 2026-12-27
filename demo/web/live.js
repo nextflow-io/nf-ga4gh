@@ -1,5 +1,5 @@
-// The Diagram tab: the workflow that was run last, drawn from what the machine
-// says of it. Nextflow's log has the DRS objects it asked for and the tasks it
+// The Diagram tab: the workflow that was run last, or an earlier one, drawn from
+// what the machine says of it. Nextflow's log has the DRS objects it asked for and the tasks it
 // sent; Funnel has the tasks' states, times and files; drs-lite has what was
 // published. What happened is played in order, slowly enough to follow, on the
 // guide's diagram (diagram.js), with this run's names in place of those of drs.nf.
@@ -26,13 +26,18 @@ const base = (path) => path.split("/").pop();
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const FAILED = /ERROR|CANCEL|PREEMPT/;
 
-// Prints whether Nextflow is running, what is needed of the log of the last `nextflow run`, in the home folder
-// or one in it, then the scripts of the tasks in `folders`.
-export const command = (folders) => `ps -o args | grep -q 'bin/[n]extflow .*run ' && echo "@@ running"; echo "@@ log"
+export const RUNS = 10; // to choose from: Nextflow keeps this many logs in a folder
+// Prints whether Nextflow is running, what is needed of the logs of the last `nextflow run`s, in the home folder
+// or one in it, newest first, then the scripts of the tasks in `folders`. Of the runs in `known`, by the
+// time that their log starts with, only the last one's log is printed.
+export const command = (folders, known = []) => `ps -o args | grep -q 'bin/[n]extflow .*run ' && echo "@@ running"; n=0
 for f in $(ls -t ~/.nextflow.log* ~/*/.nextflow.log* 2>/dev/null); do
-  head -n 1 "$f" | grep -q 'Launcher - .* run ' || continue
+  first=$(head -n 1 "$f")
+  case $first in *'Launcher - '*' run '*) ;; *) continue ;; esac
+  n=$((n + 1)); [ $n -gt ${RUNS} ] && break
+  [ $n -gt 1 ] && case '|${known.join("|")}|' in *"|$(echo "$first" | cut -c1-19)|"*) continue ;; esac
+  echo "@@ log"
   grep -E 'Launcher - |Launching .* \\[|foreign file drs:|\\[DRS\\] Resolving|\\[DRS\\] Opening input stream|Created task with ID|Cached process >|Task completed >|Session aborted|Execution complete' "$f" | cut -c1-700
-  break
 done
 for d in ${folders.map(quote).join(" ")}; do echo "@@ $d"; tail -n +2 "$d/.command.sh" 2>/dev/null | head -n 12 | cut -c1-200; echo; done`;
 
@@ -200,7 +205,7 @@ const UNUSED = new Set(["drs-client", "drs"]);
 // in the machine out of sight. `shown` says whether it can be seen.
 export function setUpLive(box, type, shown) {
   box.innerHTML = `
-    <div class="flow-head" hidden><code></code><span class="flow-state" role="status"></span>
+    <div class="flow-head" hidden><code></code><select aria-label="Run to show" title="Run to show" hidden></select><span class="flow-state" role="status"></span>
       <span class="flow-save" hidden><button class="icon-button" type="button" aria-expanded="false" aria-label="Save this diagram" title="Save this diagram"><svg class="icon" aria-hidden="true"><use href="icons.svg#download"/></svg></button>
         <div hidden><button type="button" data-save="svg"><b>Animated SVG</b><span class="hint">Small and sharp, for a README</span></button>
           <button type="button" data-save="gif"><b>GIF</b><span class="hint">For chats, slides and the rest</span></button></div></span></div>
@@ -209,7 +214,7 @@ export function setUpLive(box, type, shown) {
       <figcaption class="diagram-player" hidden>
         <button class="diagram-play icon-button" type="button"></button>
         <div class="timeline">
-          <div class="scrubber" role="slider" tabindex="0" aria-label="Timeline of the last run"><div class="track"></div><div class="handle"></div></div>
+          <div class="scrubber" role="slider" tabindex="0" aria-label="Timeline of the run"><div class="track"></div><div class="handle"></div></div>
           <div class="chapters"></div>
         </div>
         <button class="diagram-back icon-button" type="button" aria-label="Show the whole diagram" title="Show the whole diagram" hidden>
@@ -230,13 +235,15 @@ export function setUpLive(box, type, shown) {
     };
     $(".flow-pick div").append(pill);
   }
-  let run = null, events = [], objects = [];
+  let run = null, events = [], objects = []; // the run that is shown
+  let runs = [];          // the last ones, newest first: { run, events, objects, log: the time its log starts with }
+  let earlier = false;    // one was picked that isn't the last: it stays until another starts
   let tour = null, drawing = false, again = false; // again: it has been played to its end
   let waiting = "";       // a run that a button has started, until Nextflow's log has it
   const scripts = new Map(); // of each task's folder
 
   const story = {
-    prefix: "live-", title: "The last workflow that was run", describe: "How it went over the GA4GH TES and DRS APIs. The list under the diagram has its steps.",
+    prefix: "live-", title: "A workflow that was run", describe: "How it went over the GA4GH TES and DRS APIs. The list under the diagram has its steps.",
     legs: [], chapters: [], over: true,
     get seconds() { return again ? 2.6 : Math.max(0.8, Math.min(1.7, 24 / this.legs.length)); }, // the first time, it has a run to keep up with
     loop: false, shown,
@@ -316,6 +323,8 @@ export function setUpLive(box, type, shown) {
     $(".flow-pick p").innerHTML = some ? "Run another:" : PICK;
     $(".flow-save").hidden = !run?.end || !story.legs.length;
     if (some) $(".flow-head code").textContent = waiting || run.command;
+    $(".flow-head code").hidden = !(select.hidden = Boolean(waiting) || runs.length < 2);
+    choices();
     if (waiting) {
       $(".flow-state").textContent = "Starting…";
       $(".flow-state").dataset.is = "running";
@@ -356,9 +365,28 @@ export function setUpLive(box, type, shown) {
     if (focus) [...list.querySelectorAll("[data-key]")].find((b) => b.dataset.key === focus)?.focus();
     mark();
   }
+  // the runs to choose from, made again only when they have changed: the list can be open
+  const select = $(".flow-head select");
+  function choices() {
+    const options = runs.map(({ run: r }) => [r.id, `${r.command.replace(/^nextflow run /, "")}, ${new Date(r.start).toLocaleTimeString([], { timeStyle: "medium" })}${r.error ? ` (${r.error === "stopped" ? "stopped" : "failed"})` : ""}`]);
+    if (JSON.stringify(options) !== select.dataset.has) {
+      select.replaceChildren(...options.map(([id, text]) => new Option(text, id)));
+      select.dataset.has = JSON.stringify(options);
+    }
+    if (run) select.value = run.id;
+  }
+  select.onchange = () => show(runs.find((r) => r.run.id === select.value), true);
+  function show(one, another) {
+    ({ run, events, objects } = one);
+    earlier = one !== runs[0];
+    if (another) again = Boolean(one.seen); // it is played slowly once
+    retell(another);
+    draw();
+  }
+
   // the list follows the diagram
   function mark() {
-    if (tour?.ended && run?.end) again = true;
+    if (tour?.ended && run?.end) again = runs.find((r) => r.run === run).seen = true;
     const now = tour?.ended ? null : story.legs[tour?.at]?.event.id;
     for (const li of $(".flow-events").children) li.classList.toggle("now", li.dataset.id === now);
   }
@@ -390,14 +418,15 @@ export function setUpLive(box, type, shown) {
   // from a click until Nextflow's log has it, which can take a while
   function starting(command) {
     waiting = command;
-    draw();
+    if (earlier) show(runs[0], true);
+    else draw();
     box.scrollTo(0, 0);
     open().catch(console.debug);
   }
 
   let reading = false;
   return {
-    get over() { return !run || Boolean(run.end); },
+    get over() { return !runs.length || Boolean(runs[0].run.end); },
     open,
     starting,
     // the terminal is at its prompt: whatever was starting has run, or could not
@@ -411,20 +440,23 @@ export function setUpLive(box, type, shown) {
       reading = true;
       try {
         const folders = tasks.map(folderOf).filter((f) => f && !scripts.has(f)).slice(0, 20);
-        const parts = (await read(command(folders))).split(/^@@ /m);
-        const running = parts.some((p) => p.startsWith("running")), i = parts.findIndex((p) => p.startsWith("log\n"));
-        for (const part of parts.slice(i + 1)) {
+        const known = runs.filter((r) => r.run.end).map((r) => r.log);
+        const parts = (await read(command(folders, known))).split(/^@@ /m);
+        const running = parts.some((p) => p.startsWith("running"));
+        for (const part of parts.filter((p) => p.startsWith("/"))) {
           const at = part.indexOf("\n"), script = part.slice(at + 1).trim();
           if (script) scripts.set(part.slice(0, at), script);
         }
-        const all = whatHappened(readLog(parts[i]), tasks, nowObjects, running);
-        objects = nowObjects;
-        if (!all) return;
-        const another = all.run.id !== run?.id;
-        if (another) again = false, waiting = "";
-        ({ run, events } = all);
-        retell(another);
-        draw();
+        const found = parts.filter((p) => p.startsWith("log\n")).map((p) => p.slice(4)).map((log, i) => {
+          const all = whatHappened(readLog(log), tasks, nowObjects, running && i === 0);
+          return all && { ...all, objects: nowObjects, log: log.slice(0, 19) };
+        }).filter(Boolean);
+        if (!found.length) return;
+        const last = found[0], another = last.run.id !== runs[0]?.run.id;
+        for (const one of found) one.seen = runs.find((r) => r.run.id === one.run.id)?.seen;
+        runs = [...found, ...runs.filter((r) => !found.some((f) => f.run.id === r.run.id))].sort((a, b) => b.run.start - a.run.start).slice(0, RUNS);
+        if (another) waiting = "";
+        show((!another && earlier && runs.find((r) => r.run.id === run.id)) || last, another);
         await open();
       } finally {
         reading = false;

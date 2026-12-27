@@ -96,7 +96,8 @@ over a pill that rises into place, fills up and goes back down. Then:
   (`node build.mjs`).
 - The panel beside the terminal has three tabs: **TES tasks** (Funnel's
   dashboard), **DRS objects** (what `drs-lite` serves, with a count) and
-  **Diagram**: the last `nextflow run`, of any workflow, played as it goes on
+  **Diagram**: the last `nextflow run`, of any workflow (or one of the nine before it, from
+  a list, as Nextflow keeps their logs), played as it goes on
   the guide's diagram and timeline, with its own names, tasks, files and DRS
   objects, and a list of its steps (`web/live.js`). What it shows comes from
   Nextflow's log, Funnel's TES API and `drs-lite`; it is read only while the tab

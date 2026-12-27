@@ -1157,12 +1157,14 @@ async function main() {
 
   // The diagram of the last run, while it is looked at: every second during a
   // run, else when it comes into view, a task has changed or a command has ended.
+  // Out of sight, only after a run, for the list of earlier ones: the next run
+  // may publish the same objects again.
   let drew = null;
   let drawing = false;
   const drawLive = async () => {
     const now = `${current} ${drsSeen} ${prompts}`;
     const running = root.hasAttribute("data-busy");
-    if (drawing || !shown("live") || (!running && live.over && drew === now)) return;
+    if (drawing || (shown("live") ? !running && live.over && drew === now : running || document.hidden || drew === now || !current)) return;
     drawing = true;
     try {
       const get = async (url) => (await vm.fetch(url)).json();
