@@ -14,6 +14,8 @@ The [Data Repository Service](https://github.com/ga4gh/data-repository-service-s
 
 [The demo](https://nextflow-io.github.io/nf-ga4gh/) runs Nextflow with this plugin, a TES server ([Funnel](https://github.com/calypr/funnel)) and a small DRS server in a browser tab, with nothing to install. It is a prototype: don't enter real credentials. How it works is in [`demo/`](demo/README.md).
 
+Choosing a TES server? [The compatibility matrix](https://nextflow-io.github.io/nf-ga4gh/matrix/) shows which ones work with your storage, compute and database.
+
 ## Get Started
 
 To use this plugin, add it to your `nextflow.config`:

@@ -47,6 +47,7 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
+| `web/matrix/` | A page of its own, `matrix/` on the site: which TES servers work with which storage, compute and databases. Its data is in `matrix.js`, read by hand from each project's code |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES and DRS settings in the machine's Nextflow config |
 | `drs.nf`, `drs/` | The DRS workflow; `drs-lite`, the demo's DRS server (Go, standard library only; see [`drs/README.md`](drs/README.md) to run it on its own); and its first object, `drs/inputs/sequences.fa` |
 | `examples/` | More to run: `scatter.nf`, `pipeline.nf`, `retry.nf`, `tes.sh`, which sends a TES task with `curl`, and `compliance.sh`, which runs GA4GH's [OpenAPI test runner](https://github.com/ga4gh/openapi-test-runner) against Funnel. The page's menu of them is in `web/examples.js` |
