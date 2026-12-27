@@ -95,6 +95,22 @@ jobs:
       - name: Install the page's packages
         run: npm ci
 
+      # Its packages, Java and Nextflow outlast most changes to the rest, so
+      # they are kept on their own too. build.mjs says what they are made of.
+      - name: Say which packages it needs
+        id: base
+        if: steps.machine.outputs.cache-hit != 'true'
+        run: echo "key=$(node build.mjs --base-key)" >> "$GITHUB_OUTPUT"
+
+      - name: Get them from an earlier build, or keep them for the next
+        if: steps.machine.outputs.cache-hit != 'true'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache@v5.1.0
+        with:
+          path: |
+            demo/out/base.erofs
+            demo/out/base.key
+          key: demo-base-${{ steps.base.outputs.key }}
+
       - name: Build the machine
         if: steps.machine.outputs.cache-hit != 'true'
         run: node build.mjs

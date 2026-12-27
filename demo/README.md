@@ -249,8 +249,8 @@ In a cold run in the emulator, 94% of the CPU goes to the JVM warming up:
 Groovy's bootstrap, compiling the config files and the script, and the JIT
 compiler. Funnel and the task itself take about 2%.
 
-So the build starts `nfwarm-server` in the visitor's home after the cold
-warm-ups. It runs hello.nf and drs.nf four times each in-process (the
+So the build starts `nfwarm-server` in the visitor's home after one
+cold run of drs.nf. It runs hello.nf and drs.nf four times each in-process (the
 commands are given as `run hello.nf --and run drs.nf`), then waits on a fifo.
 Warming drs.nf too loads the DRS classes: its first run takes about 5.5 s
 instead of 9, for 2.1 MiB more download. A
@@ -328,7 +328,7 @@ cost the most. The build now:
   (the jar goes from 33 MiB to 18 MiB of download, the runtime's classes from
   26 MiB to 13 MiB). They take 82 MB more of the guest's memory.
 - leaves out the CDS archives that the warm JVM doesn't use: Nextflow's
-  (written by the warm-up runs, it served only runs without the warm JVM)
+  (written by the cold run, it served only runs without the warm JVM)
   and the Java runtime's archive for heaps over 32 GB. 10 MiB.
 - zeroes the warm JVM's young generation before the snapshot, and gives back
   the free end of its old generation. 3 MiB, and another 1.5 MiB.
@@ -487,8 +487,14 @@ kept in the repository's Actions cache, and used again until the plugin
 changes, or anything in this folder but the page and the docs. A change to the
 page is then online in a couple of minutes, and returning visitors keep the
 snapshot that their browser has. GitHub drops caches that go unused for 7
-days. To build a new machine regardless, such as for Alpine's updates, delete
-the `demo-machine-…` caches under **Actions → Caches** first.
+days. To build a new machine regardless, delete the `demo-machine-…` caches
+under **Actions → Caches** first.
+
+A new machine takes less time when only its packages, Java and Nextflow are the
+same: `build.mjs` keeps a disk with those (`out/base.erofs`), here and in the
+Actions cache. It makes a new one when any of them changes, and in a new month,
+for Alpine's updates. To get those sooner, delete the `demo-base-…` caches too
+(or `out/base.erofs`).
 
 The site is then at `https://nextflow-io.github.io/nf-ga4gh/`, or at a custom
 domain set in the same settings, with a CNAME record at its DNS provider.
