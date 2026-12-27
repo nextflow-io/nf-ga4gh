@@ -1,0 +1,16 @@
+#!/bin/sh
+# Starts the warm Nextflow JVM (nfwarm/Server.java) in the current directory,
+# with the settings `nextflow` uses. The build starts it in the visitor's
+# home before the snapshot; `nextflow run` there then goes to it.
+export NXF_HOME="${NXF_HOME:-/opt/nextflow/home}"
+export NXF_PLUGINS_MODE="${NXF_PLUGINS_MODE:-prod}" NXF_PLUGINS_DIR="${NXF_PLUGINS_DIR:-$NXF_HOME/plugins}"
+export NXF_OFFLINE="${NXF_OFFLINE:-true}"
+mkdir -p /tmp/nfwarm && rm -f /tmp/nfwarm/req /tmp/nfwarm/pid && mkfifo /tmp/nfwarm/req
+# jansi.passthrough: the server has no terminal, so jansi would strip the
+# ANSI log; the client turns it on only for runs started in a terminal.
+# The serial collector, a small young generation and tight free-heap ratios
+# keep the JVM's memory, and so the snapshot, about 25 MB smaller than G1.
+exec /opt/jre/bin/java @/opt/nextflow/java-args -XX:TieredStopAtLevel=1 -Djava.awt.headless=true -Dfile.encoding=UTF-8 \
+  -XX:+UseSerialGC -Xmn24m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 \
+  -Djansi.passthrough=true $NXF_OPTS \
+  -cp /opt/nextflow/nextflow.jar:/opt/nextflow/nfwarm.jar nfwarm.Server "$@"

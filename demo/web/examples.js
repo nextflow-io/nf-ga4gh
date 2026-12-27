@@ -1,0 +1,19 @@
+// The examples in the machine's home folder, for the page's Examples menu
+// (setUpExamples in main.js) and for `node run.mjs --examples`, which runs every
+// command here and looks for what it `prints`.
+export const EXAMPLES = [
+  { file: "hello.nf", about: "Two tasks, sent to Funnel over the GA4GH TES API.",
+    run: { command: "nextflow run hello.nf", prints: /hello (wasm|linux) from a TES task[^]*hello (wasm|linux) from a TES task/ } },
+  { file: "drs.nf", about: "Reads a GA4GH DRS object and publishes a new one.",
+    run: { command: "nextflow run drs.nf", prints: /published as drs:/ } },
+  { file: "scatter.nf", about: "Splits a DRS object, runs a task for each sequence side by side, and merges the results.",
+    run: { command: "nextflow run scatter.nf", prints: /mixed\s+144/ },
+    then: { label: "Resume", about: "nothing has changed, so no task runs again", command: "nextflow run scatter.nf -resume", prints: /Cached process > MERGE/ } },
+  { file: "pipeline.nf", about: "Three steps in a row: make reads, drop the short ones, and report.",
+    run: { command: "nextflow run pipeline.nf", prints: /of 200 reads kept/ },
+    then: { label: "Resume with --min 60", about: "only the last two steps run again", command: "nextflow run pipeline.nf -resume --min 60", prints: /Cached process > READS[^]*of 200 reads kept/ } },
+  { file: "retry.nf", about: "A task that fails on purpose, which Nextflow sends again with more memory.",
+    run: { command: "nextflow run retry.nf", prints: /worked on attempt 2, with 128 MB/ } },
+  { file: "tes.sh", about: "A TES task without Nextflow: sent to Funnel with curl.",
+    run: { command: "sh tes.sh", prints: /COMPLETE\s+hello from a TES task, sent with curl/ } },
+];

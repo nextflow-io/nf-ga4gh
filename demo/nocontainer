@@ -1,0 +1,39 @@
+#!/bin/sh
+# Stand-in for `docker` so Funnel can run tasks without containers:
+# `run` binds each --volume in a private mount namespace, then runs the command.
+printf "%s\n" "--- $(date)" "$@" >> /tmp/nc.log
+case "$1" in
+  run) shift ;;
+  *) exit 0 ;;   # pull, rm, stop, ...
+esac
+binds=""; wd=/
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -i|--read-only|--rm) shift ;;
+    --name|--label|-e|--env) shift 2 ;;
+    --workdir) wd=$2; shift 2 ;;
+    --volume) binds="$binds $2"; shift 2 ;;
+    *) break ;;
+  esac
+done
+shift   # the image
+export NC_BINDS="$binds" NC_WD="$wd"
+exec unshare -m sh -c '
+  set -e
+  # stage every source first (a later bind, e.g. over /tmp, may hide them),
+  # on a tmpfs private to this mount namespace
+  st=/run/nocontainer.$$; mkdir -p $st; mount -t tmpfs tmpfs $st
+  i=0
+  for v in $NC_BINDS; do
+    src=${v%%:*}; i=$((i+1))
+    if [ -d "$src" ]; then mkdir -p $st/$i; else touch $st/$i; fi
+    mount --bind "$src" $st/$i
+  done
+  i=0
+  for v in $NC_BINDS; do
+    rest=${v#*:}; dst=${rest%%:*}; i=$((i+1))
+    if [ -d $st/$i ]; then mkdir -p "$dst"; else mkdir -p "$(dirname "$dst")"; [ -e "$dst" ] || touch "$dst"; fi
+    mount --bind $st/$i "$dst"
+  done
+  cd "$NC_WD"
+  exec "$@"' sh "$@"

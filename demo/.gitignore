@@ -1,0 +1,6 @@
+assets/
+out/
+node_modules/
+out-*/
+nfwarm/classes/
+nfwarm/*.jar

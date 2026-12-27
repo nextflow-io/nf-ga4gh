@@ -76,13 +76,20 @@ jobs:
           make install
 
       - name: Install TES Server
+        env:
+          FUNNEL_VERSION: v0.11.8
+          FUNNEL_SHA256: 93268cc598c0367937b4e879268430d23843fb5f42337dbf0d190ec74b8e602a
         run: |
-          # Pinning install script below to stable commit for security/reproducibility
-          # Ref: https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions
-          # Release: https://github.com/calypr/funnel/releases/tag/v0.11.8
-
-          INSTALL_SCRIPT=https://raw.githubusercontent.com/calypr/funnel/4103475e492dec1fd853e9863d0caad15fc504c0/install.sh
-          curl -fsSL $INSTALL_SCRIPT | bash -s -- v0.11.8
+          # Straight from the release, as in tes.yml: Funnel's install script asks
+          # GitHub's API for it, which fails when the runner's address is over
+          # the API's rate limit.
+          tarball="funnel-linux-amd64-${FUNNEL_VERSION}.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/calypr/funnel/releases/download/${FUNNEL_VERSION}/${tarball}"
+          echo "${FUNNEL_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" funnel
+          sudo install "$RUNNER_TEMP/funnel" /usr/local/bin/funnel
+          funnel version
 
       - name: Start TES Server
         run: |
@@ -129,6 +136,10 @@ jobs:
           EOF
 
       - name: Run nf-canary
+        env:
+          # Nextflow pulls the pipeline through GitHub's API, which limits
+          # requests without a token by address, and runners share those
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           export NXF_ANSI_LOG=false
           nextflow run seqeralabs/nf-canary
