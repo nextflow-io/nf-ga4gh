@@ -116,9 +116,9 @@ over a pill that rises into place, fills up and goes back down. Then:
   start, the page stops and waits for Enter.
 - The A− and A+ buttons change the terminal's text size, from 15 px to
   start with, 14 on phones (8 to 28; `?font=18` sets it from the URL).
-- The sun and moon button switches between the dark theme (the default) and
-  a light one after the Seqera site: its colours and shapes, but no logos and
-  no web fonts. `?theme=light` (or `dark`) picks one from the URL.
+- The sun and moon button switches between the light theme (the default),
+  after the Seqera site (its colours and shapes, but no logos and no web
+  fonts), and a dark one. `?theme=dark` (or `light`) picks one from the URL.
 - The panel button, or the panel's own ×, hides the dashboard and gives the
   terminal the whole window. Drag the line between them (or focus it and use
   the arrow keys) to resize the panel; double-click it to reset.
