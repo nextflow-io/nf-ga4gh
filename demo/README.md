@@ -70,7 +70,7 @@ temurin@21`) and fails with "Cannot find a Java installation … matching
 cd demo
 npm ci &&
 ./fetch-assets.sh &&  # about 2 minutes, the first time
-node build.mjs &&     # about 13 minutes
+node build.mjs &&     # 7 to 11 minutes, 4 to 7 the next time
 node run.mjs &&       # restore and run hello.nf, a few seconds
 node site.mjs &&      # assemble the page in out/site, a minute or two
 node serve.mjs        # then open http://localhost:8080/
@@ -481,14 +481,14 @@ nextflow-io/nf-ga4gh for now, to `demo/in-browser`) publishes it on GitHub Pages
 publishing on, set **Settings → Pages → Source** to **GitHub Actions**. It can
 also be run by hand from the Actions tab.
 
-A full build takes about 13 minutes: it gathers the assets, builds the
-machine, checks that every example runs, and assembles the site. The machine is
-kept in the repository's Actions cache, and used again until the plugin
-changes, or anything in this folder but the page and the docs. A change to the
-page is then online in a couple of minutes, and returning visitors keep the
-snapshot that their browser has. GitHub drops caches that go unused for 7
-days. To build a new machine regardless, delete the `demo-machine-…` caches
-under **Actions → Caches** first.
+A full build takes about 14 minutes from nothing: it gathers the assets, builds
+the machine, checks that every example runs, and assembles the site. With the
+packages kept from an earlier build, it takes less. The machine is kept in the
+repository's Actions cache, and used again until the plugin changes, or anything
+in this folder but the page and the docs. A change to the page is then online in
+a couple of minutes, and returning visitors keep the snapshot that their browser
+has. GitHub drops caches that go unused for 7 days. To build a new machine
+regardless, delete the `demo-machine-…` caches under **Actions → Caches** first.
 
 A new machine takes less time when only its packages, Java and Nextflow are the
 same: `build.mjs` keeps a disk with those (`out/base.erofs`), here and in the

@@ -45,7 +45,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      # The machine takes about 11 minutes to build, so it is kept, and built
+      # The machine takes 6 to 11 minutes to build, so it is kept, and built
       # again only when something it is made of has changed: the plugin, or
       # anything in demo/ but the page and the docs. (A file that is missing
       # from the exceptions costs a build; one too many leaves the site with an
