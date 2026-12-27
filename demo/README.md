@@ -85,7 +85,8 @@ downloads and starts, an animation has the terminal's place (`web/loading.js`),
 over a pill that rises into place, fills up and goes back down. Then:
 
 - **Run hello.nf** and **List TES tasks** type a command into the terminal;
-  **Stop** sends Ctrl-C.
+  **Stop** sends Ctrl-C. On phones they are under the terminal and the
+  **Diagram** tab: a workflow started there is followed there.
 - **Examples** has every example in the machine's home folder, to run or read.
   To add one, put the file in `examples/`, and what to run and what it should
   print in `web/examples.js`. `node run.mjs --examples` then checks it too, as
@@ -97,7 +98,9 @@ over a pill that rises into place, fills up and goes back down. Then:
   the guide's diagram and timeline, with its own names, tasks, files and DRS
   objects, and a list of its steps (`web/live.js`). What it shows comes from
   Nextflow's log, Funnel's TES API and `drs-lite`; it is read only while the tab
-  is open. Its download button saves the run as an animated SVG, for a README, or
+  is open. Until a workflow has been run, it plays a recorded run of `hello.nf`
+  (`web/hello.json`: the log lines, tasks and commands that `web/live.js`
+  reads, saved from a real run). Its download button saves the run as an animated SVG, for a README, or
   a GIF (`web/export.js`). The names it puts in place of those of `drs.nf` are in
   `TEXTS` in `web/live.js`; `site.mjs` fails if `architecture.py` has a new one
   that isn't.

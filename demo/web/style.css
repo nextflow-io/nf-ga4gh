@@ -198,11 +198,10 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 #live-view > * { flex: none; }
 .flow-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; min-height: 2.2rem; }
 .flow-head code { font-weight: 600; overflow-wrap: anywhere; }
-.flow-head code:empty, .flow-start[hidden] { display: none; }
+.flow-head code:empty { display: none; }
 .flow-state { font-size: .85rem; color: var(--muted); }
 .flow-state[data-is="done"] { color: var(--link); }
 .flow-state[data-is="failed"], .flow-events .failed { color: #e5484d; }
-.flow-start { display: flex; gap: .5rem; margin-left: auto; }
 .flow-save { position: relative; margin-left: auto; }
 .flow-save[hidden], .flow-save > div[hidden] { display: none; }
 .flow-save > .icon-button { border-color: transparent; color: var(--muted); }
@@ -243,7 +242,8 @@ dialog h3 + .hint { margin: 0 0 .4rem; font-size: .85rem; }
 dialog ul { margin: 0; padding-left: 1.2rem; }
 dialog li { margin: .35rem 0; }
 dialog .hint { font-size: .85rem; }
-.skip { margin: .6rem 0 0; font-size: .85rem; }
+.skip { margin: .6rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; }
+.skip .hint { display: inline-flex; align-items: center; gap: .3rem; }
 .skip label { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
 .skip input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
 .dialog-close { position: absolute; top: .75rem; right: .75rem; margin: 0; }
@@ -406,9 +406,15 @@ dialog details p { margin: .4rem 0; }
     grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
   }
   .term-box, #tasks { grid-area: 1 / 1; }
-  :root:not([data-view="terminal"]) :is(#terminal, #loading, .commands, #toast), :root[data-view="terminal"] #tasks { visibility: hidden; }
+  :root:not([data-view="terminal"]) :is(#terminal, #loading), :root:is([data-view="tes"], [data-view="drs"]) :is(.commands, #toast), :root[data-view="terminal"] #tasks { visibility: hidden; }
   :root:not([data-view="terminal"]) :is(#font-smaller, #font-larger) { display: none; } /* they are first, so the others stay where they are */
   #tasks { margin-top: calc(env(safe-area-inset-top) + 3.05rem); } /* under the title and tools, which every view has */
+
+  /* the commands stay where they are, under the diagram too */
+  .panes { background: var(--term); }
+  :root[data-view="live"] #tasks { margin-bottom: 3.75rem; }
+  :root[data-view="live"] .term-box { z-index: 1; background: none; pointer-events: none; }
+  :root[data-view="live"] .term-box :is(button, .commands) { pointer-events: auto; }
 
   /* title and tools, the terminal, then the commands, in reach of a thumb */
   .term-box {

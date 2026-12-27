@@ -192,13 +192,12 @@ export const textsOf = (svg) => [...svg.matchAll(/(<text[^>]*>)([^<]*)/g)].map((
 
 const UNUSED = new Set(["drs-client", "drs"]);
 
-// Draws in `box`. `type` runs a command in the terminal (and with `true`, stays
-// here). The page calls update() with what it polls, and a way to run a command
+// Draws in `box`; until a workflow has been run, a run of hello.nf that was
+// recorded (hello.json). `type` runs a command in the terminal. The page calls update() with what it polls, and a way to run a command
 // in the machine out of sight. `shown` says whether it can be seen.
 export function setUpLive(box, type, shown) {
   box.innerHTML = `
-    <div class="flow-head"><code></code><span class="flow-state" role="status">Run a workflow to follow it here.</span>
-      <span class="flow-start"><button type="button" data-cmd="nextflow run hello.nf">Run hello.nf</button><button type="button" data-cmd="nextflow run drs.nf">Run drs.nf</button></span>
+    <div class="flow-head"><code></code><span class="flow-state" role="status"></span>
       <span class="flow-save" hidden><button class="icon-button" type="button" aria-expanded="false" aria-label="Save this diagram" title="Save this diagram"><svg class="icon" aria-hidden="true"><use href="icons.svg#download"/></svg></button>
         <div hidden><button type="button" data-save="svg"><b>Animated SVG</b><span class="hint">Small and sharp, for a README</span></button>
           <button type="button" data-save="gif"><b>GIF</b><span class="hint">For chats, slides and the rest</span></button></div></span></div>
@@ -216,20 +215,10 @@ export function setUpLive(box, type, shown) {
     </figure>
     <ol class="flow-events"></ol>`;
   const $ = (selector) => box.querySelector(selector);
-  for (const b of box.querySelectorAll("[data-cmd]")) b.onclick = () => {
-    type(b.dataset.cmd, true);
-    // it can take a while: the machine may still be starting, and then Nextflow
-    const was = $(".flow-state").textContent;
-    $(".flow-state").textContent = `Starting ${b.dataset.cmd}…`;
-    $(".flow-start").style.visibility = "hidden";
-    setTimeout(() => {
-      $(".flow-start").style.visibility = "";
-      if (!run) $(".flow-state").textContent = was;
-    }, 40000);
-  };
-
   let run = null, events = [], objects = [];
   let tour = null, drawing = false, again = false; // again: it has been played to its end
+  let recorded = false;   // `run` is the one in hello.json, not one of this machine's
+  let waiting = "";       // a run that a button has started, until Nextflow's log has it
   const scripts = new Map(); // of each task's folder
 
   const story = {
@@ -308,13 +297,16 @@ export function setUpLive(box, type, shown) {
   }
 
   function draw() {
-    $(".flow-start").hidden = Boolean(run);
-    $(".flow-save").hidden = !run?.end || !story.legs.length;
-    if (!run) return;
-    $(".flow-head code").textContent = run.command;
-    const state = run.end ? (run.error ? (run.error === "stopped" ? "Stopped" : "Failed") : `Done in ${((run.end - run.start) / 1000).toFixed(1)} s`) : run.tasks.length ? "Running…" : "Starting…";
+    $(".flow-save").hidden = recorded || !run?.end || !story.legs.length;
+    if (waiting || run) $(".flow-head code").textContent = waiting || run.command;
+    if (waiting) {
+      $(".flow-state").textContent = "Starting…";
+      $(".flow-state").dataset.is = "running";
+    }
+    if (waiting || !run) return;
+    const state = recorded ? "Recorded example" : run.end ? (run.error ? (run.error === "stopped" ? "Stopped" : "Failed") : `Done in ${((run.end - run.start) / 1000).toFixed(1)} s`) : run.tasks.length ? "Running…" : "Starting…";
     if ($(".flow-state").textContent !== state) $(".flow-state").textContent = state;
-    $(".flow-state").dataset.is = run.end ? (run.error ? "failed" : "done") : "running";
+    $(".flow-state").dataset.is = recorded ? "recorded" : run.end ? (run.error ? "failed" : "done") : "running";
     // each step, to go to it, and what it is about, to look at in the terminal
     const list = $(".flow-events"), focus = list.contains(document.activeElement) && document.activeElement.dataset.key;
     list.replaceChildren(...events.map((e) => {
@@ -360,6 +352,7 @@ export function setUpLive(box, type, shown) {
     return /^[\w.~*/-]+$/.test(s) ? s : quote(p);
   };
   function lookAt(e) {
+    if (recorded) return; // its files are not in this machine
     if (e.step === 1 || e.step === 7) return `curl -s localhost:5000/ga4gh/drs/v1/objects/${/^[\w./-]+$/.test(e.object) ? e.object : quote(encodeURI(e.object))} | jq`;
     const task = taskOf(e.task);
     if (e.step === 3 && task.folder) return `cat ${path(`${task.folder}/.command.sh`)}`;
@@ -371,6 +364,7 @@ export function setUpLive(box, type, shown) {
     if (drawing || !shown()) return;
     drawing = true;
     try {
+      if (!run) await showRecorded().catch(console.debug);
       tour = await showDiagram($("#live"), $(".diagram-player"), $(".diagram-back"), story);
     } catch (err) {
       drawing = false;
@@ -378,11 +372,24 @@ export function setUpLive(box, type, shown) {
     }
   }
 
+  async function showRecorded() {
+    const { log, tasks, commands } = await (await fetch("hello.json")).json();
+    for (const [folder, script] of Object.entries(commands)) scripts.set(folder, script);
+    ({ run, events } = whatHappened(readLog(log, Number(tasks[0].logs[0].start_time.slice(0, 4))), tasks, []));
+    recorded = true;
+    retell(true);
+    draw();
+  }
+
   let reading = false;
   return {
     get over() { return !run || Boolean(run.end); },
     open,
-    async update(tasks, nowObjects, read) {
+    starting(command) {
+      waiting = command;
+      draw();
+    },
+    async update(tasks, nowObjects, read, busy) { // busy: a command is running in the terminal
       if (reading) return;
       reading = true;
       try {
@@ -396,10 +403,12 @@ export function setUpLive(box, type, shown) {
         }
         const all = whatHappened(readLog(parts[i]), tasks, nowObjects, running);
         objects = nowObjects;
-        if (!all) return tour?.redrawn();
+        if (!busy || (all && all.run.id !== run?.id)) waiting = "";
+        if (!all) return draw();
         const another = all.run.id !== run?.id;
         if (another) again = false;
         ({ run, events } = all);
+        recorded = false;
         retell(another);
         draw();
       } finally {
