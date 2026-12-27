@@ -44,6 +44,7 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `versions.mjs` | Reads the Nextflow, Funnel and nf-ga4gh versions from `assets/`, and the commit being built, for the page's About dialog (`node versions.mjs` prints them) |
 | `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`), or with `--examples`, all of the examples |
 | `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
+| `pictures.mjs` | Draws the icon, and the pictures that links to the pages show, into `web/` |
 | `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |

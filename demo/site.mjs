@@ -122,8 +122,7 @@ async function patchUnkernel() {
 }
 
 // The page's icons, from Tabler (MIT): one sprite the page uses with
-// <svg><use href="icons.svg#sun"/></svg>, so each icon takes the text colour,
-// and a favicon.
+// <svg><use href="icons.svg#sun"/></svg>, so each icon takes the text colour.
 async function writeIcons() {
   const tabler = join(mods, "@tabler/icons");
   const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
@@ -142,11 +141,6 @@ async function writeIcons() {
 ${license}
 -->
 ${symbols.join("\n")}
-</svg>
-`);
-  await writeFile(join(site, "favicon.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#22a06b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-<!-- Tabler Icons ${version} (MIT): terminal-2 -->
-${await inner("terminal-2")}
 </svg>
 `);
 }
