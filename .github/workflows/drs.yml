@@ -52,9 +52,14 @@ jobs:
       # always addresses buckets this way unless given an IP-literal
       # endpoint, and without MINIO_DOMAIN set, MinIO responds 400 Bad
       # Request to any such request.
+      #
+      # <bucket>.localhost goes in /etc/hosts, which the containers share:
+      # otherwise the lookup goes to the runner's DNS server, which can answer
+      # "no such host".
       # -----------------------------------------------------------------------
       - name: Start MinIO
         run: |
+          echo "127.0.0.1 $MINIO_BUCKET.localhost" | sudo tee -a /etc/hosts
           docker run -d --name minio \
             --network host \
             -e MINIO_ROOT_USER=$MINIO_ROOT_USER \
