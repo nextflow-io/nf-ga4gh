@@ -1,14 +1,11 @@
 name: Browser demo
 # Builds the in-browser demo (demo/) and publishes it on GitHub Pages.
 # Pull requests that change the demo build it without publishing. Publishing
-# needs Settings > Pages > Source set to "GitHub Actions". Until the demo is in
-# main, nextflow-io/nf-ga4gh publishes it from demo/in-browser, which the
-# github-pages environment (Settings > Environments) has to allow.
+# needs Settings > Pages > Source set to "GitHub Actions".
 on:
   push:
     branches:
       - 'main'
-      - 'demo/in-browser'
     paths:
       - 'demo/**'
       - '.github/workflows/demo.yml'
@@ -29,8 +26,7 @@ jobs:
   build:
     name: Build the demo
     env:
-      PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' ||
-        (github.repository == 'nextflow-io/nf-ga4gh' && github.ref == 'refs/heads/demo/in-browser')) }}
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     outputs:
       publish: ${{ steps.publish.outputs.publish }}
     runs-on: ubuntu-latest
