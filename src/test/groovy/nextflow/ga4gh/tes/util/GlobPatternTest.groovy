@@ -81,4 +81,31 @@ class GlobPatternTest extends Specification {
         '*\\\\b.txt'        | [true]
         '{a,b{c,d}}'        | [false]
     }
+
+    def 'should turn file names into wildcards that only match them'() {
+        expect:
+        GlobPattern.toWildcard(NAME) == EXPECTED
+
+        where:
+        NAME                | EXPECTED
+        'a.txt'             | 'a.tx[*t]'
+        'index'             | 'inde[*x]'
+        'x'                 | '[*x]'
+        // only letters, digits and underscores are put in brackets
+        'a-'                | '[*a]-'
+        '.hidden~'          | '.hidde[*n]~'
+        '\u00fc'            | '[*\u00fc]'
+        // in a path, the first directory gets the brackets
+        'stats/a.txt'       | 'stat[*s]/a.txt'
+        'a/b/c.txt'         | '[*a]/b/c.txt'
+        './stats/a.txt'     | './stat[*s]/a.txt'
+        '-/a.txt'           | '-/a.tx[*t]'
+        // glob characters only match themselves
+        'a[1].txt'          | 'a[[]1].tx[*t]'
+        'a*?.txt'           | 'a[*][?].tx[*t]'
+        'a\\b.txt'          | 'a[\\\\]b.tx[*t]'
+        'b[1]/a*'           | 'b[[][*1]]/a[*]'
+        // no character to put in brackets
+        '--'                | '--*'
+    }
 }

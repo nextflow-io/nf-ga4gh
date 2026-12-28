@@ -297,7 +297,7 @@ class TesTaskHandler extends TaskHandler {
                 ? 'DIRECTORY'
                 : 'FILE'
             for( final pattern : param.getFilePatterns(task.context, task.workDir) )
-                addOutputItems(body, pattern, type, param.glob)
+                addOutputItems(body, pattern, type, param.glob, param.optional || param.arity?.min == 0)
         }
 
         body.setName(task.getName())
@@ -386,17 +386,36 @@ class TesTaskHandler extends TaskHandler {
 
     /**
      * Declare the TES outputs for a process output path: one for each
-     * alternative if it is a glob with brace groups, otherwise a single one
+     * alternative if it is a glob with brace groups, otherwise a single one.
+     *
+     * A file name that may be missing, i.e. that of an optional output or one of
+     * several alternatives, is declared as a wildcard, because TES servers may
+     * fail a task whose output file is missing, but not one whose wildcard
+     * matches nothing. Nextflow checks for missing outputs itself.
      */
-    private void addOutputItems(TesTask body, String pattern, String type, boolean glob) {
-        if( !glob ) {
-            body.addOutputsItem(outItem(pattern, type))
-            return
-        }
-        if( pattern.contains('**') )
+    private void addOutputItems(TesTask body, String pattern, String type, boolean glob, boolean optional) {
+        if( glob && pattern.contains('**') )
             log.warn1("[TES] Output glob `$pattern` of process `${task.lazyName()}` uses `**`, which TES doesn't support -- files in subdirectories may be missing")
-        for( final entry : GlobPattern.toPosix(pattern).entrySet() )
-            body.addOutputsItem(outItem(entry.key, type, entry.value))
+        final paths = glob ? GlobPattern.toPosix(pattern) : [(pattern): false]
+        final mayBeMissing = optional || paths.size() > 1
+        for( final entry : paths.entrySet() ) {
+            if( mayBeMissing && !entry.value && canBeWildcard(entry.key) )
+                body.addOutputsItem(outItem(GlobPattern.toWildcard(entry.key), type, true))
+            else
+                body.addOutputsItem(outItem(entry.key, type, entry.value))
+        }
+    }
+
+    /**
+     * Whether a file name can be declared as a wildcard that only matches it:
+     * not `.`, and not for TES on Azure, which only supports `*` and `?`
+     */
+    private boolean canBeWildcard(String name) {
+        return !isAzureWorkDir() && !(name ==~ /[.\/]+/)
+    }
+
+    private boolean isAzureWorkDir() {
+        return fixTesAzureLocalPath(task.workDir.toUriString()).startsWith('az://')
     }
 
     private TesOutput outItem( String fileName, String type = null, boolean wildcard = false ) {

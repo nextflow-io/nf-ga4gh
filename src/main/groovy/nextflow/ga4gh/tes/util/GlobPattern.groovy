@@ -90,6 +90,34 @@ class GlobPattern {
     }
 
     /**
+     * Turn a file name into a wildcard that only matches this name.
+     *
+     * One character is written as a bracket expression together with `*`, e.g.
+     * `inde[*x]`, because some servers only expand paths that contain an
+     * asterisk. It is a letter, digit or underscore, because others are
+     * not safe in brackets (`[*-]` is not valid everywhere, and `[*.]` may not
+     * match the dot of a hidden file), and it is in the first directory, if any.
+     *
+     * @param name A file name or path, not a glob, e.g. `a[1].txt` or `stats/a.txt`
+     * @return A wildcard path, e.g. `a[[]1].tx[*t]` or `stat[*s]/a.txt`. Without a
+     *      character to put in brackets it ends with `*`, and may match other names
+     */
+    static String toWildcard(String name) {
+        final matcher = name =~ /(?s)((?:[^\p{L}\p{N}_]*\/)?[^\/]*)([\p{L}\p{N}_])(.*)/
+        return matcher.matches()
+            ? escape(matcher.group(1)) + "[*${matcher.group(2)}]" + escape(matcher.group(3))
+            : escape(name) + '*'
+    }
+
+    /**
+     * Write the wildcard characters of a file name as bracket expressions, so
+     * that they only match themselves.
+     */
+    private static String escape(String name) {
+        return name.collect { String it -> unescape("\\$it") }.join('')
+    }
+
+    /**
      * Write an escaped character of a wildcard path as a bracket expression,
      * because not all TES servers support backslash escapes.
      */

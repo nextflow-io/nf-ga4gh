@@ -14,6 +14,8 @@
  *               exit status for each
  *   BRACE       declares its outputs with a brace group, which TES doesn't
  *               support; Nextflow must still find both files
+ *   OPTIONAL    doesn't write an optional output, nor one alternative of a
+ *               brace group; neither may fail the task
  *
  * Every task's TES task ID is recorded as `native_id` in the trace.
  */
@@ -88,6 +90,19 @@ process BRACE {
     """
 }
 
+process OPTIONAL {
+    tag 'optional'
+
+    output:
+    path 'missing.txt', optional: true, emit: missing
+    path '{x,y}.txt', emit: found
+
+    script:
+    """
+    touch x.txt
+    """
+}
+
 workflow {
     SUCCESS()
     CONSUME(SUCCESS.out).view { "CONSUME: ${it.trim()}" }
@@ -96,5 +111,11 @@ workflow {
     BRACE().view { files ->
         assert files*.name.sort() == ['a1.txt', 'a2.txt']
         "BRACE: ${files*.name.sort().join(' ')}"
+    }
+    OPTIONAL()
+    OPTIONAL.out.missing.view { file -> assert false : "unexpected output: $file" }
+    OPTIONAL.out.found.view { file ->
+        assert file.name == 'x.txt'
+        "OPTIONAL: ${file.name}"
     }
 }

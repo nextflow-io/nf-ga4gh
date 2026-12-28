@@ -75,16 +75,84 @@ class TesTaskHandlerTest extends Specification {
         '[!ab].txt'    | true  | ['/work/[!ab].txt']            | ['/work']          | ['file:///some/dir']
         '*.{bam,bai}'  | true  | ['/work/*.bam', '/work/*.bai'] | ['/work', '/work'] | ['file:///some/dir', 'file:///some/dir']
         '{a*,*b}'      | true  | ['/work/a*', '/work/*b']       | ['/work', '/work'] | ['file:///some/dir', 'file:///some/dir']
-        '{x,y}.txt'    | true  | ['/work/x.txt', '/work/y.txt'] | [null, null]       | ['file:///some/dir/x.txt', 'file:///some/dir/y.txt']
-        '{x,y*}.txt'   | true  | ['/work/x.txt', '/work/y*.txt']| [null, '/work']    | ['file:///some/dir/x.txt', 'file:///some/dir']
+        '{x,y}.txt'    | true  | ['/work/x.tx[*t]', '/work/y.tx[*t]'] | ['/work', '/work'] | ['file:///some/dir', 'file:///some/dir']
+        '{x,y*}.txt'   | true  | ['/work/x.tx[*t]', '/work/y*.txt'] | ['/work', '/work'] | ['file:///some/dir', 'file:///some/dir']
         '**.txt'       | true  | ['/work/**.txt']               | ['/work']          | ['file:///some/dir']
         'a\\[1\\].txt' | true  | ['/work/a[1].txt']             | [null]             | ['file:///some/dir/a[1].txt']
-        'a\\[1\\].{b,c}' | true | ['/work/a[1].b', '/work/a[1].c'] | [null, null]     | ['file:///some/dir/a[1].b', 'file:///some/dir/a[1].c']
+        'a\\[1\\].{b,c}' | true | ['/work/a[[]1].[*b]', '/work/a[[]1].[*c]'] | ['/work', '/work'] | ['file:///some/dir', 'file:///some/dir']
         'a\\*.txt'     | true  | ['/work/a[*].txt']             | ['/work']          | ['file:///some/dir']
         'a\\\\b.txt'   | true  | ['/work/a\\b.txt']             | [null]             | ['file:///some/dir/a\\b.txt']
         '*\\\\b.txt'   | true  | ['/work/*[\\\\]b.txt']         | ['/work']          | ['file:///some/dir']
         '{x,y}.txt'    | false | ['/work/{x,y}.txt']            | [null]             | ['file:///some/dir/{x,y}.txt']
         '[ab].txt'     | false | ['/work/[ab].txt']             | [null]             | ['file:///some/dir/[ab].txt']
+    }
+
+    /** The TES outputs that a task declares for a process output */
+    def outputsOf(FileOutParam param, TesExecutor executor = null) {
+        def task = Mock(TaskRun) {
+            getInputFilesMap() >> [:]
+            getOutputsByType(_) >> [(param): null]
+        }
+        task.getName() >> 'tes-task'
+        task.getWorkDir() >> Paths.get('/some/dir')
+        task.getConfig() >> new TaskConfig()
+        task.getContainer() >> 'foo'
+        def controlFiles = ['.command.', '.exitcode'].collect { "/work/$it".toString() }
+        return new TesTaskHandler(task, executor ?: Mock(TesExecutor)).newTesTask().getOutputs().findAll { out -> !controlFiles.any { out.path.startsWith(it) } }
+    }
+
+    def 'should declare optional outputs as TES wildcards'() {
+        given:
+        def param = new FileOutParam(new Binding(), [])
+        param.bind(PATTERN)
+        param.type = 'file'
+        param.glob = GLOB
+        param.optional = OPTIONAL
+        if( ARITY )
+            param.setArity(ARITY)
+
+        when:
+        def outputs = outputsOf(param)
+
+        then:
+        outputs*.path == [PATH]
+        outputs*.pathPrefix == [PREFIX]
+        outputs*.url == [OUT_URL]
+
+        where:
+        PATTERN    | GLOB  | OPTIONAL | ARITY  | PATH                  | PREFIX  | OUT_URL
+        'a.txt'    | true  | false    | null   | '/work/a.txt'         | null    | 'file:///some/dir/a.txt'
+        'a.txt'    | true  | false    | '1'    | '/work/a.txt'         | null    | 'file:///some/dir/a.txt'
+        'a.txt'    | true  | true     | null   | '/work/a.tx[*t]'      | '/work' | 'file:///some/dir'
+        'a.txt'    | true  | false    | '0..*' | '/work/a.tx[*t]'      | '/work' | 'file:///some/dir'
+        '[ab].txt' | false | true     | null   | '/work/[[]ab].tx[*t]' | '/work' | 'file:///some/dir'
+        '.'        | true  | true     | null   | '/work/.'             | null    | 'file:///some/dir/.'
+    }
+
+    def 'should not use brackets for TES on Azure'() {
+        given:
+        def executor = Mock(TesExecutor)
+        executor.getAzureStorageAccount() >> 'account'
+        executor.getAzureWorkDirMapping() >> [localBase: '/some', azureUri: 'az://container/work']
+        def param = new FileOutParam(new Binding(), [])
+        param.bind(PATTERN)
+        param.type = TYPE
+        param.optional = true
+
+        when:
+        def outputs = outputsOf(param, executor)
+
+        then:
+        outputs*.path == [PATH]
+        outputs*.type*.toString() == [OUT_TYPE]
+        outputs.every { it.url.startsWith('az://account/container/work/dir') }
+
+        where:
+        PATTERN        | TYPE   | PATH                 | OUT_TYPE
+        'a.txt'        | 'file' | '/work/a.txt'        | 'FILE'
+        'a.txt'        | 'any'  | '/work/a.txt'        | 'FILE'
+        'results'      | 'dir'  | '/work/results'      | 'DIRECTORY'
+        'chunks/*.txt' | 'any'  | '/work/chunks/*.txt' | 'FILE'
     }
 
     def 'should warn about output globs that cross directories'() {
