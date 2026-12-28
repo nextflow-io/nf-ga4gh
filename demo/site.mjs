@@ -5,7 +5,7 @@
 //   node site.mjs [--out DIR]
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { zstdCompress, zstdDecompressSync, constants as zc } from "node:zlib";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,6 +58,14 @@ async function main() {
   console.log(`site in ${site}`);
 }
 
+// The service worker sends some addresses to the server in the machine. A file of the
+// site among them would never load, and the page would wait for it for good.
+async function checkPaths(site) {
+  const [, source] = /const FUNNEL = \/(.+)\/;/.exec(await readFile(join(site, "sw.js"), "utf8"));
+  const taken = (await readdir(site, { recursive: true })).filter((file) => new RegExp(source).test(`/${file}`));
+  if (taken.length) throw new Error(`web/sw.js would send these files' addresses to the TES server: ${taken.join(", ")}`);
+}
+
 // The page, without the machine
 export async function assemble(site) {
   await rm(site, { recursive: true, force: true });
@@ -77,6 +85,7 @@ export async function assemble(site) {
   await rm(join(site, "guide.md"));
   await writeIcons(site);
   await checkTexts();
+  await checkPaths(site);
   // Cross-origin isolation, for the machine's several CPUs, on hosts that read
   // a _headers file (Netlify, Cloudflare Pages); serve.mjs sends the same
   await writeFile(join(site, "_headers"), `/*

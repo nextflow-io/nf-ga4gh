@@ -14,8 +14,9 @@
 // (/nf-ga4gh/ on GitHub Pages, say), the dashboard opens at /nf-ga4gh/tasks,
 // which is in this worker's scope. The worker then gets all of that page's
 // requests, those to /static/ and /v1/ included.
+// None of the site's own files may be among these: ../site.mjs checks.
 const BASE = new URL("./", self.location).pathname; // "/", or "/nf-ga4gh/"
-const FUNNEL = /^\/(tasks|nodes|service-info|v1\/|static\/|login\/token$|favicon\.ico$|manifest\.json$)/;
+const FUNNEL = /^\/((tasks|nodes)(\/|$)|service-info$|v1\/|static\/|login\/token$|favicon\.ico$|manifest\.json$)/;
 const ISOLATE = new Set(["document", "iframe", "worker", "sharedworker", "script", "style"]);
 // A path as Funnel knows it: /nf-ga4gh/tasks is its /tasks.
 const funnelPath = (pathname) => (pathname.startsWith(BASE) ? pathname.slice(BASE.length - 1) : pathname);
