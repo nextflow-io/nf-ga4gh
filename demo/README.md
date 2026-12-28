@@ -49,6 +49,7 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `web/guide.md`, `guide.mjs` | The words of the guide that opens with the page, and what turns them into HTML |
 | `web/tes.js`, `web/task-list.js` | Which TES server the machine has (from `demo.json`, which `build.mjs` writes), and the list of its tasks, for any server |
 | `web/share.js` | Links to the page as it is set up: reads them, and makes them |
+| `web/sheet.js` | Lets phones drag the guide and the examples down to close them |
 | `pictures.mjs` | Draws the icon, and the pictures that links to the pages show, into `web/` |
 | `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
