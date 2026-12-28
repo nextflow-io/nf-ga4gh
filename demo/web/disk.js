@@ -16,7 +16,7 @@
 // it can't use anything outside itself, " or \.
 export function diskReader(get) {
   const PIECE = 262144;
-  const FRONT = 16; // pieces a request: 4 MiB where they are in order,
+  const FRONT = 48; // pieces a request: 12 MiB where they are in order,
   const REST = 4; // and 1 MiB where they aren't
   const HELD = 128; // pieces in memory at most, where the browser won't keep any
   const NAME = `nf-ga4gh-disk-`;

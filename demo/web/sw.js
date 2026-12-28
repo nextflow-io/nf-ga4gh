@@ -1,10 +1,15 @@
-// The demo's service worker. It does two things.
+// The demo's service worker. It does three things.
 //
 // Cross-origin isolation: the machine's several CPUs need the page to be
 // cross-origin isolated, which takes two response headers (COOP and COEP).
 // Hosts that can't set headers, such as GitHub Pages, don't send them, so
 // this worker adds them to the site's pages, workers and scripts, as
 // coi-serviceworker does. The page reloads once, the first time, to get them.
+//
+// Fewer requests, as GitHub Pages limits how many a network may make: the page's
+// script, whose name has a hash of what is in it, is fetched once. For that
+// first reload the page hands over what it has (handOver in main.js). And when the
+// site can't be reached, or refuses, the last page that it sent opens instead.
 //
 // The Funnel dashboard, served from Funnel in the VM. Funnel serves its web
 // dashboard at the root of its own server: the page at /tasks, its script
@@ -16,7 +21,7 @@
 // requests, those to /static/ and /v1/ included.
 // None of the site's own files may be among these: ../site.mjs checks.
 const BASE = new URL("./", self.location).pathname; // "/", or "/nf-ga4gh/"
-const FUNNEL = /^\/((tasks|nodes)(\/|$)|service-info$|v1\/|static\/|login\/token$|favicon\.ico$|manifest\.json$)/;
+const FUNNEL = /^\/((tasks|nodes)(\/|$)|service-info$|v1\/|static\/|login(\/token)?$|favicon\.ico$|manifest\.json$)/;
 const ISOLATE = new Set(["document", "iframe", "worker", "sharedworker", "script", "style"]);
 // A path as Funnel knows it: /nf-ga4gh/tasks is its /tasks.
 const funnelPath = (pathname) => (pathname.startsWith(BASE) ? pathname.slice(BASE.length - 1) : pathname);
@@ -35,13 +40,57 @@ self.addEventListener("fetch", (event) => {
   // everything else (the machine's parts, the Alpine image) goes to the site as usual
 });
 
+const PAGES = "nf-ga4gh-page";
+const LAST = "last", HANDED_OVER = "handed-over";
+const isPage = (request) => request.mode === "navigate" && [BASE, `${BASE}index.html`].includes(new URL(request.url).pathname);
+const isScript = (request) => /\/main\.[0-9A-Z]{8}\.js$/.test(new URL(request.url).pathname);
+
+async function fromSite(request) {
+  const pages = await caches.open(PAGES).catch(() => null); // some browsers keep nothing in a private window
+  if (!pages) return { res: await fetch(request) };
+  if (isScript(request)) {
+    const kept = await pages.match(request.url);
+    if (kept) return { res: kept, kept: true };
+    const res = await fetch(request.url);
+    if (res.ok) await pages.put(request.url, res.clone()).catch(() => {});
+    return { res };
+  }
+  if (!isPage(request)) return { res: await fetch(request) };
+  const handed = await pages.match(HANDED_OVER);
+  if (handed) {
+    await pages.delete(HANDED_OVER);
+    await keepPage(pages, handed.clone()).catch(() => {});
+    return { res: handed, kept: true };
+  }
+  const res = await fetch(request).catch((error) => ({ error }));
+  if (res.ok) {
+    await keepPage(pages, res.clone()).catch(() => {});
+    return { res };
+  }
+  const last = !res.error && res.status !== 429 && res.status < 500 ? null : await pages.match(LAST);
+  if (last) return { res: last, kept: true };
+  if (res.error) throw res.error;
+  return { res };
+}
+
+// Keeps a page for when the site can't be reached, and drops the script of the one before.
+async function keepPage(pages, res) {
+  const html = await res.text();
+  const [, script] = /<script [^>]*data-kept[^>]* src="([^"]+)"/.exec(html) ?? [];
+  if (!script) return; // not from site.mjs
+  await pages.put(LAST, new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } }));
+  const { href } = new URL(script, self.location);
+  for (const request of await pages.keys()) if (isScript(request) && request.url !== href) await pages.delete(request);
+}
+
 async function isolate(request) {
-  const res = await fetch(request);
+  const { res, kept } = await fromSite(request);
   if (res.type === "opaque" || res.status === 0) return res;
   const headers = new Headers(res.headers);
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
   headers.set("Cross-Origin-Embedder-Policy", "require-corp");
   headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  headers.set("Server-Timing", kept ? "kept" : "asked"); // for web/stats.js
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 

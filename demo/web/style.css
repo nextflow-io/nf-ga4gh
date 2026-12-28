@@ -309,7 +309,22 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 /* the Examples menu */
 #examples-list { list-style: none; margin: .4rem 0 0; padding: 0; }
 #examples-list li { margin: 0; padding: .75rem 0; border-top: 1px solid var(--line); }
-#examples-list h3 { margin: 0; font: 600 .95rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+#examples-list h4 { margin: 0; font: 600 .95rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+#examples-list .example-group { padding: 1.1rem 0 .45rem; border-top: 0; }
+#examples-list .example-group:first-child { padding-top: .6rem; }
+#examples-list .example-group h3 { margin: 0; font-size: 1rem; }
+.client { margin-left: .5rem; padding: .1rem .5rem; border-radius: 1rem; background: color-mix(in srgb, var(--accent) 14%, transparent); font: 600 .75rem system-ui, sans-serif; vertical-align: .1em; }
+/* Performance and network */
+#stats dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1.2rem; margin: .6rem 0 1.2rem; font-size: .9rem; }
+#stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+#stats dt { color: var(--muted); }
+.stats-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.stats-head h3 { margin: 0; font-size: 1rem; }
+.stats-table { overflow-x: auto; }
+#stats table { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
+#stats :is(th, td) { padding: .3rem .8rem .3rem 0; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
+#stats .refused { color: #cf222e; font-weight: 600; }
+:root:not([data-theme="light"]) #stats .refused { color: #ff7b72; }
 #examples-list p { margin: .15rem 0 0; }
 .example-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .example-buttons .primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }

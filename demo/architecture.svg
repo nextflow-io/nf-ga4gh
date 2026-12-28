@@ -80,7 +80,8 @@
   <g transform="translate(502 130)"><text class="small" x="0" y="0" xml:space="preserve">each file in ~/drs is an object</text></g>
   <g transform="translate(510 165)"><text class="small mono" x="0" y="0" xml:space="preserve">inputs/sequences.fa</text><text class="small mono" x="0" y="19" xml:space="preserve">results/</text></g>
   <g transform="translate(510 203)"><text class="small mono" x="0" y="0" xml:space="preserve">  sequences.gc.tsv</text></g>
-  <g transform="translate(502 314)"><text class="small" x="0" y="0" xml:space="preserve">queues the task and runs it</text></g>
+  <g transform="translate(502 314)"><text class="small" x="0" y="0" xml:space="preserve">or TESK, Poiesis, …</text></g>
+  <g transform="translate(54 232)"><text class="small" x="0" y="0" xml:space="preserve">or Sprocket, py-tes, …</text></g>
   <g transform="translate(502 452)"><text class="small mono" x="0" y="0" xml:space="preserve">awk … &gt; sequences.gc.tsv</text></g>
   <g transform="translate(46 432)"><text class="small mono" x="0" y="0" xml:space="preserve">sequences.fa</text><text class="small" x="0" y="20" xml:space="preserve">staged by Nextflow</text></g>
   <g transform="translate(242 432)"><text class="small mono" x="0" y="0" xml:space="preserve">sequences.gc.tsv</text><text class="small" x="0" y="20" xml:space="preserve">written by the task</text></g>

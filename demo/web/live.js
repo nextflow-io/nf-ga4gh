@@ -160,6 +160,11 @@ const CHAPTER = ["", "Ask", "Get", "Submit", "Run", "Write", "Check", "Publish"]
 const json = (s) => JSON.stringify(s).slice(1, -1);
 const line = (r, i, max) => start(r.script[i] ?? "", max);
 export const TEXTS = {
+  // this is what did run
+  "or Sprocket, py-tes, …": () => "",
+  "or Sprocket,": () => "",
+  "py-tes, …": () => "",
+  "or TESK, Poiesis, …": () => "",
   "run drs.nf": (r) => (r.file ? `run ${cut(r.file, 16)}` : ""),
   "file('drs://localhost:5000/inputs/sequences.fa')": (r) => (r.usesDrs ? `file('drs://localhost:5000/${cut(r.object, 26)}')` : "no drs:// inputs in this run"),
   "asks the server for the object, then for the URL of its file,": (r, max, text) => (r.usesDrs ? text : ""),

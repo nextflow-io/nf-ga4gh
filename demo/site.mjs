@@ -5,7 +5,7 @@
 //   node site.mjs [--out DIR]
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { zstdCompress, zstdDecompressSync, constants as zc } from "node:zlib";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +27,6 @@ async function main() {
     process.exit(1);
   }
   await assemble(site);
-  await bundle(site);
   const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
   // The names have a hash of what is in the files: a browser that has kept some
   // of them from an older machine can't mix them with this one's.
@@ -41,7 +40,11 @@ async function main() {
     if (distroSha256 !== info.distroSha256) throw new Error("demo-1cpu.json is of another disk: run node build.mjs --fallback again");
     info.fallback = { cpus, ...await writeSnapshot(site, join(out, "demo-1cpu.snap.zst"), "demo-1cpu.snap", hash) };
   } else if (info.cpus > 1) console.log("no demo-1cpu.json: the page will need cross-origin isolation (run node build.mjs --fallback first)");
+  // unkernel itself, which the page keeps under this name (getKernel in web/main.js)
+  info.kernel = `unkernel.${hash(await readFile(join(site, "unkernel/unkernel.wasm")))}.wasm`;
+  await rename(join(site, "unkernel/unkernel.wasm"), join(site, info.kernel));
   await writeFile(join(site, "demo.json"), JSON.stringify(info, null, 2) + "\n");
+  await bundle(site);
   console.log(`site in ${site}`);
 }
 
@@ -67,7 +70,7 @@ async function writeSnapshot(site, from, name, hash) {
   // Several parts to a file, one after the other: GitHub Pages limits how many
   // requests a network may make. `at` is where in its file a part starts.
   const snapshotParts = [];
-  const perFile = Math.ceil(frames.length / 4);
+  const perFile = Math.ceil(frames.length / 2);
   for (let i = 0; i < frames.length; i += perFile) {
     const some = frames.slice(i, i + perFile), all = Buffer.concat(some.map(({ zst }) => zst));
     const file = `${name}.${i / perFile}.${hash(all)}.zst`;
@@ -141,25 +144,46 @@ export async function assemble(site) {
 `);
 }
 
-// The page's own code, xterm.js's and unkernel's, each in many files, in a few:
-// GitHub Pages limits how many requests a network may make. preview.mjs doesn't
-// do this, and shows web/ as it is.
-async function bundle(site) {
+// The page in two files: index.html, with its styles, icons and small files in it, and
+// one script. GitHub Pages limits how many requests a network may make. preview.mjs
+// doesn't do this, and shows web/ as it is.
+export async function bundle(site) {
+  const inPage = ["demo.json", "diagram.json", "icons.svg", "unpack.js"]; // and the examples: web/files.js reads them
+  const read = (file) => readFile(join(site, file), "utf8");
   const { metafile } = await build({
-    absWorkingDir: site, entryPoints: ["main.js"], outdir: ".", allowOverwrite: true, metafile: true, logLevel: "warning",
-    bundle: true, splitting: true, format: "esm", target: "esnext", chunkNames: "code-[hash]",
+    absWorkingDir: site, entryPoints: ["main.js"], outdir: ".", metafile: true, logLevel: "warning",
+    bundle: true, format: "esm", target: "esnext", entryNames: "[name].[hash]", // sw.js knows it by this name
     logOverride: { "duplicate-case": "silent" }, // in unkernel
   });
-  // what is in them now
-  const made = new Set(Object.keys(metafile.outputs));
-  for (const file of Object.keys(metafile.inputs)) if (!made.has(file)) await rm(join(site, file));
+  for (const file of Object.keys(metafile.inputs)) await rm(join(site, file));
+  const [script] = Object.keys(metafile.outputs);
+  // the icons are in the page, so an icon there is #icon-sun rather than icons.svg#sun
+  const icons = (code) => code.replaceAll("icons.svg#", "#icon-");
+  await writeFile(join(site, script), icons(await read(script)));
+
   const styles = ["xterm/xterm.css", "style.css"];
-  await writeFile(join(site, "style.css"), (await Promise.all(styles.map((file) => readFile(join(site, file), "utf8")))).join("\n"));
+  const css = (await Promise.all(styles.map(read))).join("\n");
+  await writeFile(join(site, "style.css"), css); // for matrix/, which has the same
   await rm(join(site, styles[0]));
-  const index = join(site, "index.html"), link = `  <link rel="stylesheet" href="${styles[0]}">\n`;
-  const html = await readFile(index, "utf8");
-  if (!html.includes(link)) throw new Error("web/index.html has changed: update bundle() in site.mjs");
-  await writeFile(index, html.replace(link, ""));
+  const examples = (await readdir(join(site, "examples"))).map((file) => `examples/${file}`);
+  const files = Object.fromEntries(await Promise.all([...inPage, ...examples].map(async (file) => [file, await read(file)])));
+  const sprite = files["icons.svg"].replace("<svg ", '<svg id="icons" width="0" height="0" style="position: absolute" aria-hidden="true" ').replaceAll('<symbol id="', '<symbol id="icon-');
+  const favicon = `data:image/svg+xml,${encodeURIComponent(await read("favicon.svg"))}`;
+
+  let html = icons(await read("index.html"));
+  const put = (what, instead) => {
+    if (html.split(what).length !== 2) throw new Error(`web/index.html has changed: update bundle() in site.mjs (${what})`);
+    html = html.replace(what, () => instead);
+  };
+  put(`  <link rel="stylesheet" href="${styles[0]}">\n`, "");
+  put(`<link rel="stylesheet" href="${styles[1]}">`, `<style>\n${css}</style>`);
+  put('href="favicon.svg"', `href="${favicon}"`);
+  put("<body>", `<body>\n${sprite}`);
+  put('<script type="module" src="main.js"></script>', `<script type="application/json" id="files">${JSON.stringify(files).replaceAll("<", "\\u003c")}</script>
+  <script type="module" data-kept src="${script}" onerror="scriptFailed(this)"></script>`);
+  await writeFile(join(site, "index.html"), html);
+  // they are in the page now; demo.json stays, for preview.mjs and to see what is published
+  for (const file of [...inPage.slice(1), "examples"]) await rm(join(site, file), { recursive: true });
 }
 
 // The Diagram tab draws any run on the diagram of drs.nf: what that says of
@@ -197,7 +221,7 @@ async function patchUnkernel(site) {
   // on one line: without their comments
   const [again, disk] = [steady, diskReader].map((f) => String(f).replace(/\/\/ .*$/gm, "").replace(/\s*\n\s*/g, " "));
   await patch("web.mjs", "/*unkernel-worker:web*/", "/*unkernel-worker:web*/{const said=new BroadcastChannel(`nf-ga4gh-disk`);" +
-    `self.fetch=(${disk})((${again})({tries:40,waiting:(limited)=>said.postMessage({limited})}));}`);
+    `self.fetch=(${disk})((${again})({tries:40,waiting:(limited)=>said.postMessage({limited}),seen:(request)=>said.postMessage({request})}));}`);
   // the worker's restoreSnapshotMemory(memory, snapshot memory, end of what the
   // kernel's module put there). The worker is in a string: no " or \ in here.
   const restore = "function ms(e,t,n=e.byteLength){";
@@ -216,7 +240,7 @@ async function writeIcons(site) {
   const tabler = join(mods, "@tabler/icons");
   const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
     "external-link", "download", "player-play", "player-stop", "file-code", "list-details", "layout-dashboard", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "sitemap",
-    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "message-report", "apps", "copy", "check", "share"];
+    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "message-report", "apps", "copy", "check", "share", "brand-python", "settings", "activity"];
   const inner = async (name) => (await readFile(join(tabler, "icons/outline", `${name}.svg`), "utf8"))
     .replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, "").replace(/<\/svg>\s*$/, "").trim();
   // on each symbol: an icon drawn through <use> doesn't inherit from the sprite's root

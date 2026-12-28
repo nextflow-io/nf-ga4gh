@@ -2,6 +2,7 @@
 // for a README, or a GIF for where that can't go. A copy of the diagram, out of
 // sight, is put in the pose of each step and read into nodes, each with where it
 // is and how much it shows at any time; both formats are written from those.
+import { text } from "./files.js";
 import { showDiagram } from "./diagram.js";
 import { part, soft } from "./tour.js";
 
@@ -34,7 +35,7 @@ function styled(el, icons) {
   });
   // an icon is in a file of its own
   for (const use of copy.querySelectorAll("use")) {
-    const symbol = icons.getElementById(use.getAttribute("href").split("#")[1]), svg = use.parentNode;
+    const symbol = icons.getElementById(use.getAttribute("href").split("#")[1].replace(/^icon-/, "")), svg = use.parentNode;
     for (const { name, value } of symbol.attributes) if (name !== "id") svg.setAttribute(name, value);
     svg.setAttribute("color", plain(getComputedStyle(el).stroke));
     use.replaceWith(...[...symbol.childNodes].map((n) => document.importNode(n, true)));
@@ -75,7 +76,7 @@ function words(callout, x0, y0) {
 // The run as nodes: { inner, at(t) } with at's { o, x, y, sx, sy }, or { inner, on(t) }
 // for one that is there or not, or { inner } that stays, in groups that share an at
 async function film(story, { command, state }) {
-  const icons = new DOMParser().parseFromString(await (await fetch("icons.svg")).text(), "image/svg+xml");
+  const icons = new DOMParser().parseFromString(await text("icons.svg"), "image/svg+xml");
   const box = Object.assign(document.createElement("div"), { id: "export" }), player = document.createElement("div");
   box.ariaHidden = "true";
   box.inert = true;

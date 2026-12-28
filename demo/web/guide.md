@@ -5,6 +5,11 @@
 - [Run hello.nf](<run:nextflow run hello.nf> "player-play") Two tasks, sent to a TES server over the GA4GH TES API
 - [Run drs.nf](<run:nextflow run drs.nf> "database") Reads a GA4GH DRS object and publishes a new one
 
+The same TES server takes tasks from other clients too:
+
+- [Run with Sprocket](<run:sprocket run hello.wdl --target hello> "settings") The two tasks of hello.nf, as a WDL workflow
+- [Run with Python](<run:python3 py-tes.py> "brand-python") One task, sent with the py-tes library
+
 Then watch the results in the [TES tasks](#tab/tes), [DRS objects](#tab/drs) and [Diagram](#tab/live) tabs,
 or try [more examples](#button/more-examples).
 

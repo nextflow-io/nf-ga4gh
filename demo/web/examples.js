@@ -1,25 +1,26 @@
 // The examples in the machine's home folder, for the page's Examples menu
 // (setUpExamples in main.js) and for `node run.mjs --examples`, which runs every
 // command here and looks for what it `prints`.
+const NEXTFLOW = "Nextflow, with nf-ga4gh", CLIENTS = "The same server, other TES clients", MORE = "More with Nextflow", SERVER = "Test the server";
 export const EXAMPLES = [
-  { file: "hello.nf", about: "Two tasks, sent to a TES server over the GA4GH TES API.",
+  { file: "hello.nf", group: NEXTFLOW, about: "Two tasks, sent to a TES server over the GA4GH TES API.",
     run: { command: "nextflow run hello.nf", prints: /hello (wasm|linux) from a TES task[^]*hello (wasm|linux) from a TES task/ } },
-  { file: "drs.nf", about: "Reads a GA4GH DRS object and publishes a new one.",
+  { file: "drs.nf", group: NEXTFLOW, about: "Reads a GA4GH DRS object and publishes a new one.",
     run: { command: "nextflow run drs.nf", prints: /published as drs:/ } },
-  { file: "scatter.nf", about: "Splits a DRS object, runs a task for each sequence side by side, and merges the results.",
+  { file: "hello.wdl", group: CLIENTS, client: "Sprocket", about: "The two tasks of hello.nf as a WDL workflow, run by Sprocket.",
+    run: { command: "sprocket run hello.wdl --target hello", prints: /hello wasm from a TES task, sent by Sprocket[^]*hello linux from a TES task, sent by Sprocket/ } },
+  { file: "py-tes.py", group: CLIENTS, client: "Python", about: "A TES task sent with the py-tes library.",
+    run: { command: "python3 py-tes.py", prints: /COMPLETE\s+hello from a TES task, sent with py-tes\s+TGTAATC/ } },
+  { file: "tes.sh", group: CLIENTS, client: "curl", about: "A TES task sent by hand, to see what the API takes and returns.",
+    run: { command: "sh tes.sh", prints: /COMPLETE\s+hello from a TES task, sent with curl/ } },
+  { file: "scatter.nf", group: MORE, about: "Splits a DRS object, runs a task for each sequence side by side, and merges the results.",
     run: { command: "nextflow run scatter.nf", prints: /mixed\s+144/ },
     then: { label: "Resume", about: "nothing has changed, so no task runs again", command: "nextflow run scatter.nf -resume", prints: /Cached process > MERGE/ } },
-  { file: "pipeline.nf", about: "Three steps in a row: make reads, drop the short ones, and report.",
+  { file: "pipeline.nf", group: MORE, about: "Three steps in a row: make reads, drop the short ones, and report.",
     run: { command: "nextflow run pipeline.nf", prints: /of 200 reads kept/ },
     then: { label: "Resume with --min 60", about: "only the last two steps run again", command: "nextflow run pipeline.nf -resume --min 60", prints: /Cached process > READS[^]*of 200 reads kept/ } },
-  { file: "retry.nf", about: "A task that fails on purpose, which Nextflow sends again with more memory.",
+  { file: "retry.nf", group: MORE, about: "A task that fails on purpose, which Nextflow sends again with more memory.",
     run: { command: "nextflow run retry.nf", prints: /worked on attempt 2, with 128 MB/ } },
-  { file: "tes.sh", about: "A TES task without Nextflow: sent with curl.",
-    run: { command: "sh tes.sh", prints: /COMPLETE\s+hello from a TES task, sent with curl/ } },
-  { file: "hello.wdl", about: "The two tasks of hello.nf from another language and engine: WDL, run by Sprocket.",
-    run: { command: "sprocket run hello.wdl --target hello", prints: /hello wasm from a TES task, sent by Sprocket[^]*hello linux from a TES task, sent by Sprocket/ } },
-  { file: "py-tes.py", about: "A TES task from Python, with the py-tes library.",
-    run: { command: "python3 py-tes.py", prints: /COMPLETE\s+hello from a TES task, sent with py-tes\s+TGTAATC/ } },
-  { file: "compliance.sh", about: "GA4GH's own tests for TES servers, run against this one. About a minute.",
+  { file: "compliance.sh", group: SERVER, about: "GA4GH's own tests for TES servers, run against this one. About a minute.",
     run: { command: "sh compliance.sh", prints: /\b(\d+) of \1 tests passed/ } },
 ];
