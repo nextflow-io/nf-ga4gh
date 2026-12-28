@@ -1249,7 +1249,7 @@ function showVersions(info) {
     info.nextflow && ["Nextflow", info.nextflow, `https://github.com/nextflow-io/nextflow/releases/tag/v${info.nextflow}`],
     info.nfGa4gh && ["nf-ga4gh", info.nfGa4gh, info.commit ? info.commit.url.replace("/commit/", "/tree/") : "https://github.com/nextflow-io/nf-ga4gh"],
     info.tes ? [info.tes.name, info.tes.version, info.tes.link]
-      : info.funnel && ["Funnel", info.funnel, `https://github.com/ohsu-comp-bio/funnel/releases/tag/v${info.funnel}`],
+      : info.funnel && ["Funnel", info.funnel, `https://github.com/calypr/funnel/releases/tag/v${info.funnel}`],
     // its builds have a date and a commit after the version
     info.unkernel && ["unkernel", info.unkernel.split("-")[0], `https://www.npmjs.com/package/unkernel/v/${info.unkernel}`],
   ].filter(Boolean);

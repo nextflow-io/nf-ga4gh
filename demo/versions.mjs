@@ -20,7 +20,7 @@ export async function versions(assets) {
     nextflow: nextflowVersion(join(assets, "nextflow.jar")),
     funnel,
     // the TES server, for the page: see web/tes.js
-    tes: { name: "Funnel", version: funnel, link: `https://github.com/ohsu-comp-bio/funnel/releases/tag/v${funnel}`, endpoint: "http://localhost:8000", dashboard: true, tasksRunIn: "nocontainer" },
+    tes: { name: "Funnel", version: funnel, link: `https://github.com/calypr/funnel/releases/tag/v${funnel}`, endpoint: "http://localhost:8000", dashboard: true, tasksRunIn: "nocontainer" },
     nfGa4gh: (await readFile(join(assets, "nf-ga4gh.version"), "utf8")).trim(),
     commit: commit(),
   };
@@ -32,10 +32,9 @@ function nextflowVersion(jar) {
 }
 
 // Go writes the main module's version into the binary as text: "mod <path> <version>".
-// The slim build's patch makes it "v0.11.8+dirty"; the page shows the release.
 async function funnelVersion(bin) {
   const m = /\nmod\t[^\t\n]+\t([^\t\n]+)/.exec((await readFile(bin)).toString("latin1"));
-  return m ? m[1].replace(/^v/, "").replace(/\+dirty$/, "") : null;
+  return m ? m[1].replace(/^v/, "") : null;
 }
 
 // The checkout this build runs from. In GitHub Actions, the repository it runs in.

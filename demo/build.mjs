@@ -253,8 +253,16 @@ rm -f /opt/nextflow/nf.jsa
 # start Funnel again on an empty database, so a visitor sees only their own tasks
 pkill -x funnel; sleep 1
 rm -f /opt/demo/funnel-work-dir/funnel.db
-cd /opt/demo && (setsid funnel server run --config /opt/demo/funnel.yaml > /var/log/funnel.log 2>&1 &)
+# in a cgroup, so that what it read of its program can be let go (below)
+sync && echo 3 > /proc/sys/vm/drop_caches
+echo +memory > /sys/fs/cgroup/cgroup.subtree_control && mkdir /sys/fs/cgroup/funnel
+cd /opt/demo && (sh -c 'echo $$ > /sys/fs/cgroup/funnel/cgroup.procs; exec setsid funnel server run --config /opt/demo/funnel.yaml' > /var/log/funnel.log 2>&1 &)
 for i in $(seq 1 60); do wget -q -O - http://localhost:8000/v1/tasks 2>/dev/null && break; sleep 1; done
+# Funnel's start reads much of its 83 MB program, for its cloud backends, that
+# the demo doesn't need again. What it does need is read from the disk. (It can't
+# free as much as it is asked to, which is an error.)
+echo 64M > /sys/fs/cgroup/funnel/memory.reclaim || true
+wget -q -O /dev/null http://localhost:8000/v1/tasks
 rm -f /tmp/nfwarm.log
 sync && echo 3 > /proc/sys/vm/drop_caches
 # The snapshot holds each 64 KiB block with a page in use, so gather the pages

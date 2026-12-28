@@ -3,15 +3,13 @@
 #
 #   nextflow.jar   Nextflow's self-contained jar (NXF_VER, default 25.10.4)
 #   nf-ga4gh.zip   the nf-ga4gh plugin, built from this checkout
-#   funnel         Funnel for linux/arm64, built from source (FUNNEL_REF) with
-#                  funnel/funnel-slim.patch and the funnel_slim tag: only the
-#                  local backend, boltdb/badger and local/http/ftp storage
+#   funnel         Funnel for linux/arm64, built from its source (FUNNEL_REF)
 #   drs-lite       the demo's DRS server (drs/), for linux/arm64
 #   sprocket       Sprocket for linux/arm64, a WDL engine, from its own image
 #   compliance/    GA4GH's OpenAPI test runner (RUNNER_REF) with its TES tests,
 #                  and the Python packages in compliance/requirements.txt
 #
-# Needs curl, git, Go 1.26+, Java 17+ (for the plugin build) and Python 3 with pip.
+# Needs curl, git, Go 1.27+, Java 17+ (for the plugin build) and Python 3 with pip.
 # A file already in ./assets is kept; delete it to fetch or build it again.
 set -euo pipefail
 
@@ -20,7 +18,7 @@ repo="$(cd "$here/.." && pwd)"
 assets="$here/assets"
 NXF_VER="${NXF_VER:-25.10.4}"
 FUNNEL_REPO="${FUNNEL_REPO:-https://github.com/calypr/funnel}"
-FUNNEL_REF="${FUNNEL_REF:-v0.11.8}"
+FUNNEL_REF="${FUNNEL_REF:-v0.12.3}"
 # the commit that Funnel's own CI uses
 RUNNER_REF="${RUNNER_REF:-bc3eb911e877521409348e0225852d072d4de196}"
 # the layer of ghcr.io/stjude-rust-labs/sprocket:v0.35.0 (arm64) that has the program
@@ -43,13 +41,12 @@ if [ ! -s "$assets/nf-ga4gh.zip" ]; then
 fi
 
 if [ ! -s "$assets/funnel" ]; then
-  echo "== Funnel $FUNNEL_REF, slim, linux/arm64"
+  echo "== Funnel $FUNNEL_REF, linux/arm64"
   src="$(mktemp -d)"
   trap 'rm -rf "$src"' EXIT
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$FUNNEL_REF" "$FUNNEL_REPO" "$src/funnel"
-  git -C "$src/funnel" apply "$here/funnel/funnel-slim.patch"
   (cd "$src/funnel" && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 \
-    go build -tags funnel_slim -trimpath -ldflags "-s -w" -o "$assets/funnel" .)
+    go build -trimpath -ldflags "-s -w" -o "$assets/funnel" .)
 fi
 
 if [ ! -s "$assets/drs-lite" ]; then

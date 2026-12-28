@@ -2,7 +2,7 @@
 
 A demo of nf-ga4gh that runs entirely in a browser tab: a Linux machine in
 WebAssembly ([unkernel](https://github.com/pithings/unkernel)) with Nextflow,
-the nf-ga4gh plugin and [Funnel](https://github.com/ohsu-comp-bio/funnel)
+the nf-ga4gh plugin and [Funnel](https://github.com/calypr/funnel)
 as the TES server. Nextflow sends each task to Funnel over the TES API, and
 Funnel runs it on the same machine. A small DRS server, `drs-lite`, serves
 files on the machine as GA4GH DRS objects, for `drs.nf` to read and publish
@@ -39,7 +39,7 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 
 | File | What it is |
 | --- | --- |
-| `fetch-assets.sh` | Gathers the inputs into `assets/`: Nextflow's jar, the nf-ga4gh plugin (built from this checkout), and a slim Funnel for linux/arm64 |
+| `fetch-assets.sh` | Gathers the inputs into `assets/`: Nextflow's jar, the nf-ga4gh plugin (built from this checkout), and Funnel for linux/arm64 |
 | `build.mjs` | Builds the machine in unkernel, warms it up and saves `out/root.erofs` (its disk), `out/demo.snap.zst` and `out/demo.json` |
 | `versions.mjs` | Reads the Nextflow, Funnel and nf-ga4gh versions from `assets/`, and the commit being built, for the page's About dialog (`node versions.mjs` prints them) |
 | `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`), or with `--examples`, all of the examples |
@@ -64,7 +64,6 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `prompt.sh` | The shell's prompt, in the look of Oh My Zsh's robbyrussell theme, and a `cat` that colours files with [bat](https://github.com/sharkdp/bat) |
 | `nocontainer` | A stand-in for `docker` that Funnel uses to run each task |
 | `funnel/funnel.yaml` | Funnel's config for the demo |
-| `funnel/funnel-slim.patch` | A patch to Funnel v0.11.8 that adds a `funnel_slim` build tag and fixes the output it records |
 
 ## Changing the page
 
@@ -83,7 +82,7 @@ machine itself, such as an example's code, changes only with a build:
 
 ## Building and trying it
 
-You need Node 24.20 or newer, curl, git, Go 1.26 or newer, and Java 17 or
+You need Node 24.20 or newer, curl, git, Go 1.27 or newer, and Java 17 or
 newer to run Gradle. The plugin itself compiles with a Java 21 toolchain:
 Gradle looks for an installed JDK 21 (on macOS, `brew install --cask
 temurin@21`) and fails with "Cannot find a Java installation … matching
@@ -245,16 +244,12 @@ The build trims each part of the machine:
   `NXF_PLUGINS_DIR`); without those, Nextflow refuses to load plugins. It
   runs Nextflow offline, with a CDS archive that its first run writes. The
   jar is stored uncompressed (see below).
-- **Funnel.** The `funnel_slim` build tag from `funnel/funnel-slim.patch`
-  leaves out the cloud and HPC backends (AWS, Google Cloud, Kubernetes,
-  Slurm and the others), the external databases, and Kafka and Pub/Sub.
-  What remains is the local backend, BoltDB and Badger, and local, HTTP and
-  FTP storage. The binary is 23 MB, against 152 MB for the v0.11.8
-  release. The patch also has Funnel copy a task's output before it keeps it:
-  without that, a line was now and then recorded as a second copy of the
-  next one. Without the tag, Funnel otherwise builds and behaves as before. With the
-  slim Funnel, nf-ga4gh's TES conformance suite (`tests/tes-conformance`)
-  passes in full.
+- **Funnel.** The release's source, built without debugging symbols (83 MB).
+  Starting it reads half of that, mostly for the cloud and HPC backends, which
+  the demo doesn't use. So before the snapshot is taken, the build has the kernel
+  let go of what Funnel read (`memory.reclaim` of its cgroup), and what is needed
+  again comes from the disk. The snapshot is 5 MiB bigger than with a Funnel
+  without those backends, which took a patch of our own.
 - **System.** `bash` is added to Alpine, because Nextflow's task scripts
   need it, and `curl`, `jq` and `tmux` for visitors (2.4 MiB of the
   download). BusyBox's `unshare` and `mount` are enough for `nocontainer`.
