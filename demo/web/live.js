@@ -57,6 +57,11 @@ export function readLog(text, year = new Date().getUTCFullYear()) {
 }
 
 const folderOf = (task) => task.inputs?.find((f) => base(f.url) === ".command.run")?.url.replace(/\/[^/]*$/, "") ?? "";
+// nf-ga4gh sends its files as file:// URLs, and once sent paths, which are what Nextflow's log has
+const withPaths = (task) => {
+  const paths = (files) => files?.map((f) => ({ ...f, url: f.url?.replace(/^file:\/\//, "") }));
+  return { ...task, inputs: paths(task.inputs), outputs: paths(task.outputs), logs: task.logs?.map((log) => ({ ...log, outputs: paths(log.outputs) })) };
+};
 const visible = (files = []) => files.filter((f) => !base(f.path).startsWith("."));
 
 // What happened in the run, in order: { id, at, step, text, ... }. Null before any run.
@@ -435,10 +440,11 @@ export function setUpLive(box, type, shown) {
       waiting = "";
       draw();
     },
-    async update(tasks, nowObjects, read) {
+    async update(sent, nowObjects, read) {
       if (reading) return;
       reading = true;
       try {
+        const tasks = sent.map(withPaths);
         const folders = tasks.map(folderOf).filter((f) => f && !scripts.has(f)).slice(0, 20);
         const known = runs.filter((r) => r.run.end).map((r) => r.log);
         const parts = (await read(command(folders, known))).split(/^@@ /m);
