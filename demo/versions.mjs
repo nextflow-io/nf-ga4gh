@@ -15,9 +15,12 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 
 export async function versions(assets) {
+  const funnel = await funnelVersion(join(assets, "funnel"));
   return {
     nextflow: nextflowVersion(join(assets, "nextflow.jar")),
-    funnel: await funnelVersion(join(assets, "funnel")),
+    funnel,
+    // the TES server, for the page: see web/tes.js
+    tes: { name: "Funnel", version: funnel, link: `https://github.com/ohsu-comp-bio/funnel/releases/tag/v${funnel}`, endpoint: "http://localhost:8000", dashboard: true, tasksRunIn: "nocontainer" },
     nfGa4gh: (await readFile(join(assets, "nf-ga4gh.version"), "utf8")).trim(),
     commit: commit(),
   };

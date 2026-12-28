@@ -2,13 +2,15 @@
 
 ## Start here
 
-- [Run hello.nf](<run:nextflow run hello.nf> "player-play") Two tasks, sent to Funnel over the GA4GH TES API
+- [Run hello.nf](<run:nextflow run hello.nf> "player-play") Two tasks, sent to a TES server over the GA4GH TES API
 - [Run drs.nf](<run:nextflow run drs.nf> "database") Reads a GA4GH DRS object and publishes a new one
 
 Then watch the results in the [TES tasks](#tab/tes), [DRS objects](#tab/drs) and [Diagram](#tab/live) tabs,
 or try [more examples](#button/more-examples).
 
 Choosing a TES server of your own? See [which one fits your data and your compute](matrix/).
+
+Arranged it the way you like? [Copy a link to it](#button/share-this), to share or to keep.
 
 > [!IMPORTANT]
 > **Don't enter real passwords, keys or tokens.** The demo doesn't need any, and they could end up

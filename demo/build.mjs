@@ -45,7 +45,7 @@ const cpus = Number(args.cpus);
 const memoryMiB = Number(args.memory);
 const assets = resolve(args.assets);
 const out = resolve(args.out);
-const missing = ["nextflow.jar", "nf-ga4gh.zip", "nf-ga4gh.version", "funnel", "drs-lite", "compliance"].filter((f) => !existsSync(join(assets, f)));
+const missing = ["nextflow.jar", "nf-ga4gh.zip", "nf-ga4gh.version", "funnel", "drs-lite", "sprocket", "compliance"].filter((f) => !existsSync(join(assets, f)));
 if (missing.length) {
   console.error(`Missing from ${assets}: ${missing.join(", ")}. Run ./fetch-assets.sh first (and check that it finished).`);
   process.exit(1);
@@ -127,8 +127,8 @@ const haveBase = existsSync(base) && existsSync(baseKeyFile) && (await readFile(
 
 // Everything the guest needs, in one folder mounted at /host while building.
 const stage = await mkdtemp(join(tmpdir(), "nf-ga4gh-demo-"));
-for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel", "drs-lite"]) await copyFile(join(assets, f), join(stage, f));
-for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.sh", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "funnel/funnel.yaml",
+for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel", "drs-lite", "sprocket"]) await copyFile(join(assets, f), join(stage, f));
+for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.sh", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "sprocket.toml", "funnel/funnel.yaml",
   "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server"])
   await copyFile(join(here, f), join(stage, f.split("/").pop()));
 await cp(join(here, "examples"), join(stage, "examples"), { recursive: true });
@@ -179,7 +179,7 @@ else {
 await sh("install", `
 mkdir -p /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} /opt/demo
 install -m 755 /host/nextflow-slim /usr/local/bin/nextflow
-install -m 755 /host/funnel /host/drs-lite /host/nocontainer /host/nfwarm-server /usr/local/bin/
+install -m 755 /host/funnel /host/drs-lite /host/sprocket /host/nocontainer /host/nfwarm-server /usr/local/bin/
 cp /host/client.sh /opt/nextflow/nfwarm-client.sh
 cp /host/nextflow-java-args /opt/nextflow/java-args
 cp /host/funnel.yaml /opt/demo/
@@ -195,10 +195,14 @@ install -o user -g user -m 644 /host/hello.nf /host/drs.nf /host/examples/* /hom
 # drs-lite serves the files under ~/drs: an input to start with, and
 # whatever drs.nf publishes to ~/drs/results
 install -d -o user -g user /home/user/drs /home/user/drs/inputs /home/user/drs/results
+install -d -o user -g user /home/user/.config /home/user/.config/sprocket /home/user/.cache /home/user/.cache/sprocket-tes
+install -o user -g user -m 644 /host/sprocket.toml /home/user/.config/sprocket/
 install -o user -g user -m 644 /host/sequences.fa /home/user/drs/inputs/
 # The compliance tests (compliance.sh), with Python's compiled files made here,
 # where the machine's own Python is. The runner writes a page of its report in web/.
 cp -r /host/compliance /opt/compliance
+# its packages, and py-tes among them, for any script (py-tes.py)
+echo /opt/compliance/lib > "$(python3 -c 'import site; print(site.getsitepackages()[0])')/demo.pth"
 python3 -m compileall -q --invalidation-mode unchecked-hash -j 0 /opt/compliance
 chown -R user:user /opt/compliance/compliance_suite/web
 du -sh /opt/compliance /usr/local/bin/funnel /usr/local/bin/drs-lite /opt/nextflow/home/plugins`);

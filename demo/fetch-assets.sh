@@ -7,6 +7,7 @@
 #                  funnel/funnel-slim.patch and the funnel_slim tag: only the
 #                  local backend, boltdb/badger and local/http/ftp storage
 #   drs-lite       the demo's DRS server (drs/), for linux/arm64
+#   sprocket       Sprocket for linux/arm64, a WDL engine, from its own image
 #   compliance/    GA4GH's OpenAPI test runner (RUNNER_REF) with its TES tests,
 #                  and the Python packages in compliance/requirements.txt
 #
@@ -22,6 +23,8 @@ FUNNEL_REPO="${FUNNEL_REPO:-https://github.com/calypr/funnel}"
 FUNNEL_REF="${FUNNEL_REF:-v0.11.8}"
 # the commit that Funnel's own CI uses
 RUNNER_REF="${RUNNER_REF:-bc3eb911e877521409348e0225852d072d4de196}"
+# the layer of ghcr.io/stjude-rust-labs/sprocket:v0.35.0 (arm64) that has the program
+SPROCKET_LAYER="${SPROCKET_LAYER:-45fb8f1f75df2d9f7e6034e71c68296c4a9d244b47a864de409ef06e026ceee8}"
 mkdir -p "$assets"
 
 if [ ! -s "$assets/nextflow.jar" ]; then
@@ -53,6 +56,21 @@ if [ ! -s "$assets/drs-lite" ]; then
   echo "== drs-lite, linux/arm64"
   (cd "$here/drs" && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 \
     go build -trimpath -ldflags "-s -w" -o "$assets/drs-lite" .)
+fi
+
+if [ ! -s "$assets/sprocket" ]; then
+  echo "== Sprocket, linux/arm64"
+  image=stjude-rust-labs/sprocket
+  token="$(curl -fsSL "https://ghcr.io/token?scope=repository:$image:pull" | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')"
+  curl -fsSL -H "Authorization: Bearer $token" -o "$assets/sprocket.tgz" "https://ghcr.io/v2/$image/blobs/sha256:$SPROCKET_LAYER"
+  python3 - "$assets/sprocket.tgz" "$SPROCKET_LAYER" <<'PY'
+import hashlib, sys
+if hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() != sys.argv[2]: sys.exit("Sprocket's download is not the one expected")
+PY
+  tar -xzOf "$assets/sprocket.tgz" opt/sprocket/bin/sprocket > "$assets/sprocket.part"
+  chmod 755 "$assets/sprocket.part"
+  mv "$assets/sprocket.part" "$assets/sprocket"
+  rm "$assets/sprocket.tgz"
 fi
 
 if [ ! -d "$assets/compliance" ]; then

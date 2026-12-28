@@ -3,17 +3,19 @@
 // parts are lit and the rest fade; a timeline under the diagram plays, pauses
 // and goes back and forth. One clock moves all of it.
 // The Diagram tab plays other runs with it, as they happen (live.js).
+import { tes } from "./tes.js";
+
 export const name = (color) => (text) => `<b class="${color}">${text}</b>`;
 const [G, B, A] = [name("green"), name("blue"), name("amber")];
 // also: what else has a part in it
 const LEGS = [
   { step: 1, color: "green", icon: "search", label: "sequences.fa?", between: ["drs-client", "drs"], say: `The ${G("DRS client")} asks ${G("drs-lite")} for the input object.` },
   { step: 2, color: "green", icon: "file-text", label: "sequences.fa", between: ["drs-client", "drs"], also: ["work", "files"], say: `${G("drs-lite")} sends the file, and Nextflow stages it for the task.` },
-  { step: 3, color: "blue", icon: "clipboard-list", label: "GC_CONTENT", between: ["tes-client", "tes"], say: `The ${B("TES client")} posts the task to ${B("Funnel")}.` },
-  { step: 4, color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], say: `${B("Funnel")} runs ${B("GC_CONTENT")}, which reads sequences.fa.` },
+  { step: 3, color: "blue", icon: "clipboard-list", label: "GC_CONTENT", between: ["tes-client", "tes"], get say() { return `The ${B("TES client")} posts the task to ${B(tes.name)}.`; } },
+  { step: 4, color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], get say() { return `${B(tes.name)} runs ${B("GC_CONTENT")}, which reads sequences.fa.`; } },
   { step: 5, color: "blue", icon: "file-plus", label: "write", between: ["task", "work"], say: `${B("GC_CONTENT")} writes sequences.gc.tsv to the ${A("work directory")}.` },
-  { step: 6, color: "blue", icon: "help", label: "done?", between: ["tes-client", "tes"], say: `The ${B("TES client")} asks ${B("Funnel")} if the task is done.` },
-  { step: 6, color: "blue", icon: "circle-check", label: "COMPLETE", answer: true, between: ["tes-client", "tes"], say: `${B("Funnel")} answers: COMPLETE.` },
+  { step: 6, color: "blue", icon: "help", label: "done?", between: ["tes-client", "tes"], get say() { return `The ${B("TES client")} asks ${B(tes.name)} if the task is done.`; } },
+  { step: 6, color: "blue", icon: "circle-check", label: "COMPLETE", answer: true, between: ["tes-client", "tes"], get say() { return `${B(tes.name)} answers: COMPLETE.`; } },
   { step: 7, color: "amber", icon: "upload", label: "sequences.gc.tsv", between: ["nextflow", "drs"], also: ["work", "files"], say: `${A("Nextflow")} publishes the result, a new object in ${G("drs-lite")}.` },
 ];
 const CHAPTERS = [["Ask", 0, 1], ["Get", 1, 1], ["Submit", 2, 1], ["Run", 3, 1], ["Write", 4, 1], ["Check", 5, 2], ["Publish", 7, 1]]; // name, first leg, how many

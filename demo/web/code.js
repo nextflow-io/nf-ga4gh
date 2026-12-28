@@ -1,5 +1,5 @@
 // The examples' code, coloured as GitHub does it: just enough of Nextflow's
-// language and of sh's for the files in examples/.
+// language, WDL, Python and sh for the files in examples/.
 const STRINGS = String.raw`"""[^]*?"""|'''[^]*?'''|"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'`;
 const LANGUAGES = {
   nf: {
@@ -9,6 +9,21 @@ const LANGUAGES = {
     constant: String.raw`\b(?:input|output|script|shell|exec|when|stub|take|main|emit)(?=:)|\b\d[\d.]*(?:MB|GB)?\b`,
     variable: String.raw`\b(?:params|task|it)\b`,
     function: String.raw`\b[A-Z][A-Z\d_]+\b|\b\w+(?=\()`,
+  },
+  wdl: {
+    comment: String.raw`#.*`,
+    string: STRINGS,
+    keyword: String.raw`\b(?:version|task|workflow|input|output|command|requirements|runtime|scatter|call|in|if|then|else|import|as)\b`,
+    constant: String.raw`\b(?:String|Int|Float|Boolean|File|Array|Map|Pair|Object)\b|\b\d[\d.]*\b|\b(?:true|false)\b`,
+    variable: String.raw`~\{[^}]*\}`,
+    function: String.raw`\b\w+(?=\()`,
+  },
+  py: {
+    comment: String.raw`#.*`,
+    string: STRINGS,
+    keyword: String.raw`\b(?:import|from|as|def|return|if|else|elif|for|in|while|not|and|or|with|None|True|False)\b`,
+    constant: String.raw`\b\d[\d.]*\b`,
+    function: String.raw`\b\w+(?=\()`,
   },
   sh: {
     comment: String.raw`^[ \t]*#.*`,

@@ -1,0 +1,13 @@
+# Sprocket sends its tasks to the machine's TES server. They share the machine's
+# disk, so the files that go between them stay on it.
+[run]
+backend = "tes"
+
+[run.backends.tes]
+type = "tes"
+service = "http://localhost:8000/v1"
+insecure = true  # http
+interval = 1     # seconds between questions about a task; 30 if not set
+inputs = "file:///home/user/.cache/sprocket-tes/inputs/"
+outputs = "file:///home/user/.cache/sprocket-tes/outputs/"
+cgroup_usage = false  # tasks here have no cgroup of their own

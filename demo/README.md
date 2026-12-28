@@ -46,22 +46,25 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
 | `preview.mjs` | Shows the page as you edit it, with the published site's machine instead of one you build |
 | `web/guide.md`, `guide.mjs` | The words of the guide that opens with the page, and what turns them into HTML |
+| `web/tes.js`, `web/tasks.js` | Which TES server the machine has (from `demo.json`, which `build.mjs` writes), and the list of its tasks, for any server |
+| `web/share.js` | Links to the page as it is set up: reads them, and makes them |
 | `pictures.mjs` | Draws the icon, and the pictures that links to the pages show, into `web/` |
 | `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
 | `web/matrix/` | A page of its own, `matrix/` on the site: which TES servers work with which storage, compute and databases. Its data is in `matrix.js`, read by hand from each project's code |
 | `hello.nf`, `tes.config` | The demo workflow, and the TES and DRS settings in the machine's Nextflow config |
+| `examples/hello.wdl`, `sprocket.toml` | The same workflow in WDL, and the settings with which [Sprocket](https://sprocket.bio) sends it to the TES server |
 | `drs.nf`, `drs/` | The DRS workflow; `drs-lite`, the demo's DRS server (Go, standard library only; see [`drs/README.md`](drs/README.md) to run it on its own); and its first object, `drs/inputs/sequences.fa` |
-| `examples/` | More to run: `scatter.nf`, `pipeline.nf`, `retry.nf`, `tes.sh`, which sends a TES task with `curl`, and `compliance.sh`, which runs GA4GH's [OpenAPI test runner](https://github.com/ga4gh/openapi-test-runner) against Funnel. The page's menu of them is in `web/examples.js` |
-| `compliance/requirements.txt` | The Python packages of the OpenAPI test runner, at fixed versions |
+| `examples/` | More to run: `scatter.nf`, `pipeline.nf`, `retry.nf`, `tes.sh`, which sends a TES task with `curl`, `py-tes.py`, which does it from Python with [py-tes](https://github.com/ohsu-comp-bio/py-tes), and `compliance.sh`, which runs GA4GH's [OpenAPI test runner](https://github.com/ga4gh/openapi-test-runner) against Funnel. The page's menu of them is in `web/examples.js` |
+| `compliance/requirements.txt` | The Python packages of the OpenAPI test runner, and py-tes, at fixed versions |
 | `nextflow-slim` | Starts Nextflow straight from its jar (see below) |
 | `nextflow-java-args` | The `--add-opens` flags that Nextflow's own launcher gives Java |
 | `nfwarm/` | The warm Nextflow JVM kept in the snapshot: `Server.java`, the script that starts it, and the client that `nextflow run` uses |
 | `prompt.sh` | The shell's prompt, in the look of Oh My Zsh's robbyrussell theme, and a `cat` that colours files with [bat](https://github.com/sharkdp/bat) |
 | `nocontainer` | A stand-in for `docker` that Funnel uses to run each task |
 | `funnel/funnel.yaml` | Funnel's config for the demo |
-| `funnel/funnel-slim.patch` | A patch to Funnel v0.11.8 that adds a `funnel_slim` build tag |
+| `funnel/funnel-slim.patch` | A patch to Funnel v0.11.8 that adds a `funnel_slim` build tag and fixes the output it records |
 
 ## Changing the page
 
@@ -112,8 +115,8 @@ over a pill that rises into place, fills up and goes back down. Then:
   print in `web/examples.js`. `node run.mjs --examples` then checks it too, as
   `demo.yml` does before it publishes anything. A new file needs a new machine
   (`node build.mjs`).
-- The panel beside the terminal has three tabs: **TES tasks** (Funnel's
-  dashboard), **DRS objects** (what `drs-lite` serves, with a count) and
+- The panel beside the terminal has three tabs: **TES tasks** (a list
+  from the TES API, or Funnel's dashboard), **DRS objects** (what `drs-lite` serves, with a count) and
   **Diagram**: the last `nextflow run`, of any workflow (or one of the nine before it, from
   a list, as Nextflow keeps their logs), played as it goes on
   the guide's diagram and timeline, with its own names, tasks, files and DRS
@@ -138,15 +141,22 @@ over a pill that rises into place, fills up and goes back down. Then:
   Funnel and the files stay as they are. If shells keep ending as they
   start, the page stops and waits for Enter.
 - The A− and A+ buttons change the terminal's text size, from 15 px to
-  start with, 14 on phones (8 to 28; `?font=18` sets it from the URL).
+  start with, 14 on phones (8 to 28).
 - The sun and moon button switches between the light theme (the default),
   after the Seqera site (its colours and shapes, but no logos and no web
-  fonts), and a dark one. `?theme=dark` (or `light`) picks one from the URL.
+  fonts), and a dark one.
 - The panel button, or the panel's own ×, hides the dashboard and gives the
   terminal the whole window. Drag the line between them (or focus it and use
   the arrow keys) to resize the panel; double-click it to reset.
 - Links in the terminal open in a new tab, and the dashboard has a button to
   open it in a tab of its own.
+
+- **Copy a link to this view**, the button among the others and a link in the guide,
+  copies a link to the page as it is set up (`web/share.js`): `?tab=live`, `drs` or
+  `tes`, `tasks=list`, `panel=hidden` or its part of the width in percent,
+  `theme=dark` and `font=18`. Add `run=` with the file of one of the examples, and it
+  runs once the machine has started. The link has only what differs from a first visit. It counts for
+  the visit it opens, and what is changed after that is remembered as ever.
 
 The page remembers the text size, the theme, the panel's width and whether
 it is hidden.
@@ -240,7 +250,9 @@ The build trims each part of the machine:
   Slurm and the others), the external databases, and Kafka and Pub/Sub.
   What remains is the local backend, BoltDB and Badger, and local, HTTP and
   FTP storage. The binary is 23 MB, against 152 MB for the v0.11.8
-  release. Without the tag, Funnel builds and behaves as before. With the
+  release. The patch also has Funnel copy a task's output before it keeps it:
+  without that, a line was now and then recorded as a second copy of the
+  next one. Without the tag, Funnel otherwise builds and behaves as before. With the
   slim Funnel, nf-ga4gh's TES conformance suite (`tests/tes-conformance`)
   passes in full.
 - **System.** `bash` is added to Alpine, because Nextflow's task scripts
