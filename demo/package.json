@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@tabler/icons": "3.60.0",
+    "esbuild": "0.28.2",
     "marked": "18.4.4"
   }
 }

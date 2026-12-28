@@ -23,6 +23,7 @@ await mkdir(machine, { recursive: true });
 const res = await fetch(live + INFO).catch((err) => { throw new Error(`can't reach ${live}: ${err.cause?.message ?? err.message}`); });
 if (!res.ok) throw new Error(`${live}${INFO}: ${res.status} ${res.statusText}`);
 const info = await res.json();
+for (const part of [...info.snapshotParts, ...info.fallback?.snapshotParts ?? []]) part.at ??= 0; // a machine published when each had a file of its own
 await writeFile(join(site, INFO), JSON.stringify(info));
 const { version } = JSON.parse(await readFile(join(here, "node_modules/unkernel/package.json"), "utf8"));
 if (info.unkernel && info.unkernel !== version) console.warn(`The published machine is for unkernel ${info.unkernel}, and this is ${version}: it may not start.`);

@@ -26,10 +26,11 @@ const focusTerminal = () => touch.matches || term?.focus();
 // and the animation over it comes together. Screen readers get the stage, not
 // each change of the detail.
 let loading = null; // the animation, until the machine has started
+let retryAt = 0; // when to ask GitHub again, after it refused a download
 function status(stage, detail = "") {
   $("error").hidden = true;
   showToast();
-  if (pending) [stage, detail] = [`Up next: ${pending}`, ""];
+  if (pending && retryAt < Date.now()) [stage, detail] = [`Up next: ${pending}`, ""];
   const [first, second] = $("toast-text").children;
   if (first.textContent !== stage) first.textContent = stage;
   second.textContent = detail;
@@ -83,6 +84,7 @@ const covered = () => ["about", "examples"].some((id) => $(id).open);
 // it says the rest, and after that only if the server wants fewer requests.
 function waiting(limited) {
   const starting = $("terminal").classList.contains("waiting");
+  if (limited) retryAt = Date.now() + limited * 1000;
   if (starting) status(limited ? "GitHub limits downloads." : "Waiting for the network…", limited ? `Again in ${limited} s` : "");
   else if (limited) toast(`GitHub limits downloads from your network for now. Trying again in ${limited} seconds.`, Math.min(limited, 10));
 }
@@ -91,9 +93,9 @@ const fetchSteadily = steady({ waiting });
 if (globalThis.BroadcastChannel) new BroadcastChannel("nf-ga4gh-disk").onmessage = ({ data }) => waiting(data.limited);
 
 // Fetches a file of the site and reads it.
-async function get(file, read) {
+async function get(file, read, init) {
   try {
-    const res = await fetchSteadily(file);
+    const res = await fetchSteadily(file, init);
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     return await read(res);
   } catch (err) {
@@ -139,8 +141,8 @@ function snapshotFrom(parts) {
 // its service worker. `run` resolves to the decompressed bytes, and rejects if
 // the worker failed, even before it was given anything to do.
 async function startUnzstd(count) {
-  const code = await Promise.all(["fzstd.mjs", "unzstd.js"].map((file) => get(file, (res) => res.text())));
-  const url = URL.createObjectURL(new Blob([code.join("\n")], { type: "text/javascript" }));
+  const code = await get("unpack.js", (res) => res.text()); // fzstd and unzstd.js (site.mjs)
+  const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
   return Array.from({ length: count }, () => {
     const worker = new Worker(url, { type: "module" });
     const failed = new Promise((_, reject) => {
@@ -157,8 +159,8 @@ async function startUnzstd(count) {
   });
 }
 
-// Download the snapshot's parts, a few at a time, and decompress each one in a
-// worker as soon as it arrives. Returns the snapshot, for createKernel.
+// Download the snapshot's parts, which are several to a file, and decompress each
+// one in a worker as soon as it arrives. Returns the snapshot, for createKernel.
 //
 // The browser keeps the parts, compressed, so that the next visit needn't
 // download them. Their names have a hash of what is in them, so a part that is
@@ -166,10 +168,11 @@ async function startUnzstd(count) {
 // browser won't keep them (it is full, or the window is private), the page
 // downloads them each time.
 const KEPT = "machine";
+const keptAs = ({ file, at }) => `${file}?at=${at}`;
 async function openKept(parts) {
   try {
     const kept = await caches.open(KEPT);
-    const names = new Set(parts.map((part) => new URL(part.file, location.href).href));
+    const names = new Set(parts.map((part) => new URL(keptAs(part), location.href).href));
     for (const request of await kept.keys()) if (!names.has(request.url)) await kept.delete(request);
     return kept;
   } catch {
@@ -186,37 +189,58 @@ async function download(parts, { compressedBytes }) {
   let unpacked = 0;
   let over = false; // done or failed: what is still downloading says no more
   let next = 0;
+  let heard = Date.now(); // when the last bytes came
   const show = () => {
     if (over) return;
     // starting it is the last tenth
     progress(0.8 * got / compressedBytes + 0.1 * unpacked / parts.length);
+    const far = `${mib(got)} of ${mib(compressedBytes)} MiB`, wait = Math.ceil((retryAt - Date.now()) / 1000);
     if (got === compressedBytes) status("Unpacking the machine…");
-    else if (fetched) status("Downloading the machine…", `${mib(got)} of ${mib(compressedBytes)} MiB`);
+    else if (wait > 0) status("GitHub limits downloads.", `${far}. Again in ${wait} s`);
+    else if (fetched && Date.now() - heard > 5000) status("Waiting for the network…", far);
+    else if (fetched) status("Downloading the machine…", far);
     else status("Loading the machine…");
   };
   const keptPart = async (part) => {
-    const bytes = await kept?.match(part.file).then((res) => res?.arrayBuffer()).catch(() => null);
+    const bytes = await kept?.match(keptAs(part)).then((res) => res?.arrayBuffer()).catch(() => null);
     if (bytes?.byteLength !== part.size) return null;
     got += part.size;
     show();
     return new Uint8Array(bytes);
   };
-  const fetchPart = (part) => get(part.file, async (res) => {
+  // Fetches parts of one file, the first of `wanted` to the last, and passes each on
+  const fetchParts = (wanted, each) => {
+    const from = wanted[0].at, last = wanted.at(-1), to = last.at + last.size;
+    const whole = !from && last === parts.findLast((part) => part.file === last.file);
     fetched = true;
-    const bytes = new Uint8Array(part.size);
-    let at = 0;
-    for (const reader = res.body.getReader(); ;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes.set(value, at);
-      at += value.byteLength;
-      got += value.byteLength;
-      show();
-    }
-    if (at !== part.size) throw new Error(`got ${at} of ${part.size} bytes`);
-    await kept?.put(part.file, new Response(bytes)).catch(() => {});
-    return bytes;
-  });
+    return get(last.file, async (res) => {
+      let at = res.status === 206 ? from : 0; // in the file
+      let i = 0, bytes = new Uint8Array(wanted[0].size);
+      for (const reader = res.body.getReader(); i < wanted.length;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        for (let read = 0; read < value.length && i < wanted.length;) {
+          const part = wanted[i], into = at + read - part.at;
+          if (into < 0) { // before it: a part that is kept
+            read += Math.min(-into, value.length - read);
+            continue;
+          }
+          const some = value.subarray(read, read + part.size - into);
+          bytes.set(some, into);
+          read += some.length;
+          got += some.length;
+          if (into + some.length < part.size) continue;
+          kept?.put(keptAs(part), new Response(bytes)).catch(() => {}); // a copy; not worth waiting for
+          each(part, bytes);
+          if (++i < wanted.length) bytes = new Uint8Array(wanted[i].size);
+        }
+        at += value.length;
+        heard = Date.now();
+        show();
+      }
+      if (i < wanted.length) throw new Error(`got ${at} of ${to} bytes`);
+    }, whole ? {} : { headers: { range: `bytes=${from}-${to - 1}` } });
+  };
   // Each worker decompresses one part at a time, in the order they arrive.
   const queues = workers.map(() => Promise.resolve());
   let turn = 0;
@@ -229,18 +253,27 @@ async function download(parts, { compressedBytes }) {
     });
     return queues[i];
   };
-  // Four parts download at once; each is decompressed while the next ones download.
+  // Four files at once: the parts that were kept, then the others
+  const files = [...Map.groupBy(parts, (part) => part.file).values()];
   const lane = async () => {
     const decoded = [];
-    while (next < parts.length) {
-      const part = parts[next++];
-      decoded.push(unzstd(part, (await keptPart(part)) ?? (await fetchPart(part))));
+    while (next < files.length) {
+      const missing = [];
+      for (const part of files[next++]) {
+        const bytes = await keptPart(part);
+        if (bytes) decoded.push(unzstd(part, bytes));
+        else missing.push(part);
+      }
+      if (missing.length) await fetchParts(missing, (part, bytes) => decoded.push(unzstd(part, bytes)));
     }
     await Promise.all(decoded);
   };
+  // while nothing arrives, too: one file may wait after the others are done
+  const clock = setInterval(show, 1000);
   try {
     await Promise.all([lane(), lane(), lane(), lane()]);
   } finally {
+    clearInterval(clock);
     over = true;
     workers.forEach((w) => w.stop());
   }
