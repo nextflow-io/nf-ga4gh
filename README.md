@@ -118,7 +118,7 @@ tes {
 TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin sends them as they are, and declares one TES output for each alternative of a brace group, for example `*.bam` and `*.bai` for `*.{bam,bai}`. In a wildcard path, it sends an escaped `*`, `?`, `[` or `\` as a bracket expression (`[*]`, `[?]`, `[[]`, `[\\]`), because servers handle backslash escapes differently. Three things can differ from other executors:
 
 - `**` isn't supported by TES. The plugin sends it unchanged and logs a warning: how many directory levels it matches depends on the server, so files in subdirectories may be missing.
-- Some servers only support part of the wildcards. Funnel v0.11.8 only expands paths that contain `*`, so it takes `[ab].txt` and `a?.txt` for file names, and it doesn't support `[!ab]`. Poiesis takes a path with `[ ]` for a wildcard even without a path prefix, so it doesn't find a file whose name has brackets, for example `a[1].txt`.
+- Some servers only support part of the wildcards. Funnel v0.12.3 only expands paths that contain `*`, so it takes `[ab].txt` and `a?.txt` for file names, and it doesn't support `[!ab]`. Poiesis takes a path with `[ ]` for a wildcard even without a path prefix, so it doesn't find a file whose name has brackets, for example `a[1].txt`.
 - Nextflow only needs one alternative of a brace group to match. An alternative without wildcards, such as `x.txt` in `{x,y}.txt`, is declared as a file, and some servers fail the task if that file is missing.
 
 ### Task metrics
@@ -135,7 +135,7 @@ Every pull request runs the plugin against real GA4GH servers, not just mocks:
 
 | API | Server | What is verified | Workflow |
 |---|---|---|---|
-| TES | [Funnel](https://github.com/calypr/funnel) v0.11.8 | [TES conformance suite](tests/tes-conformance): exit codes, retries, tags, task IDs, file staging | [`tes.yml`](.github/workflows/tes.yml) |
+| TES | [Funnel](https://github.com/calypr/funnel) v0.12.3 | [TES conformance suite](tests/tes-conformance): exit codes, retries, tags, task IDs, file staging | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | [TESK](https://github.com/elixir-cloud-aai/TESK) v0.5.0 (Kubernetes, S3 work dir) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | [Poiesis](https://github.com/jaeaeich/poiesis) `main`@c506d9d (Kubernetes, S3 work dir) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | Funnel | [nf-canary](https://github.com/seqeralabs/nf-canary) end-to-end pipeline | [`build.yml`](.github/workflows/build.yml) |

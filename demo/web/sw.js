@@ -88,8 +88,7 @@ function forTheFrame(body) {
 // Runs in the dashboard's page. Its router expects to be at /tasks, but the
 // address has to stay under the site's base (/nf-ga4gh/tasks), or reloading the
 // page would leave the demo. So take the base off only while the router reads
-// the address (as it starts, and on Back and Forward), and put it on the
-// addresses the router sets.
+// the address: as it starts, on Back and Forward, and when it has set another.
 function underBase(base) {
   const replace = history.replaceState.bind(history);
   const push = history.pushState.bind(history);
@@ -104,8 +103,9 @@ function underBase(base) {
     replace(history.state, "", url.href);
   };
   const putOn = () => replace(history.state, "", under());
-  history.pushState = (state, title, to) => push(state, title, under(to));
-  history.replaceState = (state, title, to) => replace(state, title, under(to));
+  // the router reads the address back as soon as it has set it
+  history.pushState = (state, title, to) => { push(state, title, to); queueMicrotask(putOn); };
+  history.replaceState = (state, title, to) => { replace(state, title, to); queueMicrotask(putOn); };
   takeOff();
   // the router has read the address once the dashboard is drawn
   new MutationObserver((_, observer) => {

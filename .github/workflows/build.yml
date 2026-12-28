@@ -77,8 +77,8 @@ jobs:
 
       - name: Install TES Server
         env:
-          FUNNEL_VERSION: v0.11.8
-          FUNNEL_SHA256: 93268cc598c0367937b4e879268430d23843fb5f42337dbf0d190ec74b8e602a
+          FUNNEL_VERSION: v0.12.3
+          FUNNEL_SHA256: 60ab4f8d337a1ce6ce302d9ef22f4834944a71aa557ef36bc3b0ac840991e172
         run: |
           # Straight from the release, as in tes.yml: Funnel's install script asks
           # GitHub's API for it, which fails when the runner's address is over

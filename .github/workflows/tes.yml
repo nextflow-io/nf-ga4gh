@@ -38,12 +38,12 @@ jobs:
   # Funnel
   # ---------------------------------------------------------------------------
   funnel:
-    name: Funnel v0.11.8
+    name: Funnel v0.12.3
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      FUNNEL_VERSION: v0.11.8
-      FUNNEL_SHA256: 93268cc598c0367937b4e879268430d23843fb5f42337dbf0d190ec74b8e602a
+      FUNNEL_VERSION: v0.12.3
+      FUNNEL_SHA256: 60ab4f8d337a1ce6ce302d9ef22f4834944a71aa557ef36bc3b0ac840991e172
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6

@@ -59,7 +59,7 @@ const TABLES=[['Compute',[
 ['Events to Kafka or Pub/Sub',{F:['y','','internal/events/kafka.go']}],
 ['Prometheus metrics',{F:['y','','docs/metrics/prometheus.md'],P:['y','','docs/app/docs/guides/monitoring.md'],G:['y','','docs/metrics.md']}],
 ['TES compliance suite in CI',{F:['t','1.0 and 1.1','.github/workflows/compliance.yaml'],P:['t','1.1','tests/e2e/compliance.sh']}],
-['nf-ga4gh, in this project\'s CI',{F:['t','v0.11.8',TES],T:['t','v0.5.0',TES],P:['t','At c506d9d',TES]}]]]];
+['nf-ga4gh, in this project\'s CI',{F:['t','v0.12.3',TES],T:['t','v0.5.0',TES],P:['t','At c506d9d',TES]}]]]];
 const $=i=>document.getElementById(i),url=(k,f)=>f.startsWith('https:')?f:`https://github.com/${SERVERS[k][1]}/blob/${SERVERS[k][2]}/${f}`;
 const cell=(k,c=N)=>`<td class="${c[0]}">${c[2]?`<a href="${url(k,c[2])}">`:''}<b>${KINDS[c[0]]}</b>${c[1]||''}${c[2]?'</a>':''}</td>`;
 $('tables').innerHTML=TABLES.map(([t,r])=>`<div class="scroll"><table><thead><tr><th class="name">${t}</th>${ORDER.map(k=>`<th>${SERVERS[k][0]}</th>`).join('')}</tr></thead><tbody>${r.map(([n,c])=>`<tr><th class="name">${n}</th>${ORDER.map(k=>cell(k,c[k])).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
