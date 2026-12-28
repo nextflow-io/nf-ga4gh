@@ -212,7 +212,6 @@ async function download(parts, { compressedBytes }) {
   // Fetches parts of one file, the first of `wanted` to the last, and passes each on
   const fetchParts = (wanted, each) => {
     const from = wanted[0].at, last = wanted.at(-1), to = last.at + last.size;
-    const whole = !from && last === parts.findLast((part) => part.file === last.file);
     fetched = true;
     return get(last.file, async (res) => {
       let at = res.status === 206 ? from : 0; // in the file
@@ -240,7 +239,7 @@ async function download(parts, { compressedBytes }) {
         show();
       }
       if (i < wanted.length) throw new Error(`got ${at} of ${to} bytes`);
-    }, whole ? {} : { headers: { range: `bytes=${from}-${to - 1}` } });
+    }, { headers: { range: `bytes=${from}-${to - 1}` } }); // so that steady() can go on where it was cut
   };
   // Each worker decompresses one part at a time, in the order they arrive.
   const queues = workers.map(() => Promise.resolve());
