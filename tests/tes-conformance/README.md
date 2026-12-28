@@ -4,7 +4,7 @@ A small Nextflow pipeline (`main.nf`) plus a checker (`verify.py`) that run
 the nf-ga4gh TES executor against a **real** TES server and confirm that
 Nextflow and the server agree on what happened to every task.
 
-CI runs it against three independent TES implementations on every pull
+CI runs it against four independent TES implementations on every pull
 request (`.github/workflows/tes.yml`):
 
 | Server | Version | Deployment | Work directory |
@@ -12,6 +12,7 @@ request (`.github/workflows/tes.yml`):
 | [Funnel](https://github.com/calypr/funnel) | v0.11.8 | binary, local Docker worker | local filesystem |
 | [TESK](https://github.com/elixir-cloud-aai/TESK) | chart v0.5.0 (tesk-api 2.1.0) | Helm on kind | S3 (MinIO) |
 | [Poiesis](https://github.com/jaeaeich/poiesis) | `main`@c506d9d (v0.2.0 has an input-mount bug, see `tes.yml`) | Helm on kind | S3 (MinIO) |
+| [Planetary](https://github.com/stjude-rust-labs/planetary) | v0.2.0 | Helm on kind | local filesystem, shared with the node |
 
 ## What is checked
 

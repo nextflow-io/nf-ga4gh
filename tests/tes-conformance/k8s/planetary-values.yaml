@@ -1,0 +1,37 @@
+# Planetary for the TES conformance tests, on a kind cluster of one node.
+# Requests and limits are small enough for a CI runner.
+api:
+  replicas: 1
+  # Takes the user name of HTTP Basic auth as the user a task belongs to. The
+  # password isn't checked: Planetary leaves that to a proxy in front of it.
+  allowAuthorizationFallback: true
+  resources: &small
+    requests: { cpu: 100m }
+    limits: { memory: 512Mi }
+
+orchestrator:
+  replicas: 1
+  resources: *small
+  storage:
+    hostPath: { path: /mnt/planetary/orchestrator, type: Directory }
+
+monitor:
+  resources: *small
+
+transporter:
+  cpu: 100m
+  memory: 128Mi
+
+postgresql:
+  enabled: true
+  password: planetary
+  resources: *small
+  storage: { size: 1Gi }
+
+# `file://` inputs and outputs. The node has the runner's work directory here,
+# under the user's name and then at the same path as on the runner (see
+# tes.yml), so that a URL means the same file on both.
+local:
+  storage:
+    hostPath:
+      path: "/mnt/planetary/local/{{ `{{ username | safe }}` }}"

@@ -9,6 +9,7 @@ name: TES Conformance Tests
 #   TESK     -- Kubernetes (kind) via its Helm chart, S3 (MinIO) work directory
 #   Poiesis  -- Kubernetes (kind) via its Helm chart, S3 (MinIO) work directory
 #               (built from a pinned commit, see the job)
+#   Planetary -- Kubernetes (kind) via its Helm chart, local work directory
 #
 # Server versions are pinned so a failure means a change in the plugin, not
 # in a server; bump them deliberately.
@@ -271,6 +272,98 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
         with:
           name: tes-conformance-poiesis
+          path: |
+            results/
+            .nextflow.log
+          include-hidden-files: true
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Planetary
+  # ---------------------------------------------------------------------------
+  # The work directory is the runner's own, which the kind node has too:
+  # Planetary's S3 support has no setting for another endpoint, such as MinIO.
+  planetary:
+    name: Planetary v0.2.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TES_USER: nextflow
+      TES_PASSWORD: unused # not checked, see planetary.config
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Checkout Planetary's chart
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          repository: stjude-rust-labs/planetary
+          ref: 2d75c8a1a819f1f3e615436d7e64a101447ffe44 # v0.2.0
+          path: .planetary
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up nf-ga4gh
+        uses: ./.github/actions/setup-nf-ga4gh
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # ratchet:azure/setup-helm@v5.1.0
+        with:
+          version: v3.18.3
+
+      - name: Share the work directory with the kind node
+        run: |
+          mkdir -p work
+          cat > "$RUNNER_TEMP/kind.yaml" <<EOF
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          nodes:
+          - role: control-plane
+            extraMounts:
+            - hostPath: $PWD/work
+              containerPath: /mnt/planetary/local/$TES_USER$PWD/work
+          EOF
+
+      - name: Create kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # ratchet:helm/kind-action@v1.15.2
+        with:
+          cluster_name: tes
+          config: ${{ runner.temp }}/kind.yaml
+
+      - name: Install Planetary
+        run: |
+          # its orchestrator doesn't run as root
+          docker exec tes-control-plane mkdir -m 1777 /mnt/planetary/orchestrator
+          helm install planetary .planetary/chart --namespace planetary --create-namespace \
+            -f tests/tes-conformance/k8s/planetary-values.yaml \
+            --wait --wait-for-jobs --timeout 600s
+
+      - name: Port-forward Planetary API
+        run: |
+          nohup kubectl -n planetary port-forward svc/planetary-api 8080:8080 > port-forward.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS -u "$TES_USER:$TES_PASSWORD" http://localhost:8080/v1/service-info && exit 0
+            sleep 2
+          done
+          echo "Planetary API not reachable"; cat port-forward.log; exit 1
+
+      - name: Run TES conformance tests
+        run: tests/tes-conformance/run.sh http://localhost:8080 -c tests/tes-conformance/planetary.config
+
+      - name: Cluster state on failure
+        if: failure()
+        run: |
+          kubectl get pods,pvc -A -o wide || true
+          kubectl -n planetary-tasks get events --sort-by=.lastTimestamp | tail -50 || true
+          kubectl -n planetary logs deploy/planetary-orchestrator --tail=200 || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+        with:
+          name: tes-conformance-planetary
           path: |
             results/
             .nextflow.log
