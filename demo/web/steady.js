@@ -4,6 +4,9 @@
 // reads the response sees only a pause. It gives up after `tries` in a row with
 // nothing to show for them; those while the page is hidden don't count.
 //
+// A server that says it gets too many requests (429, as GitHub Pages can) is left
+// alone for as long as it asks, or for longer each time. `waiting` gets the seconds.
+//
 // site.mjs also puts this function's source in unkernel's worker, for its reads
 // of the machine's disk: it can't use anything outside itself, " or \.
 export function steady({ tries = 12, quiet = 20000, waiting = () => {} } = {}) {
@@ -33,8 +36,9 @@ export function steady({ tries = 12, quiet = 20000, waiting = () => {} } = {}) {
       if (over) throw err; // nobody is reading any more
       failures = hidden() ? 0 : failures + 1;
       if (failures >= tries) throw err;
-      if (failures > 1) waiting();
-      await new Promise((resolve) => setTimeout(resolve, Math.min(failures, 5) * 1000 || 1000));
+      const limited = err.limited && Math.min(err.limited > 0 ? err.limited : 10 * 2 ** Math.max(failures - 1, 0), 120);
+      if (limited || failures > 1) waiting(limited);
+      await new Promise((resolve) => setTimeout(resolve, limited ? limited * 1000 : Math.min(failures, 5) * 1000 || 1000));
     };
     // What arrives a second time. Only a request for a range asks for just the
     // rest: GitHub Pages compresses whole files, and counts in compressed bytes.
@@ -43,7 +47,8 @@ export function steady({ tries = 12, quiet = 20000, waiting = () => {} } = {}) {
       stop = new AbortController();
       if (first !== undefined) headers.set(`range`, `bytes=${Number(first) + sent}-${last}`);
       const res = await soon(get(url, { ...init, headers, signal: stop.signal }));
-      if (res.status >= 500 || res.status === 429) throw new Error(`${res.status} ${res.statusText}`);
+      if (res.status === 429) throw Object.assign(new Error(`429, too many requests`), { limited: Number(res.headers.get(`retry-after`)) || -1 });
+      if (res.status >= 500) throw new Error(`${res.status} ${res.statusText}`);
       if (sent && !res.ok) throw new Error(`${res.status} ${res.statusText}`);
       skip = first !== undefined && res.status === 206 ? 0 : sent;
       reader = res.body?.getReader();

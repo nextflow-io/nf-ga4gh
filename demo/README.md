@@ -42,8 +42,9 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `fetch-assets.sh` | Gathers the inputs into `assets/`: Nextflow's jar, the nf-ga4gh plugin (built from this checkout), and Funnel for linux/arm64 |
 | `build.mjs` | Builds the machine in unkernel, warms it up and saves `out/root.erofs` (its disk), `out/demo.snap.zst` and `out/demo.json` |
 | `versions.mjs` | Reads the Nextflow, Funnel and nf-ga4gh versions from `assets/`, and the commit being built, for the page's About dialog (`node versions.mjs` prints them) |
-| `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`), or with `--examples`, all of the examples |
-| `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
+| `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`), or with `--examples`, all of the examples, and notes what they read of the disk in `out/reads.json` |
+| `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts and the disk in the order it is read |
+| `web/disk.js`, `web/steady.js` | How the page reads the machine's disk in few requests, and goes on when a download fails |
 | `preview.mjs` | Shows the page as you edit it, with the published site's machine instead of one you build |
 | `web/guide.md`, `guide.mjs` | The words of the guide that opens with the page, and what turns them into HTML |
 | `web/tes.js`, `web/task-list.js` | Which TES server the machine has (from `demo.json`, which `build.mjs` writes), and the list of its tasks, for any server |
@@ -93,7 +94,7 @@ cd demo
 npm ci &&
 ./fetch-assets.sh &&  # about 2 minutes, the first time
 node build.mjs &&     # 7 to 11 minutes, 4 to 7 the next time
-node run.mjs &&       # restore and run hello.nf, a few seconds
+node run.mjs --examples &&  # check every example, and note what they read: 2 minutes
 node site.mjs &&      # assemble the page in out/site, a minute or two
 node serve.mjs        # then open http://localhost:8080/
 ```
@@ -422,7 +423,7 @@ unkernel's decoded copy, and the running machine. So:
   `root.erofs`, not in its memory: `build.mjs` installs them in one machine,
   saves that one's files as an image, and starts a second one from it, which
   is the one that is saved. The page reads the image as it needs it, with
-  Range requests: about 10 MiB for `hello.nf`. mkfs.erofs in Alpine can't
+  Range requests: about 35 MiB with `hello.nf`. mkfs.erofs in Alpine can't
   write zstd, so it is compressed with lz4.
 - On touch screens, unkernel's JIT is off. In JavaScriptCore it took 70 MB
   while `hello.nf` ran, to save 5% of the time.
@@ -448,6 +449,21 @@ in memory and the JIT on).
 
 The browser keeps the snapshot's parts (`openKept` in `web/main.js`), so only
 the first visit after a new build downloads them.
+
+It keeps what it reads of the disk too (`web/disk.js`). unkernel asks for the
+disk 256 KiB or so at a time, all over it, which was over a hundred requests a
+visit, and GitHub Pages limits how many a visitor may make. So `site.mjs` puts the
+pieces that the start and the examples read (`out/reads.json`) at the front of
+the disk's file, in that order, and the page asks for 4 MiB of them at a time.
+Requests for the disk, with Funnel v0.12.3:
+
+| | Before | Now |
+| --- | --- | --- |
+| First visit, to the end of `hello.nf` | 62 (29 MiB) | 11 (35 MiB) |
+| Second visit, the same | 61 (29 MiB) | 0 |
+
+If the server says that it gets too many requests (429), the page says so, and
+waits for as long as it is asked to, or longer each time.
 
 ## Phones
 
@@ -495,13 +511,13 @@ when choosing a host:
   | Snapshot, zstd -19 | 100 MiB | 95 MiB |
   | `nextflow run hello.nf` in Node | 40 s | 69 s |
   | The same in the browser | 44–48 s | 76 s |
-- **Range requests.** The machine's disk, `root.*.erofs` (79 MiB), is read in
+- **Range requests.** The machine's disk, `root.*.erofs` (153 MiB), is read in
   pieces.
-- **The download size.** The snapshot is about 51 MiB, in zstd-compressed
+- **The download size.** The snapshot is about 55 MiB, in zstd-compressed
   parts of about 11 MB or less (GitHub refuses files over 100 MB). Serve the
   `.zst` files as they are, without a `Content-Encoding` header: the page
   decompresses them itself. A first visit downloads all of it, so mind the
-  host's bandwidth allowance: 1,000 first visits are about 65 GB.
+  host's bandwidth allowance: 1,000 first visits are about 100 GB.
 
 ### On GitHub Pages
 
@@ -527,7 +543,7 @@ for Alpine's updates. To get those sooner, delete the `demo-base-…` caches too
 
 The site is then at `https://nextflow-io.github.io/nf-ga4gh/`, or at a custom
 domain set in the same settings, with a CNAME record at its DNS provider.
-GitHub Pages has a soft bandwidth limit of 100 GB a month, about 1,500
+GitHub Pages has a soft bandwidth limit of 100 GB a month, about 1,000
 first visits; past that, a host such as Cloudflare Pages suits it better.
 
 A snapshot restores only with the same unkernel version, disk image, CPU

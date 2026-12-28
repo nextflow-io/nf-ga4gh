@@ -79,7 +79,16 @@ function animate() {
 // Whether the guide or the examples are over the page.
 const covered = () => ["about", "examples"].some((id) => $(id).open);
 
-const fetchSteadily = steady({ waiting: () => $("terminal").classList.contains("waiting") && status("Waiting for the network…") });
+// Something is being asked for again: until the machine is there the page says so where
+// it says the rest, and after that only if the server wants fewer requests.
+function waiting(limited) {
+  const starting = $("terminal").classList.contains("waiting");
+  if (starting) status(limited ? "GitHub limits downloads." : "Waiting for the network…", limited ? `Again in ${limited} s` : "");
+  else if (limited) toast(`GitHub limits downloads from your network for now. Trying again in ${limited} seconds.`, Math.min(limited, 10));
+}
+const fetchSteadily = steady({ waiting });
+// the worker that reads the machine's disk (site.mjs)
+if (globalThis.BroadcastChannel) new BroadcastChannel("nf-ga4gh-disk").onmessage = ({ data }) => waiting(data.limited);
 
 // Fetches a file of the site and reads it.
 async function get(file, read) {
@@ -815,7 +824,10 @@ function offerReload(keep = false) {
   button.onclick = async () => {
     button.disabled = true;
     sessionStorage.removeItem(RELOADS);
-    if (!keep) await globalThis.caches?.delete(KEPT).catch(() => {});
+    if (!keep) {
+      const names = await globalThis.caches?.keys().catch(() => []) ?? [];
+      for (const name of names) if (name === KEPT || name.startsWith("nf-ga4gh-disk-")) await caches.delete(name).catch(() => {});
+    }
     // only this page's: other sites can be on the same domain
     const worker = await navigator.serviceWorker?.getRegistration().catch(() => {});
     await worker?.unregister().catch(() => {});

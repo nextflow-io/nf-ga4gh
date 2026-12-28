@@ -28,7 +28,7 @@ const { version } = JSON.parse(await readFile(join(here, "node_modules/unkernel/
 if (info.unkernel && info.unkernel !== version) console.warn(`The published machine is for unkernel ${info.unkernel}, and this is ${version}: it may not start.`);
 
 // Its files have a hash in their names, so each is downloaded once
-const files = new Set([info.disk, ...info.snapshotParts.map((part) => part.file)]), coming = new Map();
+const files = new Set([info.disk.split("#")[0], ...info.snapshotParts.map((part) => part.file)]), coming = new Map();
 const download = async (file) => {
   const from = await fetch(live + file);
   if (!from.ok) throw new Error(`${live}${file}: ${from.status}`);
