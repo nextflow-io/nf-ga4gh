@@ -366,8 +366,7 @@ class TesTaskHandler extends TaskHandler {
         result.path = fileName ? "$WORK_DIR/$fileName" : "$WORK_DIR/${realPath.getName()}"
         result.type = realPath.isDirectory() ? 'DIRECTORY' : 'FILE'
 
-        // fix local path for TES Azure
-        result.url = fixTesAzureLocalPath(result.url)
+        result.url = toTesUrl(result.url)
 
         log.trace "[TES] Adding INPUT file: $result"
         return result
@@ -379,8 +378,7 @@ class TesTaskHandler extends TaskHandler {
         result.path = realPath.toString()
         result.type = 'FILE'
 
-        // fix local path for TES Azure
-        result.url = fixTesAzureLocalPath(result.url)
+        result.url = toTesUrl(result.url)
 
         log.trace "[TES] Adding INPUT file: $result"
         return result
@@ -415,11 +413,21 @@ class TesTaskHandler extends TaskHandler {
         if( type != null )
             result.type = type
 
-        // fix local path for TES Azure
-        result.url = fixTesAzureLocalPath(result.url)
+        result.url = toTesUrl(result.url)
 
         log.trace "[TES] Adding OUTPUT file: $result"
         return result
+    }
+
+    /**
+     * The URL of a file for the TES server: a path on a shared filesystem
+     * becomes a `file://` URL, as the TES spec has it, since not every server
+     * takes a bare path. It isn't percent-encoded, because servers such as
+     * Funnel only strip the scheme.
+     */
+    private String toTesUrl(String url) {
+        final result = fixTesAzureLocalPath(url)
+        return result.startsWith('/') ? "file://$result" : result
     }
 
     /**

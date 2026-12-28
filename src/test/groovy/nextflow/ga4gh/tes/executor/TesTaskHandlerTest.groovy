@@ -69,22 +69,22 @@ class TesTaskHandlerTest extends Specification {
 
         where:
         PATTERN        | GLOB  | PATHS                          | PREFIXES           | URLS
-        'a.txt'        | true  | ['/work/a.txt']                | [null]             | ['/some/dir/a.txt']
-        '*.txt'        | true  | ['/work/*.txt']                | ['/work']          | ['/some/dir']
-        '[ab].txt'     | true  | ['/work/[ab].txt']             | ['/work']          | ['/some/dir']
-        '[!ab].txt'    | true  | ['/work/[!ab].txt']            | ['/work']          | ['/some/dir']
-        '*.{bam,bai}'  | true  | ['/work/*.bam', '/work/*.bai'] | ['/work', '/work'] | ['/some/dir', '/some/dir']
-        '{a*,*b}'      | true  | ['/work/a*', '/work/*b']       | ['/work', '/work'] | ['/some/dir', '/some/dir']
-        '{x,y}.txt'    | true  | ['/work/x.txt', '/work/y.txt'] | [null, null]       | ['/some/dir/x.txt', '/some/dir/y.txt']
-        '{x,y*}.txt'   | true  | ['/work/x.txt', '/work/y*.txt']| [null, '/work']    | ['/some/dir/x.txt', '/some/dir']
-        '**.txt'       | true  | ['/work/**.txt']               | ['/work']          | ['/some/dir']
-        'a\\[1\\].txt' | true  | ['/work/a[1].txt']             | [null]             | ['/some/dir/a[1].txt']
-        'a\\[1\\].{b,c}' | true | ['/work/a[1].b', '/work/a[1].c'] | [null, null]     | ['/some/dir/a[1].b', '/some/dir/a[1].c']
-        'a\\*.txt'     | true  | ['/work/a[*].txt']             | ['/work']          | ['/some/dir']
-        'a\\\\b.txt'   | true  | ['/work/a\\b.txt']             | [null]             | ['/some/dir/a\\b.txt']
-        '*\\\\b.txt'   | true  | ['/work/*[\\\\]b.txt']         | ['/work']          | ['/some/dir']
-        '{x,y}.txt'    | false | ['/work/{x,y}.txt']            | [null]             | ['/some/dir/{x,y}.txt']
-        '[ab].txt'     | false | ['/work/[ab].txt']             | [null]             | ['/some/dir/[ab].txt']
+        'a.txt'        | true  | ['/work/a.txt']                | [null]             | ['file:///some/dir/a.txt']
+        '*.txt'        | true  | ['/work/*.txt']                | ['/work']          | ['file:///some/dir']
+        '[ab].txt'     | true  | ['/work/[ab].txt']             | ['/work']          | ['file:///some/dir']
+        '[!ab].txt'    | true  | ['/work/[!ab].txt']            | ['/work']          | ['file:///some/dir']
+        '*.{bam,bai}'  | true  | ['/work/*.bam', '/work/*.bai'] | ['/work', '/work'] | ['file:///some/dir', 'file:///some/dir']
+        '{a*,*b}'      | true  | ['/work/a*', '/work/*b']       | ['/work', '/work'] | ['file:///some/dir', 'file:///some/dir']
+        '{x,y}.txt'    | true  | ['/work/x.txt', '/work/y.txt'] | [null, null]       | ['file:///some/dir/x.txt', 'file:///some/dir/y.txt']
+        '{x,y*}.txt'   | true  | ['/work/x.txt', '/work/y*.txt']| [null, '/work']    | ['file:///some/dir/x.txt', 'file:///some/dir']
+        '**.txt'       | true  | ['/work/**.txt']               | ['/work']          | ['file:///some/dir']
+        'a\\[1\\].txt' | true  | ['/work/a[1].txt']             | [null]             | ['file:///some/dir/a[1].txt']
+        'a\\[1\\].{b,c}' | true | ['/work/a[1].b', '/work/a[1].c'] | [null, null]     | ['file:///some/dir/a[1].b', 'file:///some/dir/a[1].c']
+        'a\\*.txt'     | true  | ['/work/a[*].txt']             | ['/work']          | ['file:///some/dir']
+        'a\\\\b.txt'   | true  | ['/work/a\\b.txt']             | [null]             | ['file:///some/dir/a\\b.txt']
+        '*\\\\b.txt'   | true  | ['/work/*[\\\\]b.txt']         | ['/work']          | ['file:///some/dir']
+        '{x,y}.txt'    | false | ['/work/{x,y}.txt']            | [null]             | ['file:///some/dir/{x,y}.txt']
+        '[ab].txt'     | false | ['/work/[ab].txt']             | [null]             | ['file:///some/dir/[ab].txt']
     }
 
     def 'should warn about output globs that cross directories'() {
@@ -326,7 +326,7 @@ class TesTaskHandlerTest extends Specification {
 
         then:
         outputs*.path == ['.command.out', '.command.err', '.command.log', '.exitcode', *EXPECTED].collect { "/work/$it".toString() }
-        outputs*.url == ['.command.out', '.command.err', '.command.log', '.exitcode', *EXPECTED].collect { "/some/dir/$it".toString() }
+        outputs*.url == ['.command.out', '.command.err', '.command.log', '.exitcode', *EXPECTED].collect { "file:///some/dir/$it".toString() }
         outputs.every { it.type == TesFileType.FILE }
 
         where:
