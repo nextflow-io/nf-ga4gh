@@ -64,7 +64,7 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `prompt.sh` | The shell's prompt, in the look of Oh My Zsh's robbyrussell theme, and a `cat` that colours files with [bat](https://github.com/sharkdp/bat) |
 | `nocontainer` | A stand-in for `docker` that Funnel uses to run each task |
 | `funnel/funnel.yaml` | Funnel's config for the demo |
-| `funnel/funnel-slim.patch` | A patch to Funnel v0.11.8 that adds a `funnel_slim` build tag |
+| `funnel/funnel-slim.patch` | A patch to Funnel v0.11.8 that adds a `funnel_slim` build tag and fixes the output it records |
 
 ## Changing the page
 
@@ -250,7 +250,9 @@ The build trims each part of the machine:
   Slurm and the others), the external databases, and Kafka and Pub/Sub.
   What remains is the local backend, BoltDB and Badger, and local, HTTP and
   FTP storage. The binary is 23 MB, against 152 MB for the v0.11.8
-  release. Without the tag, Funnel builds and behaves as before. With the
+  release. The patch also has Funnel copy a task's output before it keeps it:
+  without that, a line was now and then recorded as a second copy of the
+  next one. Without the tag, Funnel otherwise builds and behaves as before. With the
   slim Funnel, nf-ga4gh's TES conformance suite (`tests/tes-conformance`)
   passes in full.
 - **System.** `bash` is added to Alpine, because Nextflow's task scripts

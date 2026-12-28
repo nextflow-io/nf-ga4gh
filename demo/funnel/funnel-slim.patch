@@ -843,3 +843,16 @@ index 0000000..93f04b2
 +func (kcmd KubernetesCommand) Stop() error {
 +	return nil
 +}
+diff --git a/events/executor.go b/events/executor.go
+index 43b6646..b2911b9 100644
+--- a/events/executor.go
++++ b/events/executor.go
+@@ -315,6 +315,7 @@ type logTailWriter struct {
+ }
+ 
+ func (l *logTailWriter) Write(p []byte) (n int, err error) {
+-	l.ch <- p
++	// a copy: the caller may reuse p as soon as this returns
++	l.ch <- append([]byte(nil), p...)
+ 	return len(p), nil
+ }
