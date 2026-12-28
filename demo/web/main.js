@@ -8,6 +8,7 @@ import { copyLink, linked, unlink } from "./share.js";
 import { highlight } from "./code.js";
 import { startLoading } from "./loading.js";
 import { steady } from "./steady.js";
+import { setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
@@ -623,6 +624,7 @@ function setUpAbout() {
   };
   about.addEventListener("close", () => loading && !$("toast").hidden && showToast(true)); // it was under the guide
   $("about-open").onclick = open;
+  setUpSheet(about);
   about.addEventListener("close", focusTerminal);
   // the dialog element is only its backdrop and frame: its content is in .dialog-body
   about.addEventListener("click", (e) => {
@@ -712,6 +714,7 @@ function codeOf(file) {
 // The Examples menu. Like the guide's, its commands wait for the machine if they must.
 function setUpExamples() {
   const examples = $("examples");
+  setUpSheet(examples);
   const button = (icon, label, command, className = "") => {
     const b = document.createElement("button");
     b.type = "button";
