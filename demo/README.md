@@ -44,6 +44,9 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `versions.mjs` | Reads the Nextflow, Funnel and nf-ga4gh versions from `assets/`, and the commit being built, for the page's About dialog (`node versions.mjs` prints them) |
 | `run.mjs` | Restores the saved machine in Node, as a visitor's browser would, and runs a command in it (by default `nextflow run hello.nf`), or with `--examples`, all of the examples |
 | `site.mjs` | Assembles the page into `out/site/`, with the snapshot in zstd-compressed parts |
+| `preview.mjs` | Shows the page as you edit it, with the published site's machine instead of one you build |
+| `web/guide.md`, `guide.mjs` | The words of the guide that opens with the page, and what turns them into HTML |
+| `pictures.mjs` | Draws the icon, and the pictures that links to the pages show, into `web/` |
 | `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
 | `web/` | The page: a terminal on the machine and Funnel's web dashboard beside it |
@@ -59,6 +62,21 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `nocontainer` | A stand-in for `docker` that Funnel uses to run each task |
 | `funnel/funnel.yaml` | Funnel's config for the demo |
 | `funnel/funnel-slim.patch` | A patch to Funnel v0.11.8 that adds a `funnel_slim` build tag |
+
+## Changing the page
+
+For its words, style and layout you need only Node 24.20 or newer:
+
+```sh
+cd demo
+npm ci && node preview.mjs   # then open http://localhost:8080/
+```
+
+It downloads the machine from the published site (about 50 MiB, kept in `out/`
+for the next time), and shows the files in `web/` as they are: edit one, and
+reload. The guide's words are in `web/guide.md`, the matrix's in
+`web/matrix/matrix.js`, and the examples' in `web/examples.js`. What is in the
+machine itself, such as an example's code, changes only with a build:
 
 ## Building and trying it
 
@@ -96,7 +114,8 @@ over a pill that rises into place, fills up and goes back down. Then:
   (`node build.mjs`).
 - The panel beside the terminal has three tabs: **TES tasks** (Funnel's
   dashboard), **DRS objects** (what `drs-lite` serves, with a count) and
-  **Diagram**: the last `nextflow run`, of any workflow, played as it goes on
+  **Diagram**: the last `nextflow run`, of any workflow (or one of the nine before it, from
+  a list, as Nextflow keeps their logs), played as it goes on
   the guide's diagram and timeline, with its own names, tasks, files and DRS
   objects, and a list of its steps (`web/live.js`). What it shows comes from
   Nextflow's log, Funnel's TES API and `drs-lite`; it is read only while the tab

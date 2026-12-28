@@ -10,70 +10,80 @@ import { zstdCompress, zstdDecompressSync, constants as zc } from "node:zlib";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
+import { withGuide } from "./guide.mjs";
 import { commit } from "./versions.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const { values: args } = parseArgs({ options: { out: { type: "string", default: join(here, "out") } } });
-const out = resolve(args.out);
-const site = join(out, "site");
 const mods = join(here, "node_modules");
+if (import.meta.main) await main();
 
-if (["demo.json", "demo.snap.zst", "root.erofs"].some((file) => !existsSync(join(out, file)))) {
-  console.error(`No snapshot in ${out}. Run node build.mjs first (with the same --out).`);
-  process.exit(1);
+async function main() {
+  const { values: args } = parseArgs({ options: { out: { type: "string", default: join(here, "out") } } });
+  const out = resolve(args.out);
+  const site = join(out, "site");
+  if (["demo.json", "demo.snap.zst", "root.erofs"].some((file) => !existsSync(join(out, file)))) {
+    console.error(`No snapshot in ${out}. Run node build.mjs first (with the same --out).`);
+    process.exit(1);
+  }
+  await assemble(site);
+  const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
+  // The names have a hash of what is in the files: a browser that has kept some
+  // of them from an older machine can't mix them with this one's.
+  const hash = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 10);
+  info.commit = commit() ?? info.commit; // the page's, which can be newer than the machine
+  info.disk = `root.${info.distroSha256.slice(0, 10)}.erofs`;
+  await cp(join(out, "root.erofs"), join(site, info.disk));
+  const raw = zstdDecompressSync(await readFile(join(out, "demo.snap.zst")));
+  // In parts, each a zstd frame of its own: the page fetches several at once and
+  // decompresses each one in a worker as soon as it arrives, while the rest
+  // download. Browsers have no zstd decoder of their own (gzip would be 18%
+  // bigger), so the page brings one: fzstd, 24 KB of JavaScript.
+  // Each part is whole records of the snapshot (see snapshotFrom in web/main.js),
+  // after the header in the first one.
+  const RECORD = 4 + 65536;
+  const partBytes = 256 * RECORD; // 16 MiB
+  const header = 12 + raw.readUInt32LE(8);
+  const start = header + JSON.parse(raw.subarray(12, header)).inputBytes;
+  const cuts = [0];
+  for (let at = start + partBytes; at < raw.length; at += partBytes) cuts.push(at);
+  const snapshotParts = await Promise.all(cuts.map(async (offset, i) => {
+    const slice = raw.subarray(offset, cuts[i + 1]);
+    const zst = await promisify(zstdCompress)(slice, { params: { [zc.ZSTD_c_compressionLevel]: 19 } });
+    const file = `demo.snap.${String(i).padStart(3, "0")}.${hash(zst)}.zst`;
+    await writeFile(join(site, file), zst);
+    return { file, offset, bytes: slice.length, size: zst.length };
+  }));
+  const compressedBytes = snapshotParts.reduce((sum, part) => sum + part.size, 0);
+  await writeFile(join(site, "demo.json"), JSON.stringify({ ...info, snapshotParts, compressedBytes }, null, 2) + "\n");
+  console.log(`site in ${site}`);
 }
-await rm(site, { recursive: true, force: true });
-await mkdir(join(site, "xterm"), { recursive: true });
-await cp(join(here, "web"), site, { recursive: true });
-await cp(join(mods, "unkernel/dist"), join(site, "unkernel"), { recursive: true });
-await patchUnkernel();
-await cp(join(mods, "@xterm/xterm/lib/xterm.mjs"), join(site, "xterm/xterm.mjs"));
-await cp(join(mods, "@xterm/xterm/css/xterm.css"), join(site, "xterm/xterm.css"));
-await cp(join(mods, "@xterm/addon-fit/lib/addon-fit.mjs"), join(site, "xterm/addon-fit.mjs"));
-await cp(join(mods, "@xterm/addon-web-links/lib/addon-web-links.mjs"), join(site, "xterm/addon-web-links.mjs"));
-await cp(join(mods, "fzstd/esm/index.mjs"), join(site, "fzstd.mjs"));
-// the examples' code, for the Examples menu: the same files as in the machine
-await cp(join(here, "examples"), join(site, "examples"), { recursive: true });
-for (const file of ["hello.nf", "drs.nf"]) await cp(join(here, file), join(site, "examples", file));
-await writeIcons();
-await checkTexts();
-// Cross-origin isolation, for the machine's several CPUs, on hosts that read
-// a _headers file (Netlify, Cloudflare Pages); serve.mjs sends the same
-await writeFile(join(site, "_headers"), `/*
+
+// The page, without the machine
+export async function assemble(site) {
+  await rm(site, { recursive: true, force: true });
+  await mkdir(join(site, "xterm"), { recursive: true });
+  await cp(join(here, "web"), site, { recursive: true });
+  await cp(join(mods, "unkernel/dist"), join(site, "unkernel"), { recursive: true });
+  await patchUnkernel(site);
+  await cp(join(mods, "@xterm/xterm/lib/xterm.mjs"), join(site, "xterm/xterm.mjs"));
+  await cp(join(mods, "@xterm/xterm/css/xterm.css"), join(site, "xterm/xterm.css"));
+  await cp(join(mods, "@xterm/addon-fit/lib/addon-fit.mjs"), join(site, "xterm/addon-fit.mjs"));
+  await cp(join(mods, "@xterm/addon-web-links/lib/addon-web-links.mjs"), join(site, "xterm/addon-web-links.mjs"));
+  await cp(join(mods, "fzstd/esm/index.mjs"), join(site, "fzstd.mjs"));
+  // the examples' code, for the Examples menu: the same files as in the machine
+  await cp(join(here, "examples"), join(site, "examples"), { recursive: true });
+  for (const file of ["hello.nf", "drs.nf"]) await cp(join(here, file), join(site, "examples", file));
+  await writeFile(join(site, "index.html"), await withGuide(join(here, "web")));
+  await rm(join(site, "guide.md"));
+  await writeIcons(site);
+  await checkTexts();
+  // Cross-origin isolation, for the machine's several CPUs, on hosts that read
+  // a _headers file (Netlify, Cloudflare Pages); serve.mjs sends the same
+  await writeFile(join(site, "_headers"), `/*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 `);
-
-const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
-// The names have a hash of what is in the files: a browser that has kept some
-// of them from an older machine can't mix them with this one's.
-const hash = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 10);
-info.commit = commit() ?? info.commit; // the page's, which can be newer than the machine
-info.disk = `root.${info.distroSha256.slice(0, 10)}.erofs`;
-await cp(join(out, "root.erofs"), join(site, info.disk));
-const raw = zstdDecompressSync(await readFile(join(out, "demo.snap.zst")));
-// In parts, each a zstd frame of its own: the page fetches several at once and
-// decompresses each one in a worker as soon as it arrives, while the rest
-// download. Browsers have no zstd decoder of their own (gzip would be 18%
-// bigger), so the page brings one: fzstd, 24 KB of JavaScript.
-// Each part is whole records of the snapshot (see snapshotFrom in web/main.js),
-// after the header in the first one.
-const RECORD = 4 + 65536;
-const partBytes = 256 * RECORD; // 16 MiB
-const header = 12 + raw.readUInt32LE(8);
-const start = header + JSON.parse(raw.subarray(12, header)).inputBytes;
-const cuts = [0];
-for (let at = start + partBytes; at < raw.length; at += partBytes) cuts.push(at);
-const snapshotParts = await Promise.all(cuts.map(async (offset, i) => {
-  const slice = raw.subarray(offset, cuts[i + 1]);
-  const zst = await promisify(zstdCompress)(slice, { params: { [zc.ZSTD_c_compressionLevel]: 19 } });
-  const file = `demo.snap.${String(i).padStart(3, "0")}.${hash(zst)}.zst`;
-  await writeFile(join(site, file), zst);
-  return { file, offset, bytes: slice.length, size: zst.length };
-}));
-const compressedBytes = snapshotParts.reduce((sum, part) => sum + part.size, 0);
-await writeFile(join(site, "demo.json"), JSON.stringify({ ...info, snapshotParts, compressedBytes }, null, 2) + "\n");
-console.log(`site in ${site}`);
+}
 
 // The Diagram tab draws any run on the diagram of drs.nf: what that says of
 // drs.nf's own files and task must have something to put in its place.
@@ -93,7 +103,7 @@ async function checkTexts() {
 // a phone's page was left for another app, breaks the machine.
 // They fit the version package.json pins; one that no longer fits stops the
 // build here.
-async function patchUnkernel() {
+async function patchUnkernel(site) {
   const patch = async (file, find, replace) => {
     const path = join(site, "unkernel", file);
     const code = await readFile(path, "utf8");
@@ -122,9 +132,8 @@ async function patchUnkernel() {
 }
 
 // The page's icons, from Tabler (MIT): one sprite the page uses with
-// <svg><use href="icons.svg#sun"/></svg>, so each icon takes the text colour,
-// and a favicon.
-async function writeIcons() {
+// <svg><use href="icons.svg#sun"/></svg>, so each icon takes the text colour.
+async function writeIcons(site) {
   const tabler = join(mods, "@tabler/icons");
   const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
     "external-link", "download", "player-play", "player-stop", "file-code", "list-details", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "sitemap",
@@ -142,11 +151,6 @@ async function writeIcons() {
 ${license}
 -->
 ${symbols.join("\n")}
-</svg>
-`);
-  await writeFile(join(site, "favicon.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#22a06b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-<!-- Tabler Icons ${version} (MIT): terminal-2 -->
-${await inner("terminal-2")}
 </svg>
 `);
 }

@@ -198,6 +198,13 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 #live-view > * { flex: none; }
 .flow-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; min-height: 2.2rem; }
 .flow-head code { font-weight: 600; overflow-wrap: anywhere; }
+.flow-head select {
+  min-width: 0; max-width: 100%; height: 2.2rem; padding: 0 .4rem; font: 600 .9rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); text-overflow: ellipsis; cursor: pointer;
+}
+.flow-head select[hidden] { display: none; }
+.flow-head select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 760px) { .flow-head select { font-size: 1rem; } } /* iPhones zoom in on smaller ones */
 .flow-head[hidden], .flow-figure[hidden] { display: none; }
 .flow-pick { width: 100%; max-width: 46rem; margin: 1.25rem auto .5rem; }
 .flow-head[hidden] ~ .flow-pick { margin-block: auto; padding: 1rem; text-align: center; }
