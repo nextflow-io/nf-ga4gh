@@ -8,7 +8,7 @@ import { copyLink, linked, unlink } from "./share.js";
 import { highlight } from "./code.js";
 import { startLoading } from "./loading.js";
 import { steady } from "./steady.js";
-import { setUpSheet } from "./sheet.js";
+import { onTheMove, setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
@@ -78,7 +78,7 @@ function animate() {
 }
 
 // Whether the guide or the examples are over the page.
-const covered = () => ["about", "examples"].some((id) => $(id).open);
+const covered = () => ["about", "examples"].some((id) => $(id).open && !onTheMove.has($(id)));
 
 // Something is being asked for again: until the machine is there the page says so where
 // it says the rest, and after that only if the server wants fewer requests.

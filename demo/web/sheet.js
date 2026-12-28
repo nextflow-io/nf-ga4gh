@@ -4,6 +4,9 @@
 // goes back. The × and a tap outside still close it too.
 const NARROW = "(max-width: 760px)"; // as in style.css
 
+// The sheets that are on the move, and so show what is behind them
+export const onTheMove = new Set();
+
 export function setUpSheet(dialog) {
   const grabber = document.createElement("div");
   grabber.className = "grabber";
@@ -25,6 +28,7 @@ export function setUpSheet(dialog) {
   const stop = () => {
     for (const a of moving) a.cancel();
     moving = [];
+    onTheMove.delete(dialog);
   };
   const draw = () => {
     frame = 0;
@@ -39,6 +43,7 @@ export function setUpSheet(dialog) {
     const height = dialog.offsetHeight;
     moving = animate(0, height, { duration: height, fill: "both" });
     for (const a of moving) a.pause();
+    onTheMove.add(dialog);
     drag = { start: y - from, y: from, height, moves: [{ at, y: from }] };
     draw();
   }
