@@ -1049,9 +1049,12 @@ async function main() {
   machineStarted(vm);
 
   // The buttons and the About dialog's commands type into the shell, but only
-  // at its prompt. So watch the output for the mark that ends it (prompt.sh), after
-  // which the shell may still send the terminal a code or two.
-  const PROMPT = /\x1b\]133;B\x07(\x1b\[[0-9;?]*[A-Za-z])*$/;
+  // at its prompt. So watch the output for the mark that ends it (prompt.sh). The
+  // shell stays there while a line is typed and edited, until a new line. Where a
+  // long one wraps, it sends \r\r\n, which isn't one.
+  const PROMPT = "\x1b]133;B\x07";
+  const NEW_LINE = /(?<!\r)\r\n/;
+  const HALF = /\x1b(\](1(3(3(;B?)?)?)?)?)?$/; // of the mark: the rest is in the next chunk
   let prompted;
   const prompt = new Promise((resolve) => (prompted = resolve));
   let queued = null;
@@ -1070,16 +1073,19 @@ async function main() {
     pty = shell;
     atPrompt = false;
     const decoder = new TextDecoder();
+    let half = "";
     shell.output.pipeTo(new WritableStream({
       write: (chunk) => {
         term.write(chunk);
-        const raw = decoder.decode(chunk, { stream: true });
+        const raw = half + decoder.decode(chunk, { stream: true });
+        half = HALF.exec(raw)?.[0] ?? "";
         const text = plain(raw);
         if (echoed) return echoed(text);
         if (text.includes("\n")) entered?.();
-        if (PROMPT.test(raw)) atPrompt = true;
-        else if (text) atPrompt = false;
-        if (atPrompt) {
+        const mark = raw.lastIndexOf(PROMPT);
+        if (NEW_LINE.test(raw.slice(mark + 1))) atPrompt = false;
+        else if (mark >= 0) {
+          atPrompt = true;
           prompts++;
           prompted();
           busy();
@@ -1158,7 +1164,8 @@ async function main() {
   }
   // The shell drops some or all of what arrives as it takes the terminal back,
   // around its prompt. So press Enter only once the whole line shows, and if
-  // it doesn't, clear it (Ctrl-U) and type it again. Enter can be dropped too:
+  // it doesn't, clear it (Ctrl-E, Ctrl-U) and type it again. That also clears what
+  // someone has typed there before. Enter can be dropped too:
   // press it until the shell goes to a new line.
   async function enter(line) {
     const bare = (text) => text.replace(/[\s\x00-\x1f]/g, ""); // however the terminal wraps it
@@ -1170,7 +1177,7 @@ async function main() {
           shown += bare(text);
           if (shown.includes(bare(line))) resolve(true);
         };
-        pty?.write((i ? "\x15" : "") + line);
+        pty?.write("\x05\x15" + line);
       });
       if (whole) break;
     }
