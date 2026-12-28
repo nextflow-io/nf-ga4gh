@@ -4,7 +4,7 @@ import { EXAMPLES } from "./examples.js";
 import { busy, setUpTasks } from "./tasks.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
-import { linked, setUpShare, unlink } from "./share.js";
+import { copyLink, linked, unlink } from "./share.js";
 import { highlight } from "./code.js";
 import { startLoading } from "./loading.js";
 import { steady } from "./steady.js";
@@ -77,7 +77,7 @@ function animate() {
 }
 
 // Whether the guide or the examples are over the page.
-const covered = () => ["about", "examples", "share"].some((id) => $(id).open);
+const covered = () => ["about", "examples"].some((id) => $(id).open);
 
 const fetchSteadily = steady({ waiting: () => $("terminal").classList.contains("waiting") && status("Waiting for the network…") });
 
@@ -883,13 +883,12 @@ function setup() {
 }
 const linkedExample = () => EXAMPLES.find((e) => e.file === linked("run", EXAMPLES.map((x) => x.file)));
 function setUpSharing() {
-  const open = setUpShare($("share"), { setup, examples: EXAMPLES.map((e) => [e.file, e.file]) });
-  $("share-open").onclick = open;
+  const copy = () => copyLink(setup(), (text) => toast(text, 3));
+  $("share-open").onclick = copy;
   $("share-this").onclick = () => {
     $("about").close();
-    open();
+    copy();
   };
-  $("share").addEventListener("close", focusTerminal);
 }
 
 async function main() {

@@ -151,11 +151,11 @@ over a pill that rises into place, fills up and goes back down. Then:
 - Links in the terminal open in a new tab, and the dashboard has a button to
   open it in a tab of its own.
 
-- **Share this setup**, the button among the others and a link in the guide, makes
-  a link to the page as it is set up (`web/share.js`): `?tab=live`, `drs` or `tes`,
-  `tasks=list`, `panel=hidden` or its part of the width in percent, `theme=dark`,
-  `font=18`, and `run=` with the file of one of the examples, which runs once the
-  machine has started. The link has only what differs from a first visit. It counts for
+- **Copy a link to this view**, the button among the others and a link in the guide,
+  copies a link to the page as it is set up (`web/share.js`): `?tab=live`, `drs` or
+  `tes`, `tasks=list`, `panel=hidden` or its part of the width in percent,
+  `theme=dark` and `font=18`. Add `run=` with the file of one of the examples, and it
+  runs once the machine has started. The link has only what differs from a first visit. It counts for
   the visit it opens, and what is changed after that is remembered as ever.
 
 The page remembers the text size, the theme, the panel's width and whether

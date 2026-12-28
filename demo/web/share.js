@@ -19,31 +19,18 @@ export function unlink(name) {
   history.replaceState(history.state, "", location.pathname + (left.size ? `?${left}` : "") + location.hash);
 }
 
-// The dialog that makes the link. `setup` gives the settings that aren't as they are at
-// first, as { name: value }, with null for those to leave out; `examples` is a list of
-// [file, name], as a link can only run what is among the examples.
-export function setUpShare(dialog, { setup, examples }) {
-  const $ = (s) => dialog.querySelector(s), field = $("input"), run = $("select"), copy = $("[data-do=copy]"), send = $("[data-do=send]");
-  for (const [file, name] of examples) run.append(new Option(name, file));
-  const show = () => {
-    const values = Object.entries({ ...setup(), run: run.value || null }).filter(([, value]) => value !== null);
-    field.value = location.origin + location.pathname + (values.length ? `?${new URLSearchParams(values)}` : "");
-    said("Copy the link");
-  };
-  const said = (text) => { copy.querySelector("span").textContent = text; };
-  run.onchange = show;
-  field.onfocus = () => field.select();
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(field.value);
-      said("Copied");
-    } catch { // not allowed: it is selected, for Ctrl-C
-      field.focus();
-      said("Select it and copy");
-    }
-  };
-  send.hidden = !navigator.share; // a phone's own ways to send it
-  send.onclick = () => navigator.share({ title: document.title, url: field.value }).catch(() => {});
-  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); }); // outside of it
-  return () => { show(); dialog.showModal(); };
+// The link itself. `setup` has the settings that aren't as they are at first, as
+// { name: value }, with null for those to leave out.
+export function linkTo(setup) {
+  const values = Object.entries(setup).filter(([, value]) => value !== null);
+  return location.origin + location.pathname + (values.length ? `?${new URLSearchParams(values)}` : "");
+}
+export async function copyLink(setup, said) {
+  const link = linkTo(setup);
+  try {
+    await navigator.clipboard.writeText(link);
+    said("Link to this view copied");
+  } catch { // not allowed: it is shown, to be copied by hand
+    prompt("A link to this view:", link);
+  }
 }

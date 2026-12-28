@@ -264,12 +264,6 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 
 .state-EXECUTOR_ERROR, .state-SYSTEM_ERROR { color: #c62828; }
 
-/* The link to a setup */
-#share p { margin: 0 0 .9rem; } #share p:last-child { margin: .9rem 0 0; }
-#share select, #share input { font: inherit; font-size: .9rem; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--fg); }
-#share select { max-width: 100%; }
-.share-link { display: flex; flex-wrap: wrap; gap: .4rem; } .share-link input { flex: 1 1 14rem; min-width: 0; }
-.share-link .primary { min-width: 9.5rem; justify-content: center; background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 
 /* About this demo: a click on the backdrop (the dialog element outside
    .dialog-body) closes it */
