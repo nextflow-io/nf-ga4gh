@@ -10,6 +10,7 @@ import { zstdCompress, zstdDecompressSync, constants as zc } from "node:zlib";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
+import { build } from "esbuild";
 import { withGuide } from "./guide.mjs";
 import { commit } from "./versions.mjs";
 
@@ -26,6 +27,7 @@ async function main() {
     process.exit(1);
   }
   await assemble(site);
+  await bundle(site);
   const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
   // The names have a hash of what is in the files: a browser that has kept some
   // of them from an older machine can't mix them with this one's.
@@ -58,13 +60,24 @@ async function writeSnapshot(site, from, name, hash) {
   const start = header + JSON.parse(raw.subarray(12, header)).inputBytes;
   const cuts = [0];
   for (let at = start + partBytes; at < raw.length; at += partBytes) cuts.push(at);
-  const snapshotParts = await Promise.all(cuts.map(async (offset, i) => {
+  const frames = await Promise.all(cuts.map(async (offset, i) => {
     const slice = raw.subarray(offset, cuts[i + 1]);
-    const zst = await promisify(zstdCompress)(slice, { params: { [zc.ZSTD_c_compressionLevel]: 19 } });
-    const file = `${name}.${String(i).padStart(3, "0")}.${hash(zst)}.zst`;
-    await writeFile(join(site, file), zst);
-    return { file, offset, bytes: slice.length, size: zst.length };
+    return { bytes: slice.length, zst: await promisify(zstdCompress)(slice, { params: { [zc.ZSTD_c_compressionLevel]: 19 } }) };
   }));
+  // Several parts to a file, one after the other: GitHub Pages limits how many
+  // requests a network may make. `at` is where in its file a part starts.
+  const snapshotParts = [];
+  const perFile = Math.ceil(frames.length / 4);
+  for (let i = 0; i < frames.length; i += perFile) {
+    const some = frames.slice(i, i + perFile), all = Buffer.concat(some.map(({ zst }) => zst));
+    const file = `${name}.${i / perFile}.${hash(all)}.zst`;
+    await writeFile(join(site, file), all);
+    let at = 0;
+    for (const { bytes, zst } of some) {
+      snapshotParts.push({ file, at, bytes, size: zst.length });
+      at += zst.length;
+    }
+  }
   const compressedBytes = snapshotParts.reduce((sum, part) => sum + part.size, 0);
   return { snapshotParts, compressedBytes };
 }
@@ -109,7 +122,9 @@ export async function assemble(site) {
   await cp(join(mods, "@xterm/xterm/css/xterm.css"), join(site, "xterm/xterm.css"));
   await cp(join(mods, "@xterm/addon-fit/lib/addon-fit.mjs"), join(site, "xterm/addon-fit.mjs"));
   await cp(join(mods, "@xterm/addon-web-links/lib/addon-web-links.mjs"), join(site, "xterm/addon-web-links.mjs"));
-  await cp(join(mods, "fzstd/esm/index.mjs"), join(site, "fzstd.mjs"));
+  // the worker that unpacks the machine: one file, as it can't import (startUnzstd in web/main.js)
+  await writeFile(join(site, "unpack.js"), (await Promise.all([join(mods, "fzstd/esm/index.mjs"), join(here, "web/unzstd.js")].map((file) => readFile(file, "utf8")))).join("\n"));
+  await rm(join(site, "unzstd.js"));
   // the examples' code, for the Examples menu: the same files as in the machine
   await cp(join(here, "examples"), join(site, "examples"), { recursive: true });
   for (const file of ["hello.nf", "drs.nf"]) await cp(join(here, file), join(site, "examples", file));
@@ -124,6 +139,27 @@ export async function assemble(site) {
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 `);
+}
+
+// The page's own code, xterm.js's and unkernel's, each in many files, in a few:
+// GitHub Pages limits how many requests a network may make. preview.mjs doesn't
+// do this, and shows web/ as it is.
+async function bundle(site) {
+  const { metafile } = await build({
+    absWorkingDir: site, entryPoints: ["main.js"], outdir: ".", allowOverwrite: true, metafile: true, logLevel: "warning",
+    bundle: true, splitting: true, format: "esm", target: "esnext", chunkNames: "code-[hash]",
+    logOverride: { "duplicate-case": "silent" }, // in unkernel
+  });
+  // what is in them now
+  const made = new Set(Object.keys(metafile.outputs));
+  for (const file of Object.keys(metafile.inputs)) if (!made.has(file)) await rm(join(site, file));
+  const styles = ["xterm/xterm.css", "style.css"];
+  await writeFile(join(site, "style.css"), (await Promise.all(styles.map((file) => readFile(join(site, file), "utf8")))).join("\n"));
+  await rm(join(site, styles[0]));
+  const index = join(site, "index.html"), link = `  <link rel="stylesheet" href="${styles[0]}">\n`;
+  const html = await readFile(index, "utf8");
+  if (!html.includes(link)) throw new Error("web/index.html has changed: update bundle() in site.mjs");
+  await writeFile(index, html.replace(link, ""));
 }
 
 // The Diagram tab draws any run on the diagram of drs.nf: what that says of

@@ -366,8 +366,8 @@ cost the most. The build now:
 
 And the page downloads zstd, not gzip. Browsers can't decompress zstd
 themselves, so the page brings fzstd (24 KB of JavaScript). `site.mjs`
-compresses the snapshot in 16 MiB pieces, each a file of its own; the page
-downloads four at a time and decompresses each in a Web Worker as soon as it
+compresses the snapshot in 16 MiB pieces, and packs them into four files; the page
+downloads those at once and decompresses each piece in a Web Worker as soon as it
 arrives, so decompressing overlaps the download. The workers are given
 all of their code as a blob, since WebKit (every browser on iPhones) blocks a
 worker's own imports on a page isolated by a service worker. (fzstd's streaming decoder
@@ -447,12 +447,17 @@ the machine in JavaScriptCore, the engine of the browsers on iPhones: there the
 machine takes 0.45 GB at its peak, while `hello.nf` runs (0.67 GB with the files
 in memory and the JIT on).
 
-The browser keeps the snapshot's parts (`openKept` in `web/main.js`), so only
+GitHub Pages limits how many requests a network may make. So the snapshot's
+pieces are in four files, and `site.mjs` bundles the page's code, xterm.js's and
+unkernel's with [esbuild](https://esbuild.github.io), without minifying it.
+`preview.mjs` serves `web/` as it is.
+
+The browser keeps the snapshot's pieces (`openKept` in `web/main.js`), so only
 the first visit after a new build downloads them.
 
 It keeps what it reads of the disk too (`web/disk.js`). unkernel asks for the
 disk 256 KiB or so at a time, all over it, which was over a hundred requests a
-visit, and GitHub Pages limits how many a visitor may make. So `site.mjs` puts the
+visit. So `site.mjs` puts the
 pieces that the start and the examples read (`out/reads.json`) at the front of
 the disk's file, in that order, and the page asks for 4 MiB of them at a time.
 Requests for the disk, with Funnel v0.12.3:
