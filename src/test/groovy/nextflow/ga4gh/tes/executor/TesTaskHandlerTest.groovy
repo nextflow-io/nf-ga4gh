@@ -189,7 +189,8 @@ class TesTaskHandlerTest extends Specification {
         def handler = new TesTaskHandler(task, executor)
 
         when:
-        def outputs = handler.newTesTask().outputs.collectEntries { [(it.path): it.url] }
+        // without the scheme of local paths, which other tests check
+        def outputs = handler.newTesTask().outputs.collectEntries { [(it.path): it.url - 'file://'] }
 
         then:
         outputs['/work/.command.out'] == '/work/ab/cdef/.command.out'
