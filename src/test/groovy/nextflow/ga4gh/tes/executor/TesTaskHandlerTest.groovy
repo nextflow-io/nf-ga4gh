@@ -243,7 +243,8 @@ class TesTaskHandlerTest extends Specification {
         def executor = Mock(TesExecutor)
         def param = Mock(FileOutParam) {
             getType() >> 'file'
-            getFilePatterns(_, _) >> ['result.txt', 'part.*.tsv']
+            isGlob() >> true
+            getFilePatterns(_, _) >> ['result.txt', 'part.*.tsv', '{x,y}.log']
         }
         def task = Mock(TaskRun) {
             getInputFilesMap() >> [:]
@@ -257,13 +258,16 @@ class TesTaskHandlerTest extends Specification {
         def handler = new TesTaskHandler(task, executor)
 
         when:
-        def outputs = handler.newTesTask().outputs.collectEntries { [(it.path): it.url] }
+        // without the scheme of local paths, which other tests check
+        def outputs = handler.newTesTask().outputs.collectEntries { [(it.path): it.url - 'file://'] }
 
         then:
         outputs['/work/.command.out'] == '/work/ab/cdef/.command.out'
         outputs['/work/.exitcode'] == '/work/ab/cdef/.exitcode'
         outputs['/work/result.txt'] == '/store/results/result.txt'
         outputs['/work/part.*.tsv'] == '/store/results'
+        outputs['/work/x.lo[*g]'] == '/store/results'
+        outputs['/work/y.lo[*g]'] == '/store/results'
     }
 
     def 'should apply tags to TES task'() {
