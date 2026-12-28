@@ -172,7 +172,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 :root:not([data-theme="light"]) #dashboard-box { filter: invert(.9) hue-rotate(180deg); }
 #dashboard-box[hidden] { display: none; }
 
-/* The tasks as a list (tasks.js), for every TES server */
+/* The tasks as a list (task-list.js), for every TES server */
 #tes-view { position: relative; }
 #tes-view > #tasks-as { position: absolute; right: .8rem; bottom: .8rem; padding: .7rem; border-radius: 99px; background: var(--bg); box-shadow: 0 2px 10px rgb(0 0 0 / .3); }
 #tes-view > #tasks-as[hidden] { display: none; }

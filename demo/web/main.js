@@ -1,7 +1,7 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { showDiagram } from "./diagram.js";
 import { EXAMPLES } from "./examples.js";
-import { busy, setUpTasks } from "./tasks.js";
+import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
 import { copyLink, linked, unlink } from "./share.js";
@@ -769,7 +769,7 @@ function toast(text, seconds = 6) {
 // The TES server's own web dashboard in a frame, if it has one (Funnel does), through
 // sw.js: the worker passes the dashboard's requests here, and this page fetches them
 // from the server in the VM. The worker starts while the machine downloads; the frame
-// opens once the machine is running (startDashboard). The list of tasks (tasks.js) is
+// opens once the machine is running (startDashboard). The list of tasks (task-list.js) is
 // for every server, and where there are no service workers (Firefox in a private
 // window, for one). A button switches between the two; the page remembers which.
 let machineStarted;
