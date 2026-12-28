@@ -8,7 +8,6 @@ import { copyLink, linked, unlink } from "./share.js";
 import { highlight } from "./code.js";
 import { startLoading } from "./loading.js";
 import { steady } from "./steady.js";
-import { setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
@@ -597,7 +596,7 @@ function setUpFontSize(fit) {
 }
 
 // "About this demo", and a short message at the bottom of the terminal.
-// Opens on load unless "Don't show this when the page opens" was ticked.
+// Opens on load until it has been closed once in this browser.
 // Esc closes it (the browser does that for a modal dialog), as do the × and
 // a click outside it. Its commands run in the terminal: at once if the
 // machine is up, else as soon as it is.
@@ -617,14 +616,12 @@ function run(command) {
 
 function setUpAbout() {
   const about = $("about");
-  const skip = $("about-skip");
   const open = () => {
     about.showModal();
     drawDiagram();
   };
   about.addEventListener("close", () => loading && !$("toast").hidden && showToast(true)); // it was under the guide
   $("about-open").onclick = open;
-  setUpSheet(about);
   about.addEventListener("close", focusTerminal);
   // the dialog element is only its backdrop and frame: its content is in .dialog-body
   about.addEventListener("click", (e) => {
@@ -660,13 +657,11 @@ function setUpAbout() {
     }
   };
   $("how").addEventListener("toggle", drawDiagram);
-  skip.checked = localStorage.getItem("about") === "skip";
-  skip.onchange = () => {
-    if (skip.checked) localStorage.setItem("about", "skip");
-    else localStorage.removeItem("about");
-  };
+  // Once closed, it doesn't open with the page again, but it does if an error closed it
+  const seen = localStorage.getItem("about") === "skip";
+  about.addEventListener("close", () => $("error").hidden && localStorage.setItem("about", "skip"));
   // the page has opened it already, before this script came, unless it was in doubt
-  const shown = "shown" in about.dataset || skip.checked || linkedExample();
+  const shown = "shown" in about.dataset || seen || linkedExample();
   return () => (shown ? drawDiagram() : open());
 }
 
@@ -714,7 +709,6 @@ function codeOf(file) {
 // The Examples menu. Like the guide's, its commands wait for the machine if they must.
 function setUpExamples() {
   const examples = $("examples");
-  setUpSheet(examples);
   const button = (icon, label, command, className = "") => {
     const b = document.createElement("button");
     b.type = "button";

@@ -273,8 +273,7 @@ dialog {
   width: min(42rem, calc(100vw - 2rem)); max-width: none; padding: 0; border: 1px solid var(--line);
   border-radius: calc(var(--radius) * 2); background: var(--bg); color: var(--fg); box-shadow: 0 16px 48px rgb(0 0 0 / .4);
 }
-dialog::backdrop { background: rgb(0 0 0 / .5); opacity: calc(1 - var(--gone, 0)); }
-.grabber { display: none; }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
 .dialog-body { position: relative; padding: 1.5rem 1.75rem 1.25rem; }
 dialog h2 { margin: 0 2rem .75rem 0; font: 600 1.25rem var(--heading-font); }
 dialog h3 { margin: 1.25rem 0 .1rem; font-size: 1rem; }
@@ -282,10 +281,7 @@ dialog h3 + .hint { margin: 0 0 .4rem; font-size: .85rem; }
 dialog ul { margin: 0; padding-left: 1.2rem; }
 dialog li { margin: .35rem 0; }
 dialog .hint { font-size: .85rem; }
-.skip { margin: .6rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; }
-.skip .hint { display: inline-flex; align-items: center; gap: .3rem; }
-.skip label { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
-.skip input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
+.reopens { display: flex; align-items: center; justify-content: flex-end; gap: .3rem; margin: .6rem 0 0; }
 .dialog-close { position: absolute; top: .75rem; right: .75rem; margin: 0; }
 .dialog-close .icon-button { border-color: transparent; }
 #about-versions { margin: .9rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; min-height: 1.5em; }
@@ -519,15 +515,10 @@ dialog details p { margin: .4rem 0; }
     width: 100%; margin: auto 0 0; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
     border-width: 1px 0 0; border-radius: 1rem 1rem 0 0;
   }
-  .dialog-body { padding: .1rem 1.1rem calc(1rem + env(safe-area-inset-bottom)); }
-  /* to drag the sheet down by (sheet.js); it stays at the top as the sheet scrolls */
-  .grabber { display: flex; justify-content: center; align-items: center; position: sticky; top: 0; z-index: 1; height: 1.75rem; touch-action: none; cursor: grab; background: inherit; }
-  .grabber::before { content: ""; width: 2.5rem; height: .3rem; border-radius: 1rem; background: currentColor; opacity: .3; }
+  .dialog-body { padding: 1.25rem 1.1rem calc(1rem + env(safe-area-inset-bottom)); }
   .dialog-close .icon-button { width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center; }
-  .dialog-close { top: -.55rem; right: .4rem; z-index: 2; }
+  .dialog-close { top: .4rem; right: .4rem; }
   dialog summary { padding: .35rem 0; }
-  .skip label { min-height: 2.25rem; }
-  .skip { margin-top: .2rem; font-size: .8rem; }
 }
 /* larger phones: from 500 px or so, Funnel's dashboard opens its menu over its tasks */
 @media (min-width: 396px) and (max-width: 500px) {
