@@ -966,6 +966,12 @@ async function main() {
   if (info.cpus > 1 && reloadForIsolation(await worker)) {
     return;
   }
+  // No isolation, as without service workers in the browsers that apps such as LinkedIn
+  // open links in: a machine with one CPU doesn't need it.
+  if (info.cpus > 1 && !crossOriginIsolated && info.fallback) {
+    console.info("Not cross-origin isolated: starting the machine with one CPU, which is slower");
+    Object.assign(info, info.fallback);
+  }
   if (info.cpus > 1 && !crossOriginIsolated) {
     console.error("Not cross-origin isolated: serve the page with the COOP and COEP headers, or allow its service worker");
     failed("The page couldn't finish setting itself up. Try again, or if this is a private window, " +
@@ -995,9 +1001,9 @@ async function main() {
     cpus: info.cpus,
     restore: snapshot,
     net: offline,
-    // Several CPUs run in Web Workers, which needs a cross-origin isolated
-    // page. Without isolation (one CPU), the kernel runs on this thread.
-    worker: crossOriginIsolated,
+    // Several CPUs need a cross-origin isolated page. One doesn't, in a worker
+    // either: patchUnkernel in site.mjs changes only the worker's code.
+    worker: true,
     transferRestore: true,
     // unkernel compiles the machine's busiest code to WebAssembly as it runs.
     // That takes 70 MB while Nextflow runs, in WebKit, to save it 5% of the

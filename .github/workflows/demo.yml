@@ -53,6 +53,8 @@ jobs:
           path: |
             demo/out/demo.json
             demo/out/demo.snap.zst
+            demo/out/demo-1cpu.json
+            demo/out/demo-1cpu.snap.zst
             demo/out/root.erofs
           key: >-
             demo-machine-${{ hashFiles('src/main/**', 'gradle/**', '*.gradle', 'VERSION', '.github/workflows/demo.yml',
@@ -111,8 +113,14 @@ jobs:
         if: steps.machine.outputs.cache-hit != 'true'
         run: node build.mjs
 
+      # and the one with one CPU, for browsers that can't run several
       - name: Check it runs every example
-        run: node run.mjs --examples
+        run: |
+          node run.mjs --fallback --examples > "$RUNNER_TEMP/one-cpu.log" 2>&1 &
+          node run.mjs --examples
+          code=0; wait $! || code=$?
+          echo "With one CPU:"; cat "$RUNNER_TEMP/one-cpu.log"
+          exit $code
 
       - name: Keep the machine for the next build
         if: steps.machine.outputs.cache-hit != 'true'
@@ -121,6 +129,8 @@ jobs:
           path: |
             demo/out/demo.json
             demo/out/demo.snap.zst
+            demo/out/demo-1cpu.json
+            demo/out/demo-1cpu.snap.zst
             demo/out/root.erofs
           key: ${{ steps.machine.outputs.cache-primary-key }}
 

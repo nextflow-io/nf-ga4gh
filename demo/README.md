@@ -501,16 +501,21 @@ when choosing a host:
   Pages, the page's service worker (`web/sw.js`) adds them, as
   coi-serviceworker does: the page reloads itself once, on the first visit.
   `node serve.mjs --plain` serves the site without the headers, to try that.
-  Only browsers that block service workers (some private windows) then
-  can't run it. A one-CPU machine (`node build.mjs --cpus 1`) needs neither
-  header, because the page then runs the kernel on its own thread, but it is
-  slower (measured before the warm JVM):
+  Some browsers have no service workers: private windows of some, and on
+  iPhones the ones that apps such as LinkedIn open links in. There the page
+  starts a second saved machine, with one CPU, which needs neither the
+  headers nor the worker. `build.mjs` makes both, on the same disk, and
+  `site.mjs` puts what the page needs to know of the second under `fallback` in
+  `demo.json`. In Chromium, on a desktop:
 
   | | 4 CPUs, isolated | 1 CPU, no headers |
   | --- | --- | --- |
-  | Snapshot, zstd -19 | 100 MiB | 95 MiB |
-  | `nextflow run hello.nf` in Node | 40 s | 69 s |
-  | The same in the browser | 44–48 s | 76 s |
+  | Snapshot, zstd -19 | 55.5 MiB | 51.8 MiB |
+  | Start | about 5 s | about 5 s |
+  | `nextflow run hello.nf` | 5–6 s | about 8 s |
+
+  Without a service worker, there is the page's own list of tasks rather than
+  Funnel's dashboard.
 - **Range requests.** The machine's disk, `root.*.erofs` (153 MiB), is read in
   pieces.
 - **The download size.** The snapshot is about 55 MiB, in zstd-compressed

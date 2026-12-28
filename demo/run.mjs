@@ -1,13 +1,13 @@
 // Restores the saved demo machine, as a visitor's browser would, and runs a
 // command in it (by default the hello workflow).
 //
-//   node run.mjs [--out DIR] [--examples | command...]
+//   node run.mjs [--out DIR] [--fallback] [--examples | command...]
 //   node run.mjs nextflow run hello.nf
 //   node run.mjs sh -c 'wget -qO- localhost:8000/v1/tasks'
 //   node run.mjs --examples   # every command of the page's Examples menu
 //
-// --examples also notes which pieces of the disk are read, in which order, in
-// reads.json: site.mjs lays the page's disk out by it.
+// --fallback takes the machine with one CPU. --examples also notes which pieces of the disk are read, in which order, in
+// reads.json, but not with --fallback: site.mjs lays the page's disk out by it.
 import { createKernel, decodeSnapshot, directBackend } from "unkernel";
 import { existsSync } from "node:fs";
 import { open, readFile, writeFile } from "node:fs/promises";
@@ -21,17 +21,19 @@ const here = dirname(fileURLToPath(import.meta.url));
 let argv = process.argv.slice(2);
 let outArg = join(here, "out");
 if (argv[0] === "--out") [outArg, argv] = [argv[1], argv.slice(2)];
-const out = resolve(outArg);
+const fallback = argv[0] === "--fallback";
+if (fallback) argv = argv.slice(1);
+const out = resolve(outArg), saved = join(out, fallback ? "demo-1cpu" : "demo");
 const command = argv.length ? argv : ["nextflow", "run", "hello.nf"];
-if (!existsSync(join(out, "demo.json")) || !existsSync(join(out, "demo.snap.zst"))) {
+if (!existsSync(`${saved}.json`) || !existsSync(`${saved}.snap.zst`)) {
   console.error(`No snapshot in ${out}. Run node build.mjs first (with the same --out).`);
   process.exit(1);
 }
-const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
+const info = JSON.parse(await readFile(`${saved}.json`, "utf8"));
 
 const secs = (t) => ((Date.now() - t) / 1000).toFixed(1) + " s";
 let t = Date.now();
-const snap = decodeSnapshot(zstdDecompressSync(await readFile(join(out, "demo.snap.zst"))));
+const snap = decodeSnapshot(zstdDecompressSync(await readFile(`${saved}.snap.zst`)));
 const examples = command[0] === "--examples";
 const PIECE = 262144; // as unkernel reads a disk over HTTP, and as in web/disk.js
 const reads = new Set();
@@ -63,7 +65,7 @@ if (examples) {
       console.log(`exit ${r.exitCode}, looking for ${prints}\n${r.stdout}\n${r.stderr}`);
     }
   }
-  await writeFile(join(out, "reads.json"), JSON.stringify([...reads]) + "\n");
+  if (!fallback) await writeFile(join(out, "reads.json"), JSON.stringify([...reads]) + "\n");
   console.log(`${reads.size} pieces of the disk read, ${(reads.size * PIECE / 2 ** 20).toFixed(0)} MiB`);
   process.exit(failed ? 1 : 0);
 }

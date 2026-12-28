@@ -32,7 +32,20 @@ async function main() {
   const hash = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 10);
   info.commit = commit() ?? info.commit; // the page's, which can be newer than the machine
   info.disk = await writeDisk(site, out, hash);
-  const raw = zstdDecompressSync(await readFile(join(out, "demo.snap.zst")));
+  Object.assign(info, await writeSnapshot(site, join(out, "demo.snap.zst"), "demo.snap", hash));
+  // the machine with one CPU, for browsers that can't run several (web/main.js)
+  if (existsSync(join(out, "demo-1cpu.json"))) {
+    const { cpus, distroSha256 } = JSON.parse(await readFile(join(out, "demo-1cpu.json"), "utf8"));
+    if (distroSha256 !== info.distroSha256) throw new Error("demo-1cpu.json is of another disk: run node build.mjs --fallback again");
+    info.fallback = { cpus, ...await writeSnapshot(site, join(out, "demo-1cpu.snap.zst"), "demo-1cpu.snap", hash) };
+  } else if (info.cpus > 1) console.log("no demo-1cpu.json: the page will need cross-origin isolation (run node build.mjs --fallback first)");
+  await writeFile(join(site, "demo.json"), JSON.stringify(info, null, 2) + "\n");
+  console.log(`site in ${site}`);
+}
+
+// A saved machine, in parts. Returns what the page needs to know of them.
+async function writeSnapshot(site, from, name, hash) {
+  const raw = zstdDecompressSync(await readFile(from));
   // In parts, each a zstd frame of its own: the page fetches several at once and
   // decompresses each one in a worker as soon as it arrives, while the rest
   // download. Browsers have no zstd decoder of their own (gzip would be 18%
@@ -48,13 +61,12 @@ async function main() {
   const snapshotParts = await Promise.all(cuts.map(async (offset, i) => {
     const slice = raw.subarray(offset, cuts[i + 1]);
     const zst = await promisify(zstdCompress)(slice, { params: { [zc.ZSTD_c_compressionLevel]: 19 } });
-    const file = `demo.snap.${String(i).padStart(3, "0")}.${hash(zst)}.zst`;
+    const file = `${name}.${String(i).padStart(3, "0")}.${hash(zst)}.zst`;
     await writeFile(join(site, file), zst);
     return { file, offset, bytes: slice.length, size: zst.length };
   }));
   const compressedBytes = snapshotParts.reduce((sum, part) => sum + part.size, 0);
-  await writeFile(join(site, "demo.json"), JSON.stringify({ ...info, snapshotParts, compressedBytes }, null, 2) + "\n");
-  console.log(`site in ${site}`);
+  return { snapshotParts, compressedBytes };
 }
 
 // The machine's disk, with the pieces that its start and the examples read at the

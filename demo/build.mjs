@@ -1,6 +1,7 @@
 // Builds the demo machine in unkernel and saves it as a snapshot.
 //
 //   node build.mjs [--assets DIR] [--out DIR] [--cpus N] [--memory MiB] [--ca FILE]
+//   node build.mjs --fallback   # only the machine with one CPU, from root.erofs
 //   node build.mjs --base-key   # prints what base.erofs is made of, as a hash
 //
 // The machine is Alpine Linux with a jlink'd Java runtime, Nextflow, the
@@ -19,9 +20,13 @@
 //   demo.snap.zst   the saved machine, zstd-compressed (what a page would serve)
 //   demo.json       how to restore it: cpus, memory, unkernel version, sizes;
 //                   and what it runs, and the commit it was built from (versions.mjs)
+//   demo-1cpu.*     the same two for a machine with one CPU on the same disk, for
+//                   browsers that can't run several (see "Hosting the page" in the
+//                   README). It is made at the same time, by a second build.mjs.
 import { createKernel, fetchDistro, directBackend, nodeFs, encodeSnapshot } from "unkernel";
 import { cp, mkdir, readFile, writeFile, stat, copyFile, mkdtemp } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { zstdCompressSync, constants as zc } from "node:zlib";
 import { createHash } from "node:crypto";
 import { tmpdir, availableParallelism } from "node:os";
@@ -39,9 +44,12 @@ const { values: args } = parseArgs({
     memory: { type: "string", default: "1024" },
     ca: { type: "string" },
     "base-key": { type: "boolean", default: false },
+    fallback: { type: "boolean", default: false },
   },
 });
-const cpus = Number(args.cpus);
+const { fallback } = args;
+const cpus = fallback ? 1 : Number(args.cpus);
+const saved = fallback ? "demo-1cpu" : "demo"; // the files' name
 const memoryMiB = Number(args.memory);
 const assets = resolve(args.assets);
 const out = resolve(args.out);
@@ -153,7 +161,7 @@ async function start(image, memory) {
   });
   host = await vm.mount("/host", nodeFs(stage));
 }
-await start(haveBase ? base : await fetchDistro("alpine"), 2048); // room for the packages and what they are made into
+if (!fallback) await start(haveBase ? base : await fetchDistro("alpine"), 2048); // room for the packages and what they are made into
 
 // Visitors get the guest's default account, `user`; the setup runs as root.
 async function sh(name, script, user = "root") {
@@ -167,7 +175,8 @@ async function sh(name, script, user = "root") {
   return r;
 }
 
-if (haveBase) console.log("[packages] kept from an earlier build");
+if (fallback) console.log("[disk] the one in --out");
+else if (haveBase) console.log("[packages] kept from an earlier build");
 else {
   await sh("packages", PACKAGES);
   await sh("base", BASE);
@@ -176,7 +185,7 @@ else {
   await writeFile(baseKeyFile, baseKey);
 }
 
-await sh("install", `
+if (!fallback) await sh("install", `
 mkdir -p /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} /opt/demo
 install -m 755 /host/nextflow-slim /usr/local/bin/nextflow
 install -m 755 /host/funnel /host/drs-lite /host/sprocket /host/nocontainer /host/nfwarm-server /usr/local/bin/
@@ -209,14 +218,23 @@ du -sh /opt/compliance /usr/local/bin/funnel /usr/local/bin/drs-lite /opt/nextfl
 
 // The disk: this machine's files, compressed, in the format of the Alpine
 // image that it started from. Not what is mounted on them, such as /tmp.
-await sh("disk", `
+if (!fallback) await sh("disk", `
 mkdir -p /tmp/root && mv /opt/erofs /tmp/ && mount --bind / /tmp/root
 cd /tmp/erofs && ./ld-musl-*.so.1 --library-path . ./mkfs.erofs --quiet -L kwroot -zlz4hc,level=9 -C65536 /host/root.erofs /tmp/root
 ls -la /host/root.erofs`);
-await host.unmount();
-await vm.stop?.();
 const image = join(out, "root.erofs");
-await copyFile(join(stage, "root.erofs"), image);
+let other; // the build of the machine with one CPU
+if (!fallback) {
+  await host.unmount();
+  await vm.stop?.();
+  await copyFile(join(stage, "root.erofs"), image);
+  if (cpus > 1) {
+    const child = spawn(process.execPath, [import.meta.filename, "--fallback", "--assets", assets, "--out", out, "--memory", args.memory], { stdio: ["ignore", "pipe", "inherit"] });
+    let said = "";
+    child.stdout.on("data", (data) => (said += data));
+    other = new Promise((done) => child.on("close", (code) => done({ code, said })));
+  }
+}
 await start(image, memoryMiB);
 
 await sh("funnel", `
@@ -232,7 +250,7 @@ cat /tmp/drs-lite.log; exit 1`, "user");
 
 // One run without the warm JVM below, over both TES and DRS: run.mjs --examples
 // checks the rest of the machine, but always with the warm JVM.
-await sh("cold run", `cd ~ && NXF_ANSI_LOG=false nextflow run drs.nf > /tmp/cold-run.log 2>&1 || { cat /tmp/cold-run.log; exit 1; }
+if (!fallback) await sh("cold run", `cd ~ && NXF_ANSI_LOG=false nextflow run drs.nf > /tmp/cold-run.log 2>&1 || { cat /tmp/cold-run.log; exit 1; }
 grep -q "Initialized TES executor" /tmp/cold-run.log && grep -q "^gc_rich.*100.0%" drs/results/sequences.gc.tsv || { cat /tmp/cold-run.log drs/results/*; exit 1; }
 grep -E "TES executor|published as" /tmp/cold-run.log`, "user");
 
@@ -275,14 +293,19 @@ let t = Date.now();
 const raw = await new Promise((ok, fail) =>
   vm.snapshot({ commit: (s) => ok(encodeSnapshot(s)) }).catch(fail));
 const zst = zstdCompressSync(raw, { params: { [zc.ZSTD_c_compressionLevel]: 19, [zc.ZSTD_c_nbWorkers]: availableParallelism() } });
-await writeFile(join(out, "demo.snap.zst"), zst);
+await writeFile(join(out, `${saved}.snap.zst`), zst);
 const mib = (n) => +(n / 2 ** 20).toFixed(1);
 const info = {
   distroSha256, cpus, memoryMiB, unkernel: unkernelVersion, ...installed,
   snapshotBytes: raw.length, snapshotMiB: mib(raw.length), zstdMiB: mib(zst.length),
   builtAt: new Date().toISOString(),
 };
-await writeFile(join(out, "demo.json"), JSON.stringify(info, null, 2) + "\n");
+await writeFile(join(out, `${saved}.json`), JSON.stringify(info, null, 2) + "\n");
 console.log(`[snapshot] ${secs(t)}: ${info.snapshotMiB} MiB, ${info.zstdMiB} MiB compressed`);
+if (other) {
+  const { code, said } = await other;
+  console.log(`The machine with one CPU:\n${said.replace(/^/gm, "  ")}`);
+  if (code !== 0) throw new Error("the machine with one CPU could not be built");
+}
 console.log(`[done] ${secs(t0)}, in ${out}`);
 process.exit(0);
