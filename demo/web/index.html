@@ -230,9 +230,19 @@
 
   <script>
     // If the page's script doesn't arrive, as when GitHub limits how much a network may ask
-    // for, nothing else here would say so. Asks again, later each time.
+    // for, nothing else here would say so. Asks again, later each time. The script can also be
+    // gone, if the browser kept this page from before a newer one was published.
     let scriptTries = 0;
-    function scriptFailed(script) {
+    async function newerPage(script) {
+      const name = (src) => src.split("?")[0].split("/").pop();
+      const res = await fetch(location.pathname, { cache: "reload" });
+      const [, now] = (res.ok && /<script [^>]*data-kept[^>]* src="([^"]+)"/.exec(await res.text())) || [];
+      if (!now || name(now) === name(script.src) || sessionStorage.getItem("newer") === now) return false;
+      sessionStorage.setItem("newer", now); // once for each
+      return true;
+    }
+    async function scriptFailed(script) {
+      if (await newerPage(script).catch(() => false)) return location.reload();
       const say = document.getElementById("toast-text").children;
       if (++scriptTries > 6) {
         say[0].textContent = "The page could not be loaded. Try again in a few minutes.";
