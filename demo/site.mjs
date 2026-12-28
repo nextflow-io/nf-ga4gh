@@ -31,8 +31,7 @@ async function main() {
   // of them from an older machine can't mix them with this one's.
   const hash = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 10);
   info.commit = commit() ?? info.commit; // the page's, which can be newer than the machine
-  info.disk = `root.${info.distroSha256.slice(0, 10)}.erofs`;
-  await cp(join(out, "root.erofs"), join(site, info.disk));
+  info.disk = await writeDisk(site, out, hash);
   const raw = zstdDecompressSync(await readFile(join(out, "demo.snap.zst")));
   // In parts, each a zstd frame of its own: the page fetches several at once and
   // decompresses each one in a worker as soon as it arrives, while the rest
@@ -56,6 +55,27 @@ async function main() {
   const compressedBytes = snapshotParts.reduce((sum, part) => sum + part.size, 0);
   await writeFile(join(site, "demo.json"), JSON.stringify({ ...info, snapshotParts, compressedBytes }, null, 2) + "\n");
   console.log(`site in ${site}`);
+}
+
+// The machine's disk, with the pieces that its start and the examples read at the
+// front, in the order they are read (reads.json, from `node run.mjs --examples`):
+// the page gets them in few requests. Returns its name and its layout, which
+// web/disk.js reads.
+async function writeDisk(site, out, hash) {
+  const PIECE = 262144;
+  const image = await readFile(join(out, "root.erofs"));
+  const reads = join(out, "reads.json");
+  const front = existsSync(reads) ? JSON.parse(await readFile(reads, "utf8")) : [];
+  if (!front.length) console.log("no reads.json: the page will need more requests (run node run.mjs --examples first)");
+  const count = Math.ceil(image.length / PIECE);
+  if (new Set(front).size !== front.length || front.some((i) => !(i >= 0 && i < count))) throw new Error("reads.json is not of this disk: run node run.mjs --examples again");
+  const first = new Set(front);
+  const order = [...front, ...Array.from({ length: count }, (_, i) => i).filter((i) => !first.has(i))];
+  const laidOut = Buffer.alloc(count * PIECE); // the last piece, which is shorter, may be anywhere
+  order.forEach((piece, at) => image.copy(laidOut, at * PIECE, piece * PIECE, (piece + 1) * PIECE));
+  const file = `root.${hash(laidOut)}.erofs`;
+  await writeFile(join(site, file), laidOut);
+  return `${file}#disk=${[image.length, ...front].map((n) => n.toString(36)).join(".")}`;
 }
 
 // The service worker sends some addresses to the server in the machine. A file of the
@@ -108,7 +128,7 @@ async function checkTexts() {
 // next to the memory itself: twice over is more than a phone gives a page.
 // These let the page pass the snapshot in pieces (snapshot.memory.records),
 // which unkernel's worker copies into place one at a time, freeing each.
-// And the worker reads the disk with web/steady.js: a read that fails, as when
+// And the worker reads the disk with web/disk.js and web/steady.js: a read that fails, as when
 // a phone's page was left for another app, breaks the machine.
 // They fit the version package.json pins; one that no longer fits stops the
 // build here.
@@ -124,10 +144,12 @@ async function patchUnkernel(site) {
     "if (!(m.buffer instanceof ArrayBuffer)) return [sentSnapshot(s), []];",
     "if (!(m.buffer instanceof ArrayBuffer)) return [sentSnapshot(s), (m.records ?? []).map((r) => r.buffer)];");
   const { steady } = await import("./web/steady.js");
-  if (/["\\]/.test(steady)) throw new Error('web/steady.js: no " or \\ in steady(), which goes into a string');
-  // on one line: without its comments
-  const source = String(steady).replace(/\/\/.*$/gm, "").replace(/\s*\n\s*/g, " ");
-  await patch("web.mjs", "/*unkernel-worker:web*/", `/*unkernel-worker:web*/self.fetch=(${source})({tries:40});`);
+  const { diskReader } = await import("./web/disk.js");
+  if (/["\\]/.test(`${steady}${diskReader}`)) throw new Error('web/steady.js, web/disk.js: no " or \\ in steady() and diskReader(), which go into a string');
+  // on one line: without their comments
+  const [again, disk] = [steady, diskReader].map((f) => String(f).replace(/\/\/ .*$/gm, "").replace(/\s*\n\s*/g, " "));
+  await patch("web.mjs", "/*unkernel-worker:web*/", "/*unkernel-worker:web*/{const said=new BroadcastChannel(`nf-ga4gh-disk`);" +
+    `self.fetch=(${disk})((${again})({tries:40,waiting:(limited)=>said.postMessage({limited})}));}`);
   // the worker's restoreSnapshotMemory(memory, snapshot memory, end of what the
   // kernel's module put there). The worker is in a string: no " or \ in here.
   const restore = "function ms(e,t,n=e.byteLength){";

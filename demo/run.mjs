@@ -5,9 +5,12 @@
 //   node run.mjs nextflow run hello.nf
 //   node run.mjs sh -c 'wget -qO- localhost:8000/v1/tasks'
 //   node run.mjs --examples   # every command of the page's Examples menu
+//
+// --examples also notes which pieces of the disk are read, in which order, in
+// reads.json: site.mjs lays the page's disk out by it.
 import { createKernel, decodeSnapshot, directBackend } from "unkernel";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { open, readFile, writeFile } from "node:fs/promises";
 import { zstdDecompressSync } from "node:zlib";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,8 +32,13 @@ const info = JSON.parse(await readFile(join(out, "demo.json"), "utf8"));
 const secs = (t) => ((Date.now() - t) / 1000).toFixed(1) + " s";
 let t = Date.now();
 const snap = decodeSnapshot(zstdDecompressSync(await readFile(join(out, "demo.snap.zst"))));
+const examples = command[0] === "--examples";
+const PIECE = 262144; // as unkernel reads a disk over HTTP, and as in web/disk.js
+const reads = new Set();
+const image = join(out, "root.erofs");
+if (examples) await noteReads("http://disk/root.erofs");
 const vm = await createKernel({
-  distro: { kind: "file", path: join(out, "root.erofs"), readOnly: true, sha256: info.distroSha256 },
+  distro: { ...(examples ? { kind: "http", url: "http://disk/root.erofs" } : { kind: "file", path: image }), readOnly: true, sha256: info.distroSha256 },
   memoryMiB: info.memoryMiB,
   cpus: info.cpus,
   restore: snap,
@@ -42,7 +50,7 @@ console.error(`[restored] ${secs(t)}`);
 // the guest's default account, as on the page
 const options = { env: { NXF_ANSI_LOG: "false" }, timeout: 1_800_000 };
 
-if (command[0] === "--examples") {
+if (examples) {
   let failed = 0;
   for (const { file, run, then } of EXAMPLES) {
     for (const { command, prints } of [run, then].filter(Boolean)) {
@@ -55,7 +63,25 @@ if (command[0] === "--examples") {
       console.log(`exit ${r.exitCode}, looking for ${prints}\n${r.stdout}\n${r.stderr}`);
     }
   }
+  await writeFile(join(out, "reads.json"), JSON.stringify([...reads]) + "\n");
+  console.log(`${reads.size} pieces of the disk read, ${(reads.size * PIECE / 2 ** 20).toFixed(0)} MiB`);
   process.exit(failed ? 1 : 0);
+}
+
+// Answers unkernel's requests for the disk from the file, as the page's server
+// would, and notes them.
+async function noteReads(url) {
+  const file = await open(image);
+  const { size } = await file.stat();
+  const { fetch } = globalThis;
+  globalThis.fetch = async (what, init = {}) => {
+    if (String(what) !== url) return fetch(what, init);
+    const [first, last] = new Headers(init.headers).get("range").match(/\d+/g).map(Number);
+    const end = Math.min(last, size - 1);
+    for (let i = Math.floor(first / PIECE); i * PIECE <= end; i++) reads.add(i);
+    const { buffer } = await file.read(Buffer.alloc(end - first + 1), 0, end - first + 1, first);
+    return new Response(buffer, { status: 206, headers: { "Content-Range": `bytes ${first}-${end}/${size}` } });
+  };
 }
 
 t = Date.now();
