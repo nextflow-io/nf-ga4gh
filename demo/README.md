@@ -49,7 +49,6 @@ display and nf-ga4gh's logging, which could also happen on ordinary machines.
 | `web/guide.md`, `guide.mjs` | The words of the guide that opens with the page, and what turns them into HTML |
 | `web/tes.js`, `web/task-list.js` | Which TES server the machine has (from `demo.json`, which `build.mjs` writes), and the list of its tasks, for any server |
 | `web/share.js` | Links to the page as it is set up: reads them, and makes them |
-| `web/sheet.js` | The grabber that phones can drag the guide and the examples down by, to close them |
 | `pictures.mjs` | Draws the icon, and the pictures that links to the pages show, into `web/` |
 | `architecture.py` | Draws `architecture.svg`, the diagram above, and `web/diagram.json`, the same diagram laid out for each part that can be expanded in the page (`python3 architecture.py` writes both) |
 | `serve.mjs` | Serves `out/site/` locally with the headers the page needs |
@@ -128,8 +127,8 @@ over a pill that rises into place, fills up and goes back down. Then:
   (`web/export.js`). The names it puts in place of those of `drs.nf` are in
   `TEXTS` in `web/live.js`; `site.mjs` fails if `architecture.py` has a new one
   that isn't.
-- A short guide opens with the page (unless "Don't show this when the page
-  opens" is ticked), and the info button opens it again. **How it
+- A short guide opens with the page (until it has been closed once in that
+  browser), and the info button opens it again. **How it
   works** has the diagram above, in which selecting a part expands it
   (`web/diagram.js`), and a tour of the run on it, step by step, with a
   timeline (`web/tour.js`). Under it, **Run hello.nf** and **Run drs.nf** close
