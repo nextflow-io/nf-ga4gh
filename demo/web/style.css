@@ -109,6 +109,9 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #error-text { margin: 0 0 .75rem; color: #ff8a80; }
 #try-again { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #try-again[hidden] { display: none; }
+#copy-address { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+#address { margin: .75rem 0; color: var(--term-fg, #fff); user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
+#clip { display: block; width: 100%; height: auto; border-radius: .5rem; border: 1px solid #ffffff2e; }
 
 /* The pill at the bottom of the terminal: it fills up as the machine loads, goes
    once it has started, and later has other short messages */

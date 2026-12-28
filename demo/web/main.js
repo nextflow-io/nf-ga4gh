@@ -815,6 +815,25 @@ function reloadForIsolation(worker) {
   return true;
 }
 
+// Apps such as LinkedIn open links in a browser of their own. On iPhones those have
+// no service workers, which the page needs (sw.js), so trying again is no use there.
+const inApp = /LinkedInApp|FBAN|FBAV|Instagram|Twitter|Slack|Line\/|MicroMessenger/i.test(navigator.userAgent);
+function openElsewhere() {
+  failed(`${inApp ? "This app's browser" : "This browser"} can't run the demo. ` +
+    (touch.matches ? "Open it in Safari or Chrome: use the app's menu, or copy the link."
+      : "Open it in Chrome, Edge, Firefox or Safari, and not in a private window."));
+  const address = location.href;
+  $("address").textContent = address; // to copy by hand, where the button may not
+  $("copy-address").onclick = async () => {
+    const said = $("copy-address").querySelector("span");
+    said.textContent = await navigator.clipboard.writeText(address).then(() => "Copied", () => "Hold the link below to copy it");
+  };
+  $("elsewhere").hidden = false;
+  const clip = $("clip");
+  clip.src = "demo.mp4";
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) clip.play().catch(() => {});
+}
+
 // Under an error: a button that starts the page afresh, without what the
 // browser kept of it (its worker, and its download).
 // Starts afresh, but keeps what has arrived if only the rest is missing.
@@ -968,6 +987,7 @@ async function main() {
   }
   if (info.cpus > 1 && !crossOriginIsolated) {
     console.error("Not cross-origin isolated: serve the page with the COOP and COEP headers, or allow its service worker");
+    if (!navigator.serviceWorker || (inApp && !(await worker))) return openElsewhere();
     failed("The page couldn't finish setting itself up. Try again, or if this is a private window, " +
       "open the page in a normal one (the demo needs a service worker, which some browsers block there).");
     offerReload();

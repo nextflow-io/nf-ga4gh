@@ -128,6 +128,12 @@
         <div id="error" role="alert" hidden>
           <p id="error-text"></p>
           <button id="try-again" class="primary" type="button" hidden>Try again</button>
+          <!-- in a browser that can't run the demo: how to get to one that can, and what it looks like -->
+          <div id="elsewhere" hidden>
+            <button id="copy-address" class="primary" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg><span role="status">Copy the link</span></button>
+            <p id="address"></p>
+            <video id="clip" controls muted loop playsinline preload="none" width="1280" height="720" aria-label="The demo running hello.nf, then its diagram. It has no sound."></video>
+          </div>
         </div>
       </div>
 

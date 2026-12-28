@@ -14,7 +14,7 @@ import { parseArgs } from "node:util";
 
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript",
-  ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png",
+  ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4",
   ".gz": "application/octet-stream", ".erofs": "application/octet-stream",
 };
 

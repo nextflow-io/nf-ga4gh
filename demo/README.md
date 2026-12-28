@@ -474,6 +474,9 @@ bottom, and its commands in a row above them. On touch screens:
   keys that phones' keyboards lack (Esc, Tab, Ctrl, arrows) shows over it.
 - xterm.js 6 doesn't scroll by touch, so `setUpTouchScroll` does.
 - The dashboard loads when it is first looked at, which saves memory.
+- Apps such as LinkedIn open links in a browser of their own, and on iPhones those
+  have no service workers. The page then says to open it in Safari or Chrome, with
+  its link to copy, and plays a clip of the demo (`web/demo.mp4`).
 - Phones pause a page that is left for another app, and cut its connections.
   Downloads, those of the machine's disk included, go on from where they were
   when it is back (`web/steady.js`).
