@@ -183,11 +183,15 @@ class Figure:
             self.rect("drs-screen", "pill", RX + 12, Y1 + 88, RW - 24, 72, 9)
             self.group("drs-screen", 14, 21, lines(["inputs/sequences.fa", "results/"], "small mono", 19))
             self.group("drs-screen", 14, 59, txt(0, 0, "  sequences.gc.tsv", "small mono"), made=7)
-            self.group("tes", 18, 74, txt(0, 0, "queues the task and runs it", "small"))
+            # the APIs are standards: these work in their place
+            self.group("tes", 18, 74, txt(0, 0, "or TESK, Poiesis, …", "small"))
+            self.group("tes-client", 14, -8, txt(0, 0, "or Sprocket, py-tes, …", "small"))
             self.group("task", 18, 70, txt(0, 0, "awk … > sequences.gc.tsv", "small mono"))
             self.group("work", 18, 50, txt(0, 0, "sequences.fa", "small mono") + txt(0, 20, "staged by Nextflow", "small"), made=2)
             self.group("work", 214, 50, txt(0, 0, "sequences.gc.tsv", "small mono") + txt(0, 20, "written by the task", "small"), made=5)
         if v == "overview" and n:
+            self.group("tes", pad, 61, txt(0, 0, "or TESK, Poiesis, …", "small"))
+            self.group("tes-client", 8, -24, lines(["or Sprocket,", "py-tes, …"], "small", 14))
             self.group("task", pad, 68, txt(0, 0, "awk … > sequences.gc.tsv", "code mono muted"))
             self.group("work", pad, 50, txt(0, 0, "sequences.fa", "code mono") + txt(0, 16, "from Nextflow", "small"), made=2)
             self.group("work", pad, 90, txt(0, 0, "sequences.gc.tsv", "code mono") + txt(0, 16, "from the task", "small"), made=5)
@@ -255,7 +259,7 @@ class Figure:
             q = (70, 98, 162 if big else 128)
         else:
             q = (92, 124, 192 if big else 162)
-        r = ((70, 96) if n else (36, 68)) if h2 >= 90 else (16, 36) if h2 < 60 else (18, 42)
+        r = (80, 102) if n and v == "overview" else ((70, 96) if n else (36, 68)) if h2 >= 90 else (16, 36) if h2 < 60 else (18, 42)
         call(1, Y1 + q[0], "GET /ga4gh/drs/v1/objects/…", "green", mono=True)
         call(2, Y1 + q[1], "the file, from its access URL", "green", back=True)
         call(3, Y2 + r[0], "POST /v1/tasks", "blue", mono=True)

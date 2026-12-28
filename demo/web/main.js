@@ -6,7 +6,9 @@ import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
 import { copyLink, linked, unlink } from "./share.js";
 import { highlight } from "./code.js";
+import { text as fileText } from "./files.js";
 import { startLoading } from "./loading.js";
+import { mark, noteRequest, reloading, setUpStats } from "./stats.js";
 import { steady } from "./steady.js";
 import { onTheMove, setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
@@ -70,6 +72,7 @@ function failed(text) {
   $("toast").hidden = true;
   $("about").close(); // these would be over the message
   $("examples").close();
+  $("stats").close();
   $("error-text").textContent = text;
   $("error").hidden = false;
 }
@@ -79,7 +82,7 @@ function animate() {
 }
 
 // Whether the guide or the examples are over the page.
-const covered = () => ["about", "examples"].some((id) => $(id).open && !onTheMove.has($(id)));
+const covered = () => ["about", "examples", "stats"].some((id) => $(id).open && !onTheMove.has($(id)));
 
 // Something is being asked for again: until the machine is there the page says so where
 // it says the rest, and after that only if the server wants fewer requests.
@@ -89,9 +92,9 @@ function waiting(limited) {
   if (starting) status(limited ? "GitHub limits downloads." : "Waiting for the network…", limited ? `Again in ${limited} s` : "");
   else if (limited) toast(`GitHub limits downloads from your network for now. Trying again in ${limited} seconds.`, Math.min(limited, 10));
 }
-const fetchSteadily = steady({ waiting });
+const fetchSteadily = steady({ waiting, seen: noteRequest });
 // the worker that reads the machine's disk (site.mjs)
-if (globalThis.BroadcastChannel) new BroadcastChannel("nf-ga4gh-disk").onmessage = ({ data }) => waiting(data.limited);
+if (globalThis.BroadcastChannel) new BroadcastChannel("nf-ga4gh-disk").onmessage = ({ data }) => (data.request ? noteRequest(data.request) : waiting(data.limited));
 
 // Fetches a file of the site and reads it.
 async function get(file, read, init) {
@@ -142,7 +145,7 @@ function snapshotFrom(parts) {
 // its service worker. `run` resolves to the decompressed bytes, and rejects if
 // the worker failed, even before it was given anything to do.
 async function startUnzstd(count) {
-  const code = await get("unpack.js", (res) => res.text()); // fzstd and unzstd.js (site.mjs)
+  const code = await fileText("unpack.js"); // fzstd and unzstd.js (site.mjs)
   const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
   return Array.from({ length: count }, () => {
     const worker = new Worker(url, { type: "module" });
@@ -170,10 +173,10 @@ async function startUnzstd(count) {
 // downloads them each time.
 const KEPT = "machine";
 const keptAs = ({ file, at }) => `${file}?at=${at}`;
-async function openKept(parts) {
+async function openKept(parts, kernel) {
   try {
     const kept = await caches.open(KEPT);
-    const names = new Set(parts.map((part) => new URL(keptAs(part), location.href).href));
+    const names = new Set([...parts.map(keptAs), kernel].filter(Boolean).map((name) => new URL(name, location.href).href));
     for (const request of await kept.keys()) if (!names.has(request.url)) await kept.delete(request);
     return kept;
   } catch {
@@ -181,8 +184,17 @@ async function openKept(parts) {
   }
 }
 
-async function download(parts, { compressedBytes }) {
-  const kept = await openKept(parts);
+// unkernel itself, which the browser keeps too. Its name has a hash of what is in it (site.mjs).
+async function getKernel({ kernel }, kept) {
+  const wasm = { headers: { "content-type": "application/wasm" } };
+  const had = kernel && await kept?.match(kernel).catch(() => null);
+  if (had) return had;
+  const bytes = await get(kernel ?? "unkernel/unkernel.wasm", (res) => res.arrayBuffer());
+  if (kernel) kept?.put(kernel, new Response(bytes, wasm)).catch(() => {}); // a copy
+  return new Response(bytes, wasm);
+}
+
+async function download(parts, { compressedBytes }, kept) {
   const decompressed = [];
   const workers = await startUnzstd(Math.min(4, navigator.hardwareConcurrency || 1));
   let got = 0;
@@ -719,9 +731,7 @@ function codeOf(file) {
     toggle.lastChild.textContent = box.hidden ? "Show the code" : "Hide the code";
     if (box.hidden || text) return;
     try {
-      const res = await fetch(`examples/${file}`);
-      if (!res.ok) throw new Error(res.status);
-      text = await res.text();
+      text = await fileText(`examples/${file}`);
       code.innerHTML = highlight(text.trimEnd(), file);
       copy.hidden = !navigator.clipboard;
     } catch {
@@ -757,10 +767,20 @@ function setUpExamples() {
     };
     return b;
   };
-  for (const { file, about, run: first, then } of EXAMPLES) {
+  let last;
+  for (const { file, about, group, client, run: first, then } of EXAMPLES) {
+    if (group !== last) {
+      last = group;
+      const heading = document.createElement("li");
+      heading.className = "example-group";
+      heading.innerHTML = "<h3></h3>";
+      heading.firstChild.textContent = group;
+      $("examples-list").append(heading);
+    }
     const item = document.createElement("li");
-    const title = document.createElement("h3");
+    const title = document.createElement("h4");
     title.textContent = file;
+    if (client) title.append(Object.assign(document.createElement("span"), { className: "client", textContent: client }));
     title.id = `example-${file}`;
     const text = document.createElement("p");
     text.className = "hint";
@@ -822,7 +842,8 @@ const machine = new Promise((resolve) => (machineStarted = resolve));
 async function startWorker() {
   if (!("serviceWorker" in navigator)) return false;
   try {
-    await navigator.serviceWorker.register("sw.js");
+    // its own updates may come from the browser's cache, which saves requests
+    await navigator.serviceWorker.register("sw.js", { updateViaCache: "all" });
     const late = new Promise((_, fail) => setTimeout(() => fail(new Error("the service worker did not start")), 10_000));
     await Promise.race([navigator.serviceWorker.ready, late]);
     return true;
@@ -838,13 +859,29 @@ async function startWorker() {
 // minute. That goes by the time, as an isolated page can't clear the list:
 // browsers give it a session storage of its own.
 const RELOADS = "isolationReloads";
-function reloadForIsolation(worker) {
+const PAGES = "nf-ga4gh-page"; // the cache of sw.js
+async function reloadForIsolation(worker) {
   if (crossOriginIsolated || !worker) return false;
   const recent = JSON.parse(sessionStorage.getItem(RELOADS) ?? "[]").filter((at) => Date.now() - at < 30_000);
   if (recent.length >= 3) return false;
   sessionStorage.setItem(RELOADS, JSON.stringify([...recent, Date.now()]));
+  reloading();
+  await handOver().catch(() => {}); // without it, the browser asks for them again
   location.reload();
   return true;
+}
+
+// Gives the page and its script, which the browser has just fetched, to sw.js for
+// the reload, so that they aren't asked for twice. force-cache: no request, if the
+// browser still has them.
+async function handOver() {
+  const script = document.querySelector("script[data-kept]")?.src;
+  if (!script) return; // not from site.mjs
+  const [page, code] = await Promise.all([location.href, script].map((url) => fetch(url, { cache: "force-cache" })));
+  if (!page.ok || !code.ok) return;
+  const pages = await caches.open(PAGES);
+  await pages.put(script.split("?")[0], code);
+  await pages.put("handed-over", page);
 }
 
 // Under an error: a button that starts the page afresh, without what the
@@ -858,7 +895,7 @@ function offerReload(keep = false) {
     sessionStorage.removeItem(RELOADS);
     if (!keep) {
       const names = await globalThis.caches?.keys().catch(() => []) ?? [];
-      for (const name of names) if (name === KEPT || name.startsWith("nf-ga4gh-disk-")) await caches.delete(name).catch(() => {});
+      for (const name of names) if (name === KEPT || name === PAGES || name.startsWith("nf-ga4gh-disk-")) await caches.delete(name).catch(() => {});
     }
     // only this page's: other sites can be on the same domain
     const worker = await navigator.serviceWorker?.getRegistration().catch(() => {});
@@ -945,6 +982,13 @@ async function main() {
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
   setUpExamples();
+  const openStats = setUpStats($("stats"), () => `nf-ga4gh demo: ${$("about-versions").innerText.replace(/\s+/g, " ")}`);
+  setUpSheet($("stats"));
+  $("stats-open").onclick = () => {
+    $("about").close();
+    openStats();
+  };
+  $("stats").addEventListener("close", focusTerminal);
   const closed = closedWhile();
   if (!closed) openAbout();
   animate();
@@ -992,12 +1036,10 @@ async function main() {
     return;
   }
 
-  const info = await get("demo.json", (res) => res.json());
+  const info = JSON.parse(await fileText("demo.json"));
   Object.assign(tes, info.tes);
   showVersions(info);
-  if (info.cpus > 1 && reloadForIsolation(await worker)) {
-    return;
-  }
+  if (info.cpus > 1 && await reloadForIsolation(await worker)) return;
   // No isolation, as without service workers in the browsers that apps such as LinkedIn
   // open links in: a machine with one CPU doesn't need it.
   if (info.cpus > 1 && !crossOriginIsolated && info.fallback) {
@@ -1017,11 +1059,15 @@ async function main() {
   unlink("run"); // once, not after every reload
   if (example) run(example.run.command);
   note("starting the machine");
-  const snapshot = await download(info.snapshotParts, info);
+  const kept = await openKept(info.snapshotParts, info.kernel);
+  const kernel = getKernel(info, kept);
+  kernel.catch(() => {}); // it is waited for below
+  const snapshot = await download(info.snapshotParts, info, kept);
+  mark("Downloaded and unpacked");
   status("Starting the machine…");
   progress(0.9);
   const vm = await createKernel({
-    kernel: await fetchSteadily("unkernel/unkernel.wasm"),
+    kernel: await kernel,
     distro: {
       kind: "http",
       url: new URL(info.disk, location.href).href,
@@ -1045,6 +1091,7 @@ async function main() {
   }).catch((err) => {
     throw new Error(`the machine did not start (${err.message})`, { cause: err });
   });
+  mark("Machine started");
   machineStarted(vm);
 
   // The buttons and the About dialog's commands type into the shell, but only
@@ -1137,6 +1184,7 @@ async function main() {
   await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))]);
 
   // The machine is up: the terminal comes to life.
+  mark("Ready for commands");
   clearNote();
   $("loading").hidden = true;
   $("terminal").classList.remove("waiting");

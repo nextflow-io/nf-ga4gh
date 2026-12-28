@@ -62,6 +62,7 @@
         <span id="about-runs"></span>
         <span id="about-updated"></span>
       </p>
+      <p class="hint"><button id="stats-open" type="button" class="link">Performance and network</button>: how long the start took, and what it downloaded.</p>
       <p class="hint reopens"><svg class="icon" aria-hidden="true"><use href="icons.svg#info-circle"/></svg> opens this again</p>
     </div>
   </dialog>
@@ -84,6 +85,25 @@
       <h2 id="examples-title" tabindex="-1" autofocus>Examples</h2>
       <p class="hint">Each one is a file in the machine's home folder, to run, read and change.</p>
       <ul id="examples-list"></ul>
+    </div>
+  </dialog>
+
+  <!-- how the page is doing: stats.js -->
+  <dialog id="stats" aria-labelledby="stats-title">
+    <div class="dialog-body">
+      <form method="dialog" class="dialog-close">
+        <button class="icon-button" aria-label="Close" title="Close (Esc)">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      </form>
+      <h2 id="stats-title" tabindex="-1" autofocus>Performance and network</h2>
+      <dl></dl>
+      <div class="stats-head"><h3>Requests in the last hour</h3>
+        <button id="stats-copy" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg><span>Copy as text</span></button></div>
+      <p class="hint">GitHub limits how much a network may ask for, so everyone on yours counts, not only this browser. This list stays in the browser.</p>
+      <div class="stats-table"><table>
+        <thead><tr><th scope="col">Time</th><th scope="col">File</th><th scope="col">Status</th><th scope="col">Size</th><th scope="col">Took</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
     </div>
   </dialog>
 
@@ -208,6 +228,33 @@
     </nav>
   </main>
 
+  <script>
+    // If the page's script doesn't arrive, as when GitHub limits how much a network may ask
+    // for, nothing else here would say so. Asks again, later each time.
+    let scriptTries = 0;
+    function scriptFailed(script) {
+      const say = document.getElementById("toast-text").children;
+      if (++scriptTries > 6) {
+        say[0].textContent = "The page could not be loaded. Try again in a few minutes.";
+        return;
+      }
+      let wait = Math.min(5 * 2 ** scriptTries, 120);
+      const count = () => {
+        say[0].textContent = "Waiting for the page's code.";
+        say[1].textContent = `Again in ${wait} s`;
+        if (wait-- > 0) return setTimeout(count, 1000);
+        say[0].textContent = "Getting ready…";
+        say[1].textContent = "";
+        const again = document.createElement("script");
+        again.type = "module";
+        again.dataset.kept = "";
+        again.onerror = () => scriptFailed(again);
+        again.src = `${script.src.split("?")[0]}?again=${scriptTries}`; // browsers don't ask twice for a module
+        script.replaceWith(again);
+      };
+      count();
+    }
+  </script>
   <script type="module" src="main.js"></script>
 </body>
 </html>

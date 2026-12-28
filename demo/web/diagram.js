@@ -3,6 +3,7 @@
 // view and writes diagram.json; this draws it, and moves from view to view.
 // What goes on in it, step by step, is in tour.js: a run of drs.nf, unless it is
 // given another story, as the Diagram tab does (live.js).
+import { text } from "./files.js";
 import { known, named, tes } from "./tes.js";
 import { DRS_NF, startTour } from "./tour.js";
 
@@ -14,9 +15,7 @@ const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const clamp = (t) => Math.min(1, Math.max(0, t));
 
 export async function showDiagram(box, player, back, story = DRS_NF) {
-  const res = await fetch("diagram.json");
-  if (!res.ok) throw new Error(res.statusText);
-  const data = await res.json();
+  const data = JSON.parse(await text("diagram.json"));
   await known;
   data.inner = data.inner.replaceAll("Funnel", tes.name);
   for (const { items } of [data.wide, data.narrow]) for (const item of items) if (item.svg) item.svg = named(item.svg);

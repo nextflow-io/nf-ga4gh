@@ -449,9 +449,23 @@ machine takes 0.45 GB at its peak, while `hello.nf` runs (0.67 GB with the files
 in memory and the JIT on).
 
 GitHub Pages limits how many requests a network may make. So the snapshot's
-pieces are in four files, and `site.mjs` bundles the page's code, xterm.js's and
-unkernel's with [esbuild](https://esbuild.github.io), without minifying it.
-`preview.mjs` serves `web/` as it is.
+pieces are in two files, and `site.mjs` makes the page two more: `index.html`,
+with its styles, icons and small files in it (`web/files.js`), and one script,
+which [esbuild](https://esbuild.github.io) bundles without minifying it.
+`preview.mjs` serves `web/` as it is. The service worker (`web/sw.js`) keeps the
+script, and the last page for when the site can't be reached or refuses.
+unkernel's own file is kept as the snapshot is. Requests, on a server that does
+as GitHub Pages does:
+
+| | Before | Now |
+| --- | --- | --- |
+| First visit, until it is ready | 22 | 10 |
+| First visit, to the end of `hello.nf` | 30 | 14 |
+| First visit with one CPU, until it is ready | 18 | 7 |
+
+"Performance and network", at the end of the guide, lists the requests of the
+last hour, those that were refused, and how long the start took
+(`web/stats.js`). The browser's own checks of `sw.js` aren't in it.
 
 The browser keeps the snapshot's pieces (`openKept` in `web/main.js`), so only
 the first visit after a new build downloads them.
@@ -460,12 +474,12 @@ It keeps what it reads of the disk too (`web/disk.js`). unkernel asks for the
 disk 256 KiB or so at a time, all over it, which was over a hundred requests a
 visit. So `site.mjs` puts the
 pieces that the start and the examples read (`out/reads.json`) at the front of
-the disk's file, in that order, and the page asks for 4 MiB of them at a time.
+the disk's file, in that order, and the page asks for 12 MiB of them at a time.
 Requests for the disk, with Funnel v0.12.3:
 
 | | Before | Now |
 | --- | --- | --- |
-| First visit, to the end of `hello.nf` | 62 (29 MiB) | 11 (35 MiB) |
+| First visit, to the end of `hello.nf` | 62 (29 MiB) | 7 (44 MiB) |
 | Second visit, the same | 61 (29 MiB) | 0 |
 
 If the server says that it gets too many requests (429), the page says so, and
