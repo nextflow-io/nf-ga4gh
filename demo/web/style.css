@@ -80,7 +80,8 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #runs { position: absolute; z-index: 1; inset: auto 2.2rem .3rem; color: color-mix(in srgb, var(--bar-fg) 80%, transparent); pointer-events: none; }
 #runs .credit { min-width: 0; pointer-events: auto; }
 @container (max-width: 500px) { #runs span { display: none; } #runs .credit { padding: .1rem .6rem; font-size: .7rem; } }
-@container (max-width: 350px) { #runs .credit { padding: .1rem .45rem; font-size: .6rem; } }
+@container (max-width: 385px) { #runs .credit { padding: .1rem .5rem; font-size: .63rem; } }
+@container (max-width: 340px) { #runs .credit { padding: .1rem .4rem; font-size: .56rem; } }
 #tes-credit { flex: none; padding: .35rem .9rem; border-top: 1px solid var(--line); color: var(--muted); }
 #tes-credit[hidden] { display: none; }
 /* the button for stats.js, under the terminal's last line */
