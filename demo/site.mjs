@@ -31,6 +31,7 @@ async function main() {
   // The names have a hash of what is in the files: a browser that has kept some
   // of them from an older machine can't mix them with this one's.
   const hash = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 10);
+  Object.assign(info, await clients());
   info.commit = commit() ?? info.commit; // the page's, which can be newer than the machine
   info.disk = await writeDisk(site, out, hash);
   Object.assign(info, await writeSnapshot(site, join(out, "demo.snap.zst"), "demo.snap", hash));
@@ -46,6 +47,16 @@ async function main() {
   await writeFile(join(site, "demo.json"), JSON.stringify(info, null, 2) + "\n");
   await bundle(site);
   console.log(`site in ${site}`);
+}
+
+// The versions of the other TES clients in the machine, from where they are pinned
+async function clients() {
+  const pinned = async (file, version) => {
+    const found = version.exec(await readFile(join(here, file), "utf8"));
+    if (!found) throw new Error(`no version in ${file}: update clients() in site.mjs`);
+    return found[1];
+  };
+  return { sprocket: await pinned("fetch-assets.sh", /sprocket:v([0-9.]+)/), pyTes: await pinned("compliance/requirements.txt", /^py-tes==([0-9.]+)/m) };
 }
 
 // A saved machine, in parts. Returns what the page needs to know of them.
@@ -239,8 +250,8 @@ async function patchUnkernel(site) {
 async function writeIcons(site) {
   const tabler = join(mods, "@tabler/icons");
   const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
-    "external-link", "download", "player-play", "player-stop", "file-code", "list-details", "layout-dashboard", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "sitemap",
-    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "message-report", "apps", "copy", "check", "share", "brand-python", "settings", "activity"];
+    "external-link", "download", "player-play", "player-stop", "file-code", "list-details", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "sitemap",
+    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "message-report", "apps", "copy", "check", "share", "brand-python", "settings", "bug"];
   const inner = async (name) => (await readFile(join(tabler, "icons/outline", `${name}.svg`), "utf8"))
     .replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, "").replace(/<\/svg>\s*$/, "").trim();
   // on each symbol: an icon drawn through <use> doesn't inherit from the sprite's root

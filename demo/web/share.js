@@ -29,7 +29,7 @@ export async function copyLink(setup, said) {
   const link = linkTo(setup);
   try {
     await navigator.clipboard.writeText(link);
-    said("Link to this view copied");
+    said();
   } catch { // not allowed: it is shown, to be copied by hand
     prompt("A link to this view:", link);
   }

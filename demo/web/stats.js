@@ -1,4 +1,4 @@
-// "Performance and network", which the guide's last line opens: how long the start took,
+// "Performance and network", which the button under the terminal opens: how long the start took,
 // and what this browser has asked the site's host for in the last hour. GitHub Pages
 // limits how much a network may ask for, so this helps to see what used it up. All of it
 // stays in the browser, unless someone copies it.
