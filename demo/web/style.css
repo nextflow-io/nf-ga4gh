@@ -76,8 +76,11 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #runs { color: color-mix(in srgb, var(--bar-fg) 50%, transparent); }
 #runs a:is(:hover, :focus-visible) { color: var(--bar-fg); }
 #tes-credit a:is(:hover, :focus-visible) { color: var(--fg); }
-/* tasks can be under it: a glow in the page's colour keeps it readable */
-#tes-credit { --glow: var(--bg); color: color-mix(in srgb, var(--fg) 62%, var(--bg)); text-shadow: 0 0 2px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow); }
+/* tasks can be under it, so it is on the colour of the view: the task list's, or Funnel's own (in the dark, as #dashboard-box inverts it) */
+#tes-credit { --under: var(--bg); color: color-mix(in srgb, var(--fg) 62%, var(--bg)); }
+:root[data-tasks-as="dashboard"] #tes-credit { --under: #222; }
+:root[data-theme="light"][data-tasks-as="dashboard"] #tes-credit { --under: #f5f5f5; }
+#tes-credit .credit { padding: 0 .7rem; border-radius: 99px; background: var(--under); }
 #tes-credit[hidden] { display: none; }
 /* the button for stats.js, under the terminal's last line */
 .term-box > .stats-open { position: absolute; z-index: 1; left: .35rem; bottom: .2rem; padding: .2rem; border-color: transparent; color: var(--bar-fg); opacity: .5; }
