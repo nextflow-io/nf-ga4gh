@@ -70,15 +70,17 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #terminal { position: absolute; inset: 3.25rem .5rem 1.9rem .75rem; }
 /* whose work it is, over the bottom of what shows it, level with the button for stats.js */
 .credit { margin: 0; font-size: .78rem; line-height: 1.5; white-space: nowrap; }
-.credit a { color: inherit; font-weight: 600; text-decoration: none; pointer-events: auto; }
+.credit a { color: inherit; text-decoration: none; pointer-events: auto; }
 .credit a:is(:hover, :focus-visible) { text-decoration: underline; }
 #runs, #tes-credit { position: absolute; z-index: 1; inset: auto 2.2rem .3rem; display: flex; justify-content: center; pointer-events: none; }
-#runs { color: color-mix(in srgb, var(--bar-fg) 70%, transparent); }
+#runs { color: color-mix(in srgb, var(--bar-fg) 50%, transparent); }
+#runs a:is(:hover, :focus-visible) { color: var(--bar-fg); }
+#tes-credit a:is(:hover, :focus-visible) { color: var(--fg); }
 /* tasks can be under it: a glow in the page's colour keeps it readable */
-#tes-credit { --glow: var(--bg); color: var(--muted); text-shadow: 0 0 2px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow); }
+#tes-credit { --glow: var(--bg); color: color-mix(in srgb, var(--fg) 62%, var(--bg)); text-shadow: 0 0 2px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow); }
 #tes-credit[hidden] { display: none; }
 /* the button for stats.js, under the terminal's last line */
-.term-box > .stats-open { position: absolute; z-index: 1; left: .35rem; bottom: .2rem; padding: .2rem; border-color: transparent; color: var(--bar-fg); opacity: .45; }
+.term-box > .stats-open { position: absolute; z-index: 1; left: .35rem; bottom: .2rem; padding: .2rem; border-color: transparent; color: var(--bar-fg); opacity: .5; }
 .term-box > .stats-open:is(:hover, :focus-visible) { opacity: 1; background: var(--bar-hover); }
 .term-box > .stats-open .icon { width: 1rem; height: 1rem; }
 #about-runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.75rem; list-style: none; margin: .6rem 0 0; padding: 0; font-size: .85rem; line-height: 1.45; color: var(--muted); border-bottom: 1px solid var(--line); }
