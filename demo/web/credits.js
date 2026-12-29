@@ -5,20 +5,20 @@ import { tes } from "./tes.js";
 
 const github = (repo, tag) => `https://github.com/${repo}${tag ? `/releases/tag/${tag}` : ""}`;
 
-// { name, version, home, code, release }, of those that the machine has
+// { name, version, does, home, code, release }, of those that the machine has
 export function projects(info) {
   const all = {
-    nextflow: { name: "Nextflow", version: info.nextflow, home: "https://www.nextflow.io", repo: "nextflow-io/nextflow" },
-    "nf-ga4gh": { name: "nf-ga4gh", version: info.nfGa4gh, repo: "nextflow-io/nf-ga4gh", release: info.commit?.url.replace("/commit/", "/tree/") },
+    nextflow: { name: "Nextflow", does: "Runs the workflows", version: info.nextflow, home: "https://www.nextflow.io", repo: "nextflow-io/nextflow" },
+    "nf-ga4gh": { name: "nf-ga4gh", does: "Connects Nextflow to TES and DRS", version: info.nfGa4gh, repo: "nextflow-io/nf-ga4gh", release: info.commit?.url.replace("/commit/", "/tree/") },
     tes: tes.name === "Funnel"
-      ? { name: "Funnel", version: tes.version ?? info.funnel, home: "https://calypr.org/tools/funnel/", repo: "calypr/funnel" }
-      : { name: tes.name, version: tes.version, release: tes.link },
-    sprocket: { name: "Sprocket", version: info.sprocket, home: "https://sprocket.bio", repo: "stjude-rust-labs/sprocket" },
-    "py-tes": { name: "py-tes", version: info.pyTes, repo: "ohsu-comp-bio/py-tes", tagged: false },
-    runner: { name: "OpenAPI test runner", home: github("ga4gh/openapi-test-runner"), repo: "ga4gh/openapi-test-runner" },
+      ? { name: "Funnel", does: "The TES server and its dashboard", version: tes.version ?? info.funnel, home: "https://calypr.org/tools/funnel/", repo: "calypr/funnel" }
+      : { name: tes.name, does: "The TES server", version: tes.version, release: tes.link },
+    sprocket: { name: "Sprocket", does: "Runs the WDL example", version: info.sprocket, home: "https://sprocket.bio", repo: "stjude-rust-labs/sprocket" },
+    "py-tes": { name: "py-tes", does: "Runs the Python example", version: info.pyTes, repo: "ohsu-comp-bio/py-tes", tagged: false },
+    runner: { name: "OpenAPI test runner", does: "Runs the compliance tests", home: github("ga4gh/openapi-test-runner"), repo: "ga4gh/openapi-test-runner" },
     // its builds have a date and a commit after the version
-    unkernel: { name: "unkernel", version: info.unkernel?.split("-")[0], repo: "pithings/unkernel", release: `https://www.npmjs.com/package/unkernel/v/${info.unkernel}` },
-    xterm: { name: "xterm.js", home: "https://xtermjs.org", repo: "xtermjs/xterm.js" },
+    unkernel: { name: "unkernel", does: "Runs Linux in WebAssembly", version: info.unkernel?.split("-")[0], repo: "pithings/unkernel", release: `https://www.npmjs.com/package/unkernel/v/${info.unkernel}` },
+    xterm: { name: "xterm.js", does: "Shows the terminal", home: "https://xtermjs.org", repo: "xtermjs/xterm.js" },
   };
   for (const project of Object.values(all)) {
     const { repo, version, tagged = true } = project;
@@ -42,12 +42,17 @@ export function line(some) {
   return some.flatMap((project, i) => [i ? " · " : "", link(project.release, named(project))]);
 }
 
-// A line for each: "Nextflow 25.10.4 · nextflow-io", the team as GitHub has it
+// An entry for each: its name and version, its team (as GitHub has it), and what it does here
 export function credits(some) {
   return some.map((project) => {
     const item = document.createElement("li"), team = project.repo?.split("/")[0];
-    item.append(link(project.home, named(project)));
-    if (team) item.append(" · ", link(`https://github.com/${team}`, team));
+    const text = (tag, words) => Object.assign(document.createElement(tag), { textContent: words });
+    const name = text("span", "");
+    name.append(link(project.home, project.name));
+    if (project.version) name.append(" ", text("small", project.version));
+    item.append(name, " ");
+    if (team) item.append(link(`https://github.com/${team}`, team, `${team} on GitHub`), " ");
+    item.append(text("p", project.does));
     return item;
   });
 }

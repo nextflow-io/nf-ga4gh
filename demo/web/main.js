@@ -997,7 +997,7 @@ async function main() {
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
   setUpExamples();
-  const openStats = setUpStats($("stats"), () => `nf-ga4gh demo: ${[$("about-runs"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`);
+  const openStats = setUpStats($("stats"), () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`);
   setUpSheet($("stats"));
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
@@ -1392,7 +1392,7 @@ main().catch((err) => {
 // What the machine runs, and whose it is, wherever the page shows it
 function showVersions(info) {
   const all = projects(info);
-  $("runs").firstChild.append(Object.assign(document.createElement("span"), { textContent: "Running " }), ...line([all.nextflow, all["nf-ga4gh"]]));
+  $("runs").firstChild.append(...line([all.nextflow, all["nf-ga4gh"]]));
   $("tes-credit").firstChild.append(...line([all.tes]), " · ", link(all.tes.home, "Website"));
   $("about-runs").append(...credits(Object.values(all)));
   for (const el of document.querySelectorAll("[data-project]")) el.replaceChildren(link(all[el.dataset.project].home, named(all[el.dataset.project])));

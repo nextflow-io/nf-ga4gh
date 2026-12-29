@@ -81,8 +81,14 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .term-box > .stats-open { position: absolute; z-index: 1; left: .35rem; bottom: .2rem; padding: .2rem; border-color: transparent; color: var(--bar-fg); opacity: .45; }
 .term-box > .stats-open:is(:hover, :focus-visible) { opacity: 1; background: var(--bar-hover); }
 .term-box > .stats-open .icon { width: 1rem; height: 1rem; }
-#about-runs { list-style: none; margin: .3rem 0 0; padding: 0; font-size: .85rem; color: var(--muted); }
-#about-runs li { margin: .15rem 0; }
+#about-runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.75rem; list-style: none; margin: .6rem 0 0; padding: 0; font-size: .85rem; line-height: 1.45; color: var(--muted); border-bottom: 1px solid var(--line); }
+#about-runs li { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); }
+#about-runs span a { color: var(--fg); font-weight: 600; }
+#about-runs small { margin-left: .2rem; font-size: .78rem; font-variant-numeric: tabular-nums; }
+#about-runs li > a { color: inherit; font-size: .78rem; }
+#about-runs a { text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .2em; }
+#about-runs a:is(:hover, :focus-visible) { color: var(--link, var(--accent)); text-decoration-color: currentColor; }
+#about-runs li p { flex: 1 0 100%; margin: 0; }
 .bar {
   position: absolute; top: 0; left: 0; right: 0; z-index: 2;
   display: flex; align-items: center; gap: .35rem; padding: .5rem .6rem .5rem .9rem;
