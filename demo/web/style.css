@@ -68,21 +68,14 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .term-box { position: relative; min-width: 0; overflow: hidden; background: var(--term); container-type: inline-size; }
 /* offsets, not padding: xterm's fit addon counts rows from its box's full height */
 #terminal { position: absolute; inset: 3.25rem .5rem 1.9rem .75rem; }
-/* whose work it is, along the bottom of what shows it */
-.credit {
-  margin: 0; padding: .1rem .8rem; border: 1px solid; border-color: color-mix(in srgb, currentColor 28%, transparent); border-radius: 99px;
-  font-size: .78rem; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.credit:empty { visibility: hidden; }
-.credit a { color: inherit; font-weight: 600; text-decoration: none; }
+/* whose work it is, over the bottom of what shows it, level with the button for stats.js */
+.credit { margin: 0; font-size: .78rem; line-height: 1.5; white-space: nowrap; }
+.credit a { color: inherit; font-weight: 600; text-decoration: none; pointer-events: auto; }
 .credit a:is(:hover, :focus-visible) { text-decoration: underline; }
-#runs, #tes-credit { display: flex; justify-content: center; }
-#runs { position: absolute; z-index: 1; inset: auto 2.2rem .3rem; color: color-mix(in srgb, var(--bar-fg) 80%, transparent); pointer-events: none; }
-#runs .credit { min-width: 0; pointer-events: auto; }
-@container (max-width: 500px) { #runs span { display: none; } #runs .credit { padding: .1rem .6rem; font-size: .7rem; } }
-@container (max-width: 385px) { #runs .credit { padding: .1rem .5rem; font-size: .63rem; } }
-@container (max-width: 340px) { #runs .credit { padding: .1rem .4rem; font-size: .56rem; } }
-#tes-credit { flex: none; padding: .35rem .9rem; border-top: 1px solid var(--line); color: var(--muted); }
+#runs, #tes-credit { position: absolute; z-index: 1; inset: auto 2.2rem .3rem; display: flex; justify-content: center; pointer-events: none; }
+#runs { color: color-mix(in srgb, var(--bar-fg) 70%, transparent); }
+/* tasks can be under it: a glow in the page's colour keeps it readable */
+#tes-credit { --glow: var(--bg); color: var(--muted); text-shadow: 0 0 2px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow); }
 #tes-credit[hidden] { display: none; }
 /* the button for stats.js, under the terminal's last line */
 .term-box > .stats-open { position: absolute; z-index: 1; left: .35rem; bottom: .2rem; padding: .2rem; border-color: transparent; color: var(--bar-fg); opacity: .45; }
@@ -243,7 +236,7 @@ div.compliance-test { display: flex; gap: .6rem; padding: .5rem .7rem; }
 .checks li > span:last-child { min-width: 0; }
 .checks pre { margin-top: .25rem; }
 .starts > :only-child { grid-column: 1 / -1; }
-#tasks-list { flex: 1; min-height: 0; padding: .6rem; overflow: auto; }
+#tasks-list { flex: 1; min-height: 0; padding: .6rem .6rem 2rem; overflow: auto; }
 #tasks-list > .hint { margin: 1rem .3rem; font-size: .9rem; }
 .task { border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.5); margin-bottom: .45rem; }
 .task > summary { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; cursor: pointer; list-style: none; }
@@ -535,7 +528,7 @@ dialog details p { margin: .4rem 0; }
   html, body { overscroll-behavior: none; }
   .term-box > .stats-open, #splitter, .pane-head, #panel { display: none; }
   .bar .commands .stats-open { order: 2; }
-  #runs { grid-area: term; inset: auto .4rem .1rem; }
+  #runs { grid-area: term; inset: auto .4rem .2rem; }
   :root[data-typing] #runs { display: none; }
   /* --visible: the height the keyboard leaves (main.js) */
   .panes {

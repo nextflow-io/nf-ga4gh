@@ -1275,6 +1275,13 @@ async function main() {
   let current = ""; // the tasks and their states
   // The dashboard loads when it is first looked at, and doesn't refresh
   // itself: reload it when a task has changed, at most every 2 seconds.
+  // room at its end for the version, which is over it (#tes-credit)
+  dashboard?.addEventListener("load", () => {
+    const style = dashboard.contentDocument?.createElement("style");
+    if (!style) return;
+    style.textContent = "main::after { content: ''; display: block; flex: none; height: 2rem; }";
+    dashboard.contentDocument.head.append(style);
+  });
   const showDashboard = () => {
     if (!dashboard || !shown("tes") || $("dashboard-box").hidden) return;
     if (!dashboard.src) {
@@ -1385,7 +1392,7 @@ main().catch((err) => {
 // What the machine runs, and whose it is, wherever the page shows it
 function showVersions(info) {
   const all = projects(info);
-  $("runs").firstChild.append(Object.assign(document.createElement("span"), { textContent: "Running " }), ...line([all.nextflow, all["nf-ga4gh"], all.tes, all.unkernel]));
+  $("runs").firstChild.append(Object.assign(document.createElement("span"), { textContent: "Running " }), ...line([all.nextflow, all["nf-ga4gh"]]));
   $("tes-credit").firstChild.append(...line([all.tes]), " · ", link(all.tes.home, "Website"));
   $("about-runs").append(...credits(Object.values(all)));
   for (const el of document.querySelectorAll("[data-project]")) el.replaceChildren(link(all[el.dataset.project].home, named(all[el.dataset.project])));
