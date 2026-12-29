@@ -51,36 +51,3 @@ export function credits(some) {
     return item;
   });
 }
-
-// The names in the middle of the terminal and of the TES server's view give way once
-// something is under them: this says whether there is.
-export const under = {
-  // `el` over the terminal: whether there is text in the cells behind it
-  terminal(el, term) {
-    const screen = term.element?.querySelector(".xterm-screen")?.getBoundingClientRect(), box = el.getBoundingClientRect();
-    if (!screen?.height || !box.height) return false;
-    const cell = { w: screen.width / term.cols, h: screen.height / term.rows }, { active } = term.buffer;
-    for (let y = Math.max(0, Math.floor((box.top - screen.top) / cell.h)); y < Math.min(term.rows, (box.bottom - screen.top) / cell.h); y++) {
-      const row = active.getLine(active.viewportY + y);
-      if (row?.translateToString(false, Math.max(0, Math.floor((box.left - screen.left) / cell.w) - 1), Math.ceil((box.right - screen.left) / cell.w) + 1).trim()) return true;
-    }
-    return false;
-  },
-  // and over a part of the page, or a frame of this site, by looking at points in it
-  page(el, frame) {
-    const box = el.getBoundingClientRect(), inside = frame?.contentDocument;
-    if (!box.height || (frame && !inside?.body)) return false;
-    const at = frame?.getBoundingClientRect(), scale = frame ? at.width / frame.contentWindow.innerWidth : 1;
-    // in the middle of what is beside the frame's menu
-    const main = inside?.querySelector("main")?.getBoundingClientRect();
-    el.style.left = main?.width ? `${(main.left + main.width / 2) * scale}px` : "";
-    // text, or the space around it in a row, a paragraph or a button
-    const text = (node) => node && ((node.closest("tr, li, p, a, button, summary, pre, h1, h2, h3")?.textContent.trim()) || [...node.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && child.data.trim()));
-    for (let i = 0; i <= 24; i++) for (let j = 0; j <= 4; j++) {
-      const x = box.left + (box.width * i) / 24, y = box.top + (box.height * j) / 4;
-      const found = frame ? inside.elementFromPoint((x - at.left) / scale, (y - at.top) / scale) : document.elementsFromPoint(x, y).find((e) => !el.contains(e));
-      if (text(found)) return true;
-    }
-    return false;
-  },
-};

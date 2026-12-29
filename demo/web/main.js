@@ -6,7 +6,7 @@ import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
 import { copyLink, linked, unlink } from "./share.js";
 import { COMPLIANCE, setUpCompliance } from "./compliance.js";
-import { credits, line, link, named, projects, under } from "./credits.js";
+import { credits, line, link, named, projects } from "./credits.js";
 import { highlight } from "./code.js";
 import { text as fileText } from "./files.js";
 import { startLoading } from "./loading.js";
@@ -1348,14 +1348,6 @@ async function main() {
   });
   drawLive();
 
-  // The names in the middle of the terminal and the TES server's view (credits.js)
-  const fade = () => {
-    if (document.hidden) return;
-    $("runs").classList.toggle("covered", under.terminal($("runs"), term));
-    if (shown("tes")) $("tes-credit").classList.toggle("covered", under.page($("tes-credit"), $("dashboard-box").hidden ? null : dashboard));
-  };
-  setInterval(fade, 250);
-
   // The compliance tests, while they are looked at: every second while a command
   // runs, else when they come into view or a command has ended
   let checked = null, checking = false;
@@ -1393,8 +1385,8 @@ main().catch((err) => {
 // What the machine runs, and whose it is, wherever the page shows it
 function showVersions(info) {
   const all = projects(info);
-  $("runs").append("Running ", ...line([all.nextflow, all["nf-ga4gh"], all.tes, all.unkernel]));
-  $("tes-credit").append(...line([all.tes]), " · ", link(all.tes.home, "Website"));
+  $("runs").firstChild.append(Object.assign(document.createElement("span"), { textContent: "Running " }), ...line([all.nextflow, all["nf-ga4gh"], all.tes, all.unkernel]));
+  $("tes-credit").firstChild.append(...line([all.tes]), " · ", link(all.tes.home, "Website"));
   $("about-runs").append(...credits(Object.values(all)));
   for (const el of document.querySelectorAll("[data-project]")) el.replaceChildren(link(all[el.dataset.project].home, named(all[el.dataset.project])));
 

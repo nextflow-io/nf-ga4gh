@@ -68,18 +68,21 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .term-box { position: relative; min-width: 0; overflow: hidden; background: var(--term); container-type: inline-size; }
 /* offsets, not padding: xterm's fit addon counts rows from its box's full height */
 #terminal { position: absolute; inset: 3.25rem .5rem 1.9rem .75rem; }
-/* whose work it is, in the middle of what shows it, until something is there (credits.js) */
+/* whose work it is, along the bottom of what shows it */
 .credit {
-  position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; width: max-content; max-width: calc(100% - 2rem);
-  font-size: .85rem; line-height: 1.6; text-align: center; text-wrap: balance; pointer-events: none; opacity: .6; transition: opacity .4s, visibility .4s;
+  margin: 0; padding: .1rem .8rem; border: 1px solid; border-color: color-mix(in srgb, currentColor 28%, transparent); border-radius: 99px;
+  font-size: .78rem; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.credit a { color: inherit; text-decoration: none; white-space: nowrap; pointer-events: auto; }
+.credit:empty { visibility: hidden; }
+.credit a { color: inherit; font-weight: 600; text-decoration: none; }
 .credit a:is(:hover, :focus-visible) { text-decoration: underline; }
-.credit[hidden], .credit:empty { display: none; }
-#runs { color: var(--bar-fg); }
-#terminal.waiting ~ #runs { opacity: 0; visibility: hidden; }
-#tes-credit { color: var(--muted); opacity: .85; }
-.credit.covered { opacity: 0 !important; visibility: hidden; }
+#runs, #tes-credit { display: flex; justify-content: center; }
+#runs { position: absolute; z-index: 1; inset: auto 2.2rem .3rem; color: color-mix(in srgb, var(--bar-fg) 80%, transparent); pointer-events: none; }
+#runs .credit { min-width: 0; pointer-events: auto; }
+@container (max-width: 500px) { #runs span { display: none; } #runs .credit { padding: .1rem .6rem; font-size: .7rem; } }
+@container (max-width: 350px) { #runs .credit { padding: .1rem .45rem; font-size: .6rem; } }
+#tes-credit { flex: none; padding: .35rem .9rem; border-top: 1px solid var(--line); color: var(--muted); }
+#tes-credit[hidden] { display: none; }
 /* the button for stats.js, under the terminal's last line */
 .term-box > .stats-open { position: absolute; z-index: 1; left: .35rem; bottom: .2rem; padding: .2rem; border-color: transparent; color: var(--bar-fg); opacity: .45; }
 .term-box > .stats-open:is(:hover, :focus-visible) { opacity: 1; background: var(--bar-hover); }
@@ -138,7 +141,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 /* The pill at the bottom of the terminal: it fills up as the machine loads, goes
    once it has started, and later has other short messages */
 #toast {
-  position: absolute; z-index: 2; left: 50%; bottom: 2.4rem; transform: translateX(-50%); overflow: hidden;
+  position: absolute; z-index: 2; left: 50%; bottom: 2.6rem; transform: translateX(-50%); overflow: hidden;
   padding: .45rem .9rem; border-radius: 1.2rem; font-size: .85rem; text-align: center;
   width: max-content; max-width: calc(100% - 2rem);
   background: var(--accent); color: var(--accent-fg); box-shadow: 0 4px 16px rgb(0 0 0 / .3);
@@ -531,7 +534,8 @@ dialog details p { margin: .4rem 0; }
   html, body { overscroll-behavior: none; }
   .term-box > .stats-open, #splitter, .pane-head, #panel { display: none; }
   .bar .commands .stats-open { order: 2; }
-  #runs { grid-area: term; }
+  #runs { grid-area: term; inset: auto .4rem .1rem; }
+  :root[data-typing] #runs { display: none; }
   /* --visible: the height the keyboard leaves (main.js) */
   .panes {
     position: fixed; inset: 0 0 auto; height: var(--visible, 100dvh);
@@ -556,10 +560,11 @@ dialog details p { margin: .4rem 0; }
   .bar { display: contents; }
   .bar h1 { grid-area: title; align-self: center; padding-left: .9rem; color: var(--bar-fg); font-size: 1rem; }
   .sep { display: none; }
-  @media (max-width: 345px) { .zap { display: none; } }
   .tools { grid-area: tools; padding: .15rem .25rem; gap: 0; }
   .bar .tools button { width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center; border-color: transparent; }
-  #terminal, :root[data-typing] #terminal { grid-area: term; position: relative; inset: auto; margin: .25rem .25rem .25rem .6rem; min-width: 0; min-height: 0; }
+  @media (max-width: 385px) { .zap { display: none; } .bar .tools button { width: 2.4rem; } }
+  @media (max-width: 345px) { .demo { display: none; } }
+  #terminal, :root[data-typing] #terminal { grid-area: term; position: relative; inset: auto; margin: .25rem .25rem 1.9rem .6rem; min-width: 0; min-height: 0; }
   #loading { grid-area: term; position: relative; }
   #animation { inset: 0; height: 100%; }
   .commands {
@@ -575,11 +580,12 @@ dialog details p { margin: .4rem 0; }
   /* Stop takes the place of Run hello.nf while a command runs */
   :root:not([data-busy]) #stop, :root[data-busy] #run-hello { display: none; }
   .bar .commands #stop { order: -1; border-color: #e5484d; }
-  #toast { bottom: 4.6rem; border-radius: .9rem; }
+  #toast { bottom: 6.4rem; border-radius: .9rem; }
   :root[data-view="live"] #toast { bottom: 1rem; }
 
   /* the keyboard takes most of the screen: only the terminal and its keys */
   :root[data-typing] .bar, :root[data-typing] #views { display: none; }
+  :root[data-typing] #terminal { margin-bottom: .25rem; }
   :root[data-typing] #keys { grid-area: keys; position: relative; z-index: 3; }
 
   #views {
