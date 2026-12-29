@@ -29,20 +29,19 @@ Its limits:
 
 ## Credits
 
-The demo puts existing projects together. The credit for them goes to the people
-who make them:
+This demo is made possible by the following projects and teams:
 
-| Project | What it does here |
-| --- | --- |
-| [Nextflow](https://github.com/nextflow-io/nextflow) | Runs the workflows |
-| [Funnel](https://github.com/calypr/funnel) | The TES server, and its web dashboard |
-| [unkernel](https://github.com/pithings/unkernel) | The Linux machine in WebAssembly |
-| [Sprocket](https://github.com/stjude-rust-labs/sprocket) | Runs `hello.wdl` on the same TES server |
-| [py-tes](https://github.com/ohsu-comp-bio/py-tes) | Sends a TES task from Python |
-| [OpenAPI test runner](https://github.com/ga4gh/openapi-test-runner) | GA4GH's TES compliance tests |
-| [xterm.js](https://xtermjs.org) | The terminal |
-| [Alpine Linux](https://alpinelinux.org), [OpenJDK](https://openjdk.org), [bat](https://github.com/sharkdp/bat), [jq](https://jqlang.org), [tmux](https://github.com/tmux/tmux) | In the machine |
-| [fzstd](https://github.com/101arrowz/fzstd), [Tabler Icons](https://tabler.io/icons) | In the page |
+| Project | Team | What it does here |
+| --- | --- | --- |
+| [Nextflow](https://github.com/nextflow-io/nextflow) | [nextflow-io](https://github.com/nextflow-io) | Runs the workflows |
+| [Funnel](https://github.com/calypr/funnel) | [calypr](https://github.com/calypr) | The TES server, and its web dashboard |
+| [unkernel](https://github.com/pithings/unkernel) | [pithings](https://github.com/pithings) | The Linux machine in WebAssembly |
+| [Sprocket](https://github.com/stjude-rust-labs/sprocket) | [stjude-rust-labs](https://github.com/stjude-rust-labs) | Runs `hello.wdl` on the same TES server |
+| [py-tes](https://github.com/ohsu-comp-bio/py-tes) | [ohsu-comp-bio](https://github.com/ohsu-comp-bio) | Sends a TES task from Python |
+| [OpenAPI test runner](https://github.com/ga4gh/openapi-test-runner) | [ga4gh](https://github.com/ga4gh) | GA4GH's TES compliance tests |
+| [xterm.js](https://xtermjs.org) | [xtermjs](https://github.com/xtermjs) | The terminal |
+| [Alpine Linux](https://alpinelinux.org), [OpenJDK](https://openjdk.org), [bat](https://github.com/sharkdp/bat), [jq](https://jqlang.org), [tmux](https://github.com/tmux/tmux) |  | In the machine |
+| [fzstd](https://github.com/101arrowz/fzstd), [Tabler Icons](https://tabler.io/icons) |  | In the page |
 
 The page names them too, with their versions (`web/credits.js`). `drs-lite`, the
 page and the build scripts were written for this demo.
@@ -192,7 +191,8 @@ Measured in headless Chromium in December 2026, on a 4-core cloud machine:
 | The same with `NXF_WARM=false`, in Node | about 60 s the first time, then less |
 | Memory of the page, at its peak | 0.6–0.7 GB |
 
-"Performance and network", at the end of the guide, shows a visit's own numbers. Older
+The button at the bottom left of the terminal (on phones, **Performance** in the row of
+buttons) shows a visit's own numbers. Older
 measurements, and what each step saved, are in this file's git history.
 
 ## Browsers

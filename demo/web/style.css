@@ -68,16 +68,24 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .term-box { position: relative; min-width: 0; overflow: hidden; background: var(--term); container-type: inline-size; }
 /* offsets, not padding: xterm's fit addon counts rows from its box's full height */
 #terminal { position: absolute; inset: 3.25rem .5rem 1.9rem .75rem; }
-/* whose work it is, under what shows it */
-.credit { flex: none; padding: .3rem .9rem; font-size: .75rem; line-height: 1.3; color: var(--muted); }
-#tes-credit { border-top: 1px solid var(--line); }
-#tes-credit:empty { display: none; }
-#runs {
-  position: absolute; z-index: 1; inset: auto 0 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  color: color-mix(in srgb, var(--bar-fg) 65%, transparent);
+/* whose work it is, in the middle of what shows it, until something is there (credits.js) */
+.credit {
+  position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; width: max-content; max-width: calc(100% - 2rem);
+  font-size: .85rem; line-height: 1.6; text-align: center; text-wrap: balance; pointer-events: none; opacity: .6; transition: opacity .4s, visibility .4s;
 }
-#runs a { color: inherit; text-decoration: none; }
-#runs a:is(:hover, :focus-visible) { color: var(--bar-fg); text-decoration: underline; }
+.credit a { color: inherit; text-decoration: none; white-space: nowrap; pointer-events: auto; }
+.credit a:is(:hover, :focus-visible) { text-decoration: underline; }
+.credit[hidden], .credit:empty { display: none; }
+#runs { color: var(--bar-fg); }
+#terminal.waiting ~ #runs { opacity: 0; visibility: hidden; }
+#tes-credit { color: var(--muted); opacity: .85; }
+.credit.covered { opacity: 0 !important; visibility: hidden; }
+/* the button for stats.js, under the terminal's last line */
+.term-box > .stats-open { position: absolute; z-index: 1; left: .35rem; bottom: .2rem; padding: .2rem; border-color: transparent; color: var(--bar-fg); opacity: .45; }
+.term-box > .stats-open:is(:hover, :focus-visible) { opacity: 1; background: var(--bar-hover); }
+.term-box > .stats-open .icon { width: 1rem; height: 1rem; }
+#about-runs { list-style: none; margin: .3rem 0 0; padding: 0; font-size: .85rem; color: var(--muted); }
+#about-runs li { margin: .15rem 0; }
 .bar {
   position: absolute; top: 0; left: 0; right: 0; z-index: 2;
   display: flex; align-items: center; gap: .35rem; padding: .5rem .6rem .5rem .9rem;
@@ -521,7 +529,9 @@ dialog details p { margin: .4rem 0; }
    laid out, so the terminal keeps its size while another one shows. */
 @media (max-width: 760px) {
   html, body { overscroll-behavior: none; }
-  #runs, #splitter, .pane-head, #panel { display: none; }
+  .term-box > .stats-open, #splitter, .pane-head, #panel { display: none; }
+  .bar .commands .stats-open { order: 2; }
+  #runs { grid-area: term; }
   /* --visible: the height the keyboard leaves (main.js) */
   .panes {
     position: fixed; inset: 0 0 auto; height: var(--visible, 100dvh);
@@ -529,7 +539,7 @@ dialog details p { margin: .4rem 0; }
     grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
   }
   .term-box, #tasks { grid-area: 1 / 1; }
-  :root:not([data-view="terminal"]) :is(#terminal, #loading, .commands), :root:is([data-view="tes"], [data-view="drs"], [data-view="examples"]) #toast, :root[data-view="terminal"] #tasks { visibility: hidden; }
+  :root:not([data-view="terminal"]) :is(#terminal, #loading, #runs, .commands), :root:is([data-view="tes"], [data-view="drs"], [data-view="examples"]) #toast, :root[data-view="terminal"] #tasks { visibility: hidden; }
   :root:not([data-view="terminal"]) :is(#font-smaller, #font-larger) { display: none; } /* they are first, so the others stay where they are */
   #tasks { margin-top: calc(env(safe-area-inset-top) + 3.05rem); } /* under the title and tools, which every view has */
 
