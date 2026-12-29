@@ -192,8 +192,45 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 
 /* The tasks as a list (task-list.js), for every TES server */
 #tes-view { position: relative; }
-#tes-view > #tasks-as { position: absolute; right: .8rem; bottom: .8rem; padding: .7rem; border-radius: 99px; background: var(--bg); box-shadow: 0 2px 10px rgb(0 0 0 / .3); }
-#tes-view > #tasks-as[hidden] { display: none; }
+#tasks-as { display: flex; gap: .25rem; padding: .4rem .6rem; border-bottom: 1px solid var(--line); }
+#tasks-as button { flex: 0 1 auto; padding: .2rem .7rem; border-color: transparent; border-radius: 99px; font-size: .82rem; color: var(--muted); white-space: nowrap; }
+#tasks-as button:hover { color: var(--fg); }
+#tasks-as button[aria-pressed="true"] { color: var(--link); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
+#tasks-as button[hidden] { display: none; }
+
+/* The compliance tests (compliance.js) */
+#compliance { flex: 1; min-height: 0; padding: .7rem .9rem .9rem; overflow: auto; }
+#compliance[hidden] { display: none; }
+#compliance .hint { margin: 0; font-size: .85rem; }
+.compliance-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .6rem 1rem; margin: .9rem 0 .3rem; }
+.compliance-title { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.compliance-buttons { display: flex; gap: .4rem; }
+.compliance-buttons .primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+.compliance-buttons [hidden], #compliance progress[hidden] { display: none; }
+#compliance progress { display: block; width: 100%; height: .35rem; margin: .5rem 0; border: 0; border-radius: 1rem; overflow: hidden; -webkit-appearance: none; appearance: none; background: var(--line); }
+#compliance progress::-webkit-progress-bar { background: var(--line); }
+#compliance progress::-webkit-progress-value { background: var(--accent); transition: width .3s; }
+#compliance progress::-moz-progress-bar { background: var(--accent); }
+.compliance-tests h3 { margin: 1rem 0 .4rem; font-size: .9rem; }
+.compliance-test, .compliance-test > summary { align-items: center; }
+div.compliance-test { display: flex; gap: .6rem; padding: .5rem .7rem; }
+.task.compliance-test b { font-weight: 500; white-space: normal; }
+.compliance-test .task-body { padding-left: 1rem; }
+.result { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.2rem; height: 1.2rem; border: 2px solid var(--line); border-radius: 50%; }
+.result .icon { width: .9rem; height: .9rem; stroke-width: 3; }
+.result[data-looks="passed"] { border: 0; color: var(--link); background: color-mix(in srgb, currentColor 15%, transparent); }
+.result[data-looks="failed"] { border: 0; color: #c62828; background: color-mix(in srgb, currentColor 13%, transparent); }
+:root:not([data-theme="light"]) .result[data-looks="failed"] { color: #ff8a80; }
+.result[data-looks="running"] { border-color: var(--accent); border-right-color: transparent; animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .result[data-looks="running"] { animation: none; } }
+.task-body ul.checks { font: inherit; }
+.checks li { display: flex; gap: .5rem; margin: .25rem 0; }
+.checks .result { width: 1rem; height: 1rem; margin-top: .1rem; }
+.checks .result .icon { width: .75rem; height: .75rem; }
+.checks li > span:last-child { min-width: 0; }
+.checks pre { margin-top: .25rem; }
+.starts > :only-child { grid-column: 1 / -1; }
 #tasks-list { flex: 1; min-height: 0; padding: .6rem; overflow: auto; }
 #tasks-list > .hint { margin: 1rem .3rem; font-size: .9rem; }
 .task { border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.5); margin-bottom: .45rem; }
@@ -456,7 +493,7 @@ dialog details p { margin: .4rem 0; }
 @media (max-width: 560px) { .diagram-player { gap: .4rem; } .chapters button { font-size: .66rem; } }
 @container (max-width: 330px) { .diagram-player { gap: .2rem; } .chapters button { font-size: .6rem; } }
 /* the dashboard's own tab only goes with the TES view */
-#tasks:not([data-view="tes"]) :is(#dashboard-tab, #tasks-as), :root:not([data-dashboard]) #dashboard-tab { display: none; }
+#tasks:not([data-view="tes"]) #dashboard-tab, :root:not([data-tasks-as="dashboard"]) #dashboard-tab { display: none; }
 /* the guide opens with its content focused, so Tab starts at the first button */
 .dialog-body:focus { outline: none; }
 
@@ -485,7 +522,6 @@ dialog details p { margin: .4rem 0; }
 @media (max-width: 760px) {
   html, body { overscroll-behavior: none; }
   #runs, #splitter, .pane-head, #panel { display: none; }
-  #tes-view > #tasks-as { bottom: 2.6rem; }
   /* --visible: the height the keyboard leaves (main.js) */
   .panes {
     position: fixed; inset: 0 0 auto; height: var(--visible, 100dvh);

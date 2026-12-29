@@ -176,8 +176,6 @@
           <button id="tab-examples" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="examples-view">Examples</button>
         </div>
         <div class="pane-actions">
-          <button id="tasks-as" class="icon-button" type="button" hidden>
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg></button>
           <a id="dashboard-tab" class="icon-button" href="tasks" target="_blank" rel="noopener" hidden
             aria-label="Open the dashboard in a new tab" title="Open the dashboard in a new tab">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg></a>
@@ -187,11 +185,21 @@
         </div>
       </div>
       <div id="tes-view" class="view" role="tabpanel" aria-labelledby="tab-tes">
+        <div id="tasks-as" role="group" aria-label="What to show of the TES server">
+          <button type="button" data-as="dashboard" aria-pressed="true">Dashboard</button>
+          <button type="button" data-as="list" aria-pressed="false">Task list</button>
+          <button type="button" data-as="compliance" aria-pressed="false">Compliance</button>
+        </div>
         <div id="dashboard-box">
           <iframe id="dashboard" title="The TES server's dashboard"></iframe>
           <p id="dashboard-wait">The tasks appear here once the machine has started.</p>
         </div>
         <div id="tasks-list" hidden></div>
+        <!-- compliance.js -->
+        <div id="compliance" hidden>
+          <p class="hint">Does this server follow the TES standard? These are GA4GH's own tests, sent to it by the <span data-project="runner">OpenAPI test runner</span>. They check the API, not everything that a server does.</p>
+          <div id="compliance-results"></div>
+        </div>
         <footer id="tes-credit" class="credit"></footer>
       </div>
       <div id="drs-view" class="view" role="tabpanel" aria-labelledby="tab-drs" hidden>

@@ -21,6 +21,6 @@ export const EXAMPLES = [
     then: { label: "Resume with --min 60", about: "only the last two steps run again", command: "nextflow run pipeline.nf -resume --min 60", prints: /Cached process > READS[^]*of 200 reads kept/ } },
   { file: "retry.nf", group: MORE, about: "A task that fails on purpose, which Nextflow sends again with more memory.",
     run: { command: "nextflow run retry.nf", prints: /worked on attempt 2, with 128 MB/ } },
-  { file: "compliance.sh", group: SERVER, client: "OpenAPI test runner", project: "runner", about: "GA4GH's own tests for TES servers, run against this one. About a minute.",
+  { file: "compliance.sh", group: SERVER, client: "OpenAPI test runner", project: "runner", about: "GA4GH's own tests for TES servers, run against this one. About a minute. The results are in the TES tasks tab.",
     run: { command: "sh compliance.sh", prints: /\b(\d+) of \1 tests passed/ } },
 ];

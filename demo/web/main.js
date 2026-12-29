@@ -5,6 +5,7 @@ import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
 import { copyLink, linked, unlink } from "./share.js";
+import { COMPLIANCE, setUpCompliance } from "./compliance.js";
 import { credit, link, list, named, projects } from "./credits.js";
 import { highlight } from "./code.js";
 import { text as fileText } from "./files.js";
@@ -655,10 +656,15 @@ function setUpFontSize(fit) {
 let runCommand = null; // set once the terminal takes commands
 let pending = null;
 const isRun = (command) => command.startsWith("nextflow run ");
+let compliance; // setUpCompliance()
 
 function run(command) {
   // on phones, a workflow that is run from the Diagram tab is followed there
-  if (root.dataset.view !== "live" || !isRun(command)) showView("terminal");
+  if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
+    openView("tes");
+    showTasksAs("compliance");
+    compliance.asked();
+  } else if (root.dataset.view !== "live" || !isRun(command)) showView("terminal");
   if (runCommand) runCommand(command);
   else {
     pending = command;
@@ -831,7 +837,7 @@ function toast(text, seconds = 6) {
 // from the server in the VM. The worker starts while the machine downloads; the frame
 // opens once the machine is running (startDashboard). The list of tasks (task-list.js) is
 // for every server, and where there are no service workers (Firefox in a private
-// window, for one). A button switches between the two; the page remembers which.
+// window, for one).
 let machineStarted;
 const machine = new Promise((resolve) => (machineStarted = resolve));
 
@@ -921,31 +927,33 @@ async function setUpDashboard(worker) {
   return true;
 }
 
-// Returns the dashboard's frame, or null where there is only the list.
-const TASKS_AS = ["list", "dashboard"];
-async function startDashboard(ready) {
-  const has = (await ready) && tes.dashboard, button = $("tasks-as");
-  const show = (list) => {
-    $("dashboard-box").hidden = list;
-    $("tasks-list").hidden = !list;
-    $("dashboard-tab").hidden = button.hidden = !has;
-    if (list) delete root.dataset.dashboard;
-    else root.dataset.dashboard = "";
-    setIcon(button, list ? "layout-dashboard" : "list-details");
-    setLabel(button, list ? `Show ${tes.name}'s dashboard` : "Show the tasks as a list");
-    document.dispatchEvent(new Event("viewchange"));
-  };
-  show(!has || (linked("tasks", TASKS_AS) ?? localStorage.getItem("tasksAs")) === "list");
-  // phones have no row of buttons over the panel: there it is in the view's corner
-  const place = () => (phone.matches ? $("tes-view").append(button) : $("dashboard-tab").before(button));
-  phone.addEventListener("change", place);
-  place();
-  button.onclick = () => {
-    const list = $("tasks-list").hidden;
-    localStorage.setItem("tasksAs", list ? "list" : "dashboard");
+// What the TES tasks tab shows: the server's dashboard, the list, or the compliance
+// tests (compliance.js). The page remembers which of the first two.
+const TASKS_AS = ["dashboard", "list", "compliance"];
+const rememberedAs = () => (localStorage.getItem("tasksAs") === "list" ? "list" : "dashboard");
+function showTasksAs(as) {
+  const at = { dashboard: "dashboard-box", list: "tasks-list", compliance: "compliance" };
+  for (const button of $("tasks-as").children) button.setAttribute("aria-pressed", String(button.dataset.as === as));
+  for (const [name, id] of Object.entries(at)) $(id).hidden = name !== as;
+  $("tes-credit").hidden = as === "compliance"; // it names the test runner itself
+  root.dataset.tasksAs = as;
+  document.dispatchEvent(new Event("viewchange"));
+}
+function setUpTasksAs() {
+  for (const button of $("tasks-as").children) button.onclick = () => {
+    const { as } = button.dataset;
+    if (as !== "compliance") localStorage.setItem("tasksAs", as);
     unlink("tasks");
-    show(list);
+    showTasksAs(as);
   };
+  showTasksAs(linked("tasks", TASKS_AS) ?? rememberedAs());
+}
+
+// Returns the dashboard's frame, or null where there is only the list.
+async function startDashboard(ready) {
+  const has = (await ready) && tes.dashboard;
+  $("tasks-as").querySelector("[data-as=dashboard]").hidden = !has;
+  if (!has && root.dataset.tasksAs === "dashboard") showTasksAs("list");
   return has ? $("dashboard") : null;
 }
 
@@ -955,7 +963,7 @@ function setup() {
   const width = root.style.getPropertyValue("--panel") && !phone.matches ? Math.round(100 * $("tasks").getBoundingClientRect().width / innerWidth) : null;
   return {
     tab: set($("tasks").dataset.view, TABS[0]),
-    tasks: tes.dashboard && (linked("tasks", TASKS_AS) ?? localStorage.getItem("tasksAs")) === "list" ? "list" : null,
+    tasks: root.dataset.tasksAs === "compliance" ? "compliance" : tes.dashboard && root.dataset.tasksAs === "list" ? "list" : null,
     panel: root.dataset.panel === "hidden" ? "hidden" : width || null,
     theme: set(root.dataset.theme, "light"),
     font: set(term.options.fontSize, FONT.default),
@@ -982,6 +990,8 @@ async function main() {
   setUpPanel();
   setUpPanelTabs();
   setUpViews();
+  setUpTasksAs();
+  compliance = setUpCompliance($("compliance-results"), run);
   const live = setUpLive($("live-view"), run, () => shown("live") && !covered() && !document.hidden);
   document.addEventListener("viewchange", () => live.open().catch(console.debug));
   live.open().catch(console.debug);
@@ -1337,6 +1347,29 @@ async function main() {
     drawLive();
   });
   drawLive();
+
+  // The compliance tests, while they are looked at: every second while a command
+  // runs, else when they come into view or a command has ended
+  let checked = null, checking = false;
+  const checkCompliance = async () => {
+    const running = root.hasAttribute("data-busy");
+    if (checking || document.hidden || !shown("tes") || root.dataset.tasksAs !== "compliance" || (checked === prompts && !running)) return;
+    checking = true;
+    try {
+      const now = prompts;
+      await compliance.look(async (command) => (await vm.exec("sh", ["-c", command])).stdout, running);
+      checked = running ? null : now;
+    } catch (err) {
+      console.debug("compliance:", err); // busy; try again on the next tick
+    }
+    checking = false;
+  };
+  setInterval(checkCompliance, 1000);
+  document.addEventListener("viewchange", () => {
+    checked = null;
+    checkCompliance();
+  });
+  checkCompliance();
   window.demo = { vm, term, get pty() { return pty; } };
 }
 

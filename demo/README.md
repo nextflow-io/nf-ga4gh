@@ -120,14 +120,14 @@ print in `web/examples.js`. Then build. `node run.mjs --examples` checks it, as 
 
 - The terminal is a real shell, with `curl`, `jq` and `tmux`. `exit` starts a new
   one. Buttons type their commands at its prompt, and wait if something is running.
-- **TES tasks** shows Funnel's own dashboard, or a list of the tasks that works with
-  any TES server. **DRS objects** shows what `drs-lite` serves.
+- **TES tasks** shows Funnel's own dashboard, a list of the tasks that works with any TES
+  server, or the results of GA4GH's compliance tests (`web/compliance.js`). **DRS objects** shows what `drs-lite` serves.
 - **Diagram** draws the last `nextflow run`, or one of the nine before it, from
   Nextflow's log and the two servers' APIs. It can save the run as an animated SVG or
   a GIF.
 - **Examples** runs every example, and shows its code.
 - The share button copies a link to the page as it is set up: `tab=tes`, `drs`,
-  `live` or `examples`, `tasks=list`, `panel=hidden` or its width in percent,
+  `live` or `examples`, `tasks=list` or `compliance`, `panel=hidden` or its width in percent,
   `theme=dark` and `font=18`. Add `run=hello.nf`, or another example's file, to run it
   once the machine has started.
 - The page remembers the theme, the text size, the tab and the panel's width.
