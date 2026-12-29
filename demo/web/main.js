@@ -13,7 +13,7 @@ import { startLoading } from "./loading.js";
 import { mark, noteRequest, reloading, setUpStats } from "./stats.js";
 import { steady } from "./steady.js";
 import { onTheMove, setUpSheet } from "./sheet.js";
-import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
+import { checkSupport, createKernel, decodeSnapshot, loadKernelModule } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
 import { WebLinksAddon } from "./xterm/addon-web-links.mjs";
@@ -189,13 +189,31 @@ async function openKept(parts, kernel) {
 async function getKernel({ kernel }, kept) {
   const wasm = { headers: { "content-type": "application/wasm" } };
   const had = kernel && await kept?.match(kernel).catch(() => null);
-  if (had) return had;
+  if (had) return had.arrayBuffer();
   const bytes = await get(kernel ?? "unkernel/unkernel.wasm", (res) => res.arrayBuffer());
   if (kernel) kept?.put(kernel, new Response(bytes, wasm)).catch(() => {}); // a copy
-  return new Response(bytes, wasm);
+  return bytes;
 }
 
-async function download(parts, { compressedBytes }, kept) {
+// Compiles it. Firefox gives all of a site's tabs one limit for compiled code, and
+// that of a closed tab, or of the page before a reload, can count until it is cleaned
+// up. So this waits, and tries again.
+async function compileKernel(info, kept) {
+  const bytes = new Uint8Array(await getKernel(info, kept));
+  for (const wait of [2000, 5000, 0]) {
+    try {
+      return await loadKernelModule(bytes, { smp: info.cpus > 1 });
+    } catch (err) {
+      if (!wait || !outOfMemory(err)) throw err;
+      console.warn(`${err.message}: trying again in ${wait / 1000} s`);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+const outOfMemory = (err) => err.stage === "memory" || /out of memory|allocat/i.test(err.message);
+
+// `ready` settles when the workers may start, and the machine take its memory
+async function download(parts, { compressedBytes }, kept, ready) {
   const decompressed = [];
   const workers = await startUnzstd(Math.min(4, navigator.hardwareConcurrency || 1));
   let got = 0;
@@ -255,7 +273,7 @@ async function download(parts, { compressedBytes }, kept) {
     }, { headers: { range: `bytes=${from}-${to - 1}` } }); // so that steady() can go on where it was cut
   };
   // Each worker decompresses one part at a time, in the order they arrive.
-  const queues = workers.map(() => Promise.resolve());
+  const queues = workers.map(() => ready);
   let turn = 0;
   const unzstd = (part, bytes) => {
     const i = turn++ % workers.length;
@@ -1075,9 +1093,10 @@ async function main() {
   if (example) run(example.run.command);
   note("starting the machine");
   const kept = await openKept(info.snapshotParts, info.kernel);
-  const kernel = getKernel(info, kept);
-  kernel.catch(() => {}); // it is waited for below
-  const snapshot = await download(info.snapshotParts, info, kept);
+  // The kernel is compiled before the machine is unpacked, while there is the most memory
+  const kernel = compileKernel(info, kept);
+  const compiled = kernel.catch(() => {}); // it is waited for below
+  const snapshot = await download(info.snapshotParts, info, kept, compiled);
   mark("Downloaded and unpacked");
   status("Starting the machine…");
   progress(0.9);
@@ -1104,9 +1123,11 @@ async function main() {
     jit: !touch.matches,
     log: () => {},
   }).catch((err) => {
-    throw new Error(`the machine did not start (${err.message})`, { cause: err });
+    throw Object.assign(new Error(`the machine did not start (${err.message})`, { cause: err }), { stage: err.stage });
   });
   mark("Machine started");
+  // its memory is free sooner for the page that comes next
+  window.addEventListener("pagehide", ({ persisted }) => persisted || vm.stop());
   machineStarted(vm);
 
   // The buttons and the About dialog's commands type into the shell, but only
@@ -1383,8 +1404,10 @@ async function main() {
 main().catch((err) => {
   console.error(err);
   clearNote(); // it failed, but the browser didn't close the page
-  failed(`Something went wrong: ${err.message}`);
-  offerReload(err.download);
+  const memory = outOfMemory(err);
+  failed(memory ? "The browser ran out of memory while starting the machine. Close any other tabs with this demo, then try again. " +
+    "If that doesn't help, quit the browser and open it again, or try another one." : `Something went wrong: ${err.message}`);
+  offerReload(err.download || memory);
 });
 
 // The About dialog's footer: what the machine runs, and the commit the page is from
