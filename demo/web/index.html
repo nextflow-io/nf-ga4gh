@@ -58,7 +58,10 @@
 
       <!-- guide.md -->
 
-      <p id="about-versions" class="hint" hidden>
+      <!-- credits.js fills these in -->
+      <h3>Credits</h3>
+      <p class="hint">This demo puts existing projects together in one page. The credit for them goes to the people who make them:</p>
+      <p id="about-versions" class="hint">
         <span id="about-runs"></span>
         <span id="about-updated"></span>
       </p>
@@ -74,19 +77,6 @@
       about.dataset.shown = "";
     }
   </script>
-
-  <!-- the examples in the machine's home folder, from examples.js -->
-  <dialog id="examples" aria-labelledby="examples-title">
-    <div class="dialog-body">
-      <form method="dialog" class="dialog-close">
-        <button class="icon-button" aria-label="Close" title="Close (Esc)">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
-      </form>
-      <h2 id="examples-title" tabindex="-1" autofocus>Examples</h2>
-      <p class="hint">Each one is a file in the machine's home folder, to run, read and change.</p>
-      <ul id="examples-list"></ul>
-    </div>
-  </dialog>
 
   <!-- how the page is doing: stats.js -->
   <dialog id="stats" aria-labelledby="stats-title">
@@ -130,12 +120,13 @@
             <svg class="icon" aria-hidden="true"><use href="icons.svg#text-increase"/></svg></button>
           <button id="about-open" class="icon-only" type="button" aria-label="About this demo" title="About this demo">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#info-circle"/></svg></button>
-          <button id="share-open" class="icon-only not-phone" type="button" aria-label="Copy a link to this view" title="Copy a link to this view"><svg class="icon" aria-hidden="true"><use href="icons.svg#share"/></svg></button>
+          <button id="share-open" class="icon-only" type="button" aria-label="Copy a link to this view" title="Copy a link to this view"><svg class="icon" aria-hidden="true"><use href="icons.svg#share"/></svg></button>
           <button id="theme" class="icon-only" type="button" aria-label="Switch to the dark theme" title="Switch to the dark theme">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#moon"/></svg></button>
           <button id="panel" class="icon-only" type="button" aria-controls="tasks" aria-expanded="true"
             aria-label="Hide the dashboard panel" title="Hide the dashboard panel">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#layout-sidebar-right-collapse"/></svg></button>
+          <span id="copied" role="status"></span>
         </div>
       </header>
 
@@ -162,6 +153,9 @@
         <button type="button" data-key="done">Done</button>
       </div>
 
+      <!-- what runs in the machine, with links (credits.js) -->
+      <footer id="runs" class="credit"></footer>
+
       <!-- how far the machine has got, and later, short messages -->
       <div id="toast" class="loading opening">
         <progress id="progress" max="1" value="0" aria-label="Loading the machine"></progress>
@@ -179,6 +173,7 @@
           <button id="tab-drs" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="drs-view">
             DRS objects <span id="drs-count" class="count" hidden></span></button>
           <button id="tab-live" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="live-view">Diagram</button>
+          <button id="tab-examples" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="examples-view">Examples</button>
         </div>
         <div class="pane-actions">
           <button id="tasks-as" class="icon-button" type="button" hidden>
@@ -197,6 +192,7 @@
           <p id="dashboard-wait">The tasks appear here once the machine has started.</p>
         </div>
         <div id="tasks-list" hidden></div>
+        <footer id="tes-credit" class="credit"></footer>
       </div>
       <div id="drs-view" class="view" role="tabpanel" aria-labelledby="tab-drs" hidden>
         <p class="hint">
@@ -211,6 +207,11 @@
         </table>
       </div>
       <div id="live-view" class="view" role="tabpanel" aria-labelledby="tab-live" hidden></div>
+      <!-- the examples in the machine's home folder, from examples.js -->
+      <div id="examples-view" class="view" role="tabpanel" aria-labelledby="tab-examples" hidden>
+        <p class="hint">Each one is a file in the machine's home folder, to run, read and change.</p>
+        <ul id="examples-list"></ul>
+      </div>
     </aside>
 
     <!-- on phones: one view at a time -->
@@ -225,6 +226,8 @@
         <span id="drs-badge" class="count" hidden></span></button>
       <button type="button" data-view="live">
         <svg class="icon" aria-hidden="true"><use href="icons.svg#sitemap"/></svg><span>Diagram</span></button>
+      <button type="button" data-view="examples">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#apps"/></svg><span>Examples</span></button>
     </nav>
   </main>
 

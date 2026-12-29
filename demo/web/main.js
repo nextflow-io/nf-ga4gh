@@ -5,6 +5,7 @@ import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
 import { copyLink, linked, unlink } from "./share.js";
+import { credit, link, list, named, projects } from "./credits.js";
 import { highlight } from "./code.js";
 import { text as fileText } from "./files.js";
 import { startLoading } from "./loading.js";
@@ -71,7 +72,6 @@ function failed(text) {
   $("animation").hidden = true;
   $("toast").hidden = true;
   $("about").close(); // these would be over the message
-  $("examples").close();
   $("stats").close();
   $("error-text").textContent = text;
   $("error").hidden = false;
@@ -81,8 +81,8 @@ function animate() {
   loading = startLoading($("animation"), covered);
 }
 
-// Whether the guide or the examples are over the page.
-const covered = () => ["about", "examples", "stats"].some((id) => $(id).open && !onTheMove.has($(id)));
+// Whether the guide or its numbers are over the page.
+const covered = () => ["about", "stats"].some((id) => $(id).open && !onTheMove.has($(id)));
 
 // Something is being asked for again: until the machine is there the page says so where
 // it says the rest, and after that only if the server wants fewer requests.
@@ -400,11 +400,11 @@ function setUpPanel() {
 
 // The terminal's text size: 15 px to start with (14 on phones), 8 to 28 with the buttons
 // (or ?font=N in a link, see share.js); the page remembers it.
-// The panel's views: the TES tasks, the DRS objects drs-lite serves, and the
-// diagram of the last run.
-const TABS = ["tes", "drs", "live"];
+// The panel's views: the TES tasks, the DRS objects drs-lite serves, the
+// diagram of the last run, and the examples.
+const TABS = ["tes", "drs", "live", "examples"];
 function setUpPanelTabs() {
-  const tabs = [$("tab-tes"), $("tab-drs"), $("tab-live")];
+  const tabs = TABS.map((view) => $(`tab-${view}`));
   const select = (tab, focus = false, keep = true) => {
     for (const t of tabs) {
       const on = t === tab;
@@ -419,6 +419,7 @@ function setUpPanelTabs() {
     }
     document.dispatchEvent(new Event("viewchange"));
     if (focus) tab.focus();
+    tab.scrollIntoView({ block: "nearest", inline: "nearest" }); // in a narrow panel
   };
   for (const t of tabs) {
     t.onclick = () => select(t);
@@ -450,6 +451,12 @@ function setUpViews() {
   showView(share || "terminal", false);
 }
 let showView;
+
+// Shows one of the panel's views, with the panel if it is hidden
+function openView(view) {
+  if (root.dataset.panel === "hidden") $("panel").click();
+  showView(view);
+}
 
 // Whether one of the panel's views is on the screen.
 const shown = (view) => $("tasks").dataset.view === view &&
@@ -685,8 +692,7 @@ function setUpAbout() {
       // after the listener above, which gives the terminal the focus
       about.addEventListener("close", () => $(`tab-${view}`).focus(), { once: true });
       about.close();
-      if (root.dataset.panel === "hidden") $("panel").click();
-      showView(view);
+      openView(view);
     });
   }
   let drawn = false;
@@ -750,10 +756,8 @@ function codeOf(file) {
   return [toggle, box];
 }
 
-// The Examples menu. Like the guide's, its commands wait for the machine if they must.
+// The Examples tab. Like the guide's, its commands wait for the machine if they must.
 function setUpExamples() {
-  const examples = $("examples");
-  setUpSheet(examples);
   const button = (icon, label, command, className = "") => {
     const b = document.createElement("button");
     b.type = "button";
@@ -762,13 +766,13 @@ function setUpExamples() {
     b.innerHTML = `<svg class="icon" aria-hidden="true"><use href="icons.svg#${icon}"/></svg>`;
     b.append(label);
     b.onclick = () => {
-      examples.close();
       run(command);
+      focusTerminal();
     };
     return b;
   };
   let last;
-  for (const { file, about, group, client, run: first, then } of EXAMPLES) {
+  for (const { file, about, group, client, project, run: first, then } of EXAMPLES) {
     if (group !== last) {
       last = group;
       const heading = document.createElement("li");
@@ -780,7 +784,11 @@ function setUpExamples() {
     const item = document.createElement("li");
     const title = document.createElement("h4");
     title.textContent = file;
-    if (client) title.append(Object.assign(document.createElement("span"), { className: "client", textContent: client }));
+    if (client) {
+      const whose = Object.assign(document.createElement("span"), { className: "client", textContent: client });
+      if (project) whose.dataset.project = project; // showVersions makes it a link
+      title.append(whose);
+    }
     title.id = `example-${file}`;
     const text = document.createElement("p");
     text.className = "hint";
@@ -800,16 +808,7 @@ function setUpExamples() {
     }
     $("examples-list").append(item);
   }
-  const open = () => examples.showModal();
-  $("examples-open").onclick = open;
-  $("more-examples").onclick = () => {
-    $("about").close();
-    open();
-  };
-  examples.addEventListener("close", focusTerminal);
-  examples.addEventListener("click", (e) => {
-    if (e.target === examples) examples.close();
-  });
+  $("examples-open").onclick = () => openView("examples");
 }
 
 function toast(text, seconds = 6) {
@@ -964,12 +963,18 @@ function setup() {
 }
 const linkedExample = () => EXAMPLES.find((e) => e.file === linked("run", EXAMPLES.map((x) => x.file)));
 function setUpSharing() {
-  const copy = () => copyLink(setup(), (text) => toast(text, 3));
-  $("share-open").onclick = copy;
-  $("share-this").onclick = () => {
-    $("about").close();
-    copy();
-  };
+  const button = $("share-open"), copied = $("copied");
+  let over;
+  button.onclick = () => copyLink(setup(), () => {
+    clearTimeout(over);
+    setIcon(button, "check");
+    copied.style.setProperty("--under", `${button.offsetLeft + button.offsetWidth / 2}px`);
+    copied.textContent = "Copied!";
+    over = setTimeout(() => {
+      setIcon(button, "share");
+      copied.textContent = "";
+    }, 2000);
+  });
 }
 
 async function main() {
@@ -1344,22 +1349,13 @@ main().catch((err) => {
 
 // The About dialog's footer: what the machine runs, and the commit the page is from
 // (both in demo.json, from versions.mjs). Snapshots built before it have neither.
+// What the machine runs, and whose it is, wherever the page shows it
 function showVersions(info) {
-  const link = (href, text) => {
-    const a = document.createElement("a");
-    Object.assign(a, { href, textContent: text, target: "_blank", rel: "noopener" });
-    return a;
-  };
-  const runs = [
-    info.nextflow && ["Nextflow", info.nextflow, `https://github.com/nextflow-io/nextflow/releases/tag/v${info.nextflow}`],
-    info.nfGa4gh && ["nf-ga4gh", info.nfGa4gh, info.commit ? info.commit.url.replace("/commit/", "/tree/") : "https://github.com/nextflow-io/nf-ga4gh"],
-    info.tes ? [info.tes.name, info.tes.version, info.tes.link]
-      : info.funnel && ["Funnel", info.funnel, `https://github.com/calypr/funnel/releases/tag/v${info.funnel}`],
-    // its builds have a date and a commit after the version
-    info.unkernel && ["unkernel", info.unkernel.split("-")[0], `https://www.npmjs.com/package/unkernel/v/${info.unkernel}`],
-  ].filter(Boolean);
-  const el = $("about-runs");
-  runs.forEach(([name, version, href], i) => el.append(i ? " · " : "", `${name} `, link(href, version)));
+  const all = projects(info);
+  $("runs").append("Running ", ...list([all.nextflow, all["nf-ga4gh"], all.tes, all.unkernel]));
+  $("tes-credit").append(...credit(tes.dashboard ? "This dashboard is part of" : "The TES server is", all.tes));
+  $("about-runs").append(...list(Object.values(all), "home"));
+  for (const el of document.querySelectorAll("[data-project]")) el.replaceChildren(link(all[el.dataset.project].home, named(all[el.dataset.project])));
 
   const c = info.commit;
   if (c) {
@@ -1370,5 +1366,4 @@ function showVersions(info) {
     shaLink.append(sha);
     $("about-updated").append("Last updated on ", link(c.url, date), " (", shaLink, c.dirty ? ", with local changes)" : ")");
   }
-  $("about-versions").hidden = !runs.length && !c;
 }
