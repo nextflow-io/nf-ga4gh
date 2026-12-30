@@ -1190,11 +1190,6 @@ async function main() {
       });
     }
     box.hidden = false;
-    // under the prompt, wherever the terminal's own text starts and whatever its size
-    const rows = term?.element?.querySelector(".xterm-rows"), under = box.offsetParent;
-    if (!rows || !under) return;
-    const line = rows.firstElementChild?.getBoundingClientRect().height || 18;
-    box.style.top = `${Math.round(rows.getBoundingClientRect().top - under.getBoundingClientRect().top + line * 1.9)}px`;
   }
 
   // A command typed by hand, kept as it is typed: the page knows the commands it sends

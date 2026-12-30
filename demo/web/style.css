@@ -850,7 +850,7 @@ dialog details p { margin: .4rem 0; }
 :root:has(#stats[open]) #about-debug button { color: var(--fg); border-color: var(--muted); }
 
 /* the same block over an empty terminal, under its first prompt */
-#term-start { position: absolute; left: 0; right: 0; z-index: 2; margin-block: 0; pointer-events: none; }
+#term-start { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; z-index: 2; max-width: 30rem; margin-block: 0; pointer-events: none; }
 #term-start[hidden] { display: none; }
 #term-start p { color: color-mix(in srgb, var(--term-fg) 60%, transparent); }
 #term-start b { color: var(--term-fg); }
