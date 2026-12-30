@@ -74,6 +74,17 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .credit a:is(:hover, :focus-visible) { text-decoration: underline; }
 #runs, #tes-credit { position: absolute; z-index: 1; inset: auto 2.2rem .3rem; display: flex; justify-content: center; pointer-events: none; }
 #runs { color: color-mix(in srgb, var(--bar-fg) 50%, transparent); }
+/* While a command runs: a spinner in the terminal's corner, so that a long wait
+   doesn't look like a machine that has stopped. */
+#busy {
+  position: absolute; right: 1.1rem; bottom: 2.3rem; z-index: 2; display: none; gap: .3rem;
+  align-items: center; padding: .15rem .55rem; border: 1px solid var(--line); border-radius: 1rem;
+  font-size: .8rem; font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--term-fg) 80%, transparent); background: var(--term);
+  pointer-events: none;
+}
+:root[data-busy] #busy { display: flex; }
+#busy-spin { font-family: var(--mono, monospace); }
 #runs a:is(:hover, :focus-visible) { color: var(--bar-fg); }
 #tes-credit a:is(:hover, :focus-visible) { color: var(--fg); }
 /* tasks can be under it, so it is on the colour of the view: the task list's, or Funnel's own (in the dark, as #dashboard-box inverts it) */
@@ -388,8 +399,16 @@ dialog h3 + .hint { margin: 0 0 .4rem; font-size: .85rem; }
 dialog ul { margin: 0; padding-left: 1.2rem; }
 dialog li { margin: .35rem 0; }
 dialog .hint { font-size: .85rem; }
-.reopens { display: flex; align-items: center; justify-content: flex-end; gap: .3rem; margin: .6rem 0 0; }
 .dialog-close { position: absolute; top: .75rem; right: .75rem; margin: 0; }
+/* About this demo is a card that fits the page: under the bar, clear of the line of
+   versions under the terminal, and never taller than the room between them. It scrolls
+   inside itself, with the × kept in the corner. */
+@media (min-width: 761px) { /* narrower, it is a sheet at the bottom, which is its own size */
+  #about { --above: 3.5rem; --below: 2.2rem; margin: var(--above) auto var(--below); width: min(52rem, 95vw); max-height: calc(100dvh - var(--above) - var(--below)); }
+  #about .dialog-body { max-height: calc(100dvh - var(--above) - var(--below)); overflow-y: auto; overscroll-behavior: contain; }
+  #about .dialog-close { position: sticky; float: right; top: 0; right: 0; margin: -.25rem -.5rem 0 .5rem; z-index: 2; }
+  #about .dialog-close .icon-button { background: var(--bg); }
+}
 .dialog-close .icon-button { border-color: transparent; }
 #about-versions { margin: .9rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; min-height: 1.5em; }
 #about-versions[hidden] { visibility: hidden; } /* its place is kept until it is known */
@@ -524,7 +543,7 @@ dialog details p { margin: .4rem 0; }
 /* a copy to take pictures of (export.js) */
 #export { position: fixed; left: -9999px; top: 0; width: 728px; }
 #export * { transition: none !important; }
-.diagram-player.idle .handle, .diagram-player.idle .diagram-play { visibility: hidden; }
+.diagram-player.idle .handle, .diagram-player.idle .diagram-play, .diagram-player.idle .diagram-again { visibility: hidden; }
 .chapters.many span, .chapters.most { display: none; }
 @container (max-width: 460px) { .chapters.crowded { display: none; } }
 :is(#diagram, #live, #export) .drawn { position: relative; overflow: hidden; } /* labels that are hidden can be past its edges */

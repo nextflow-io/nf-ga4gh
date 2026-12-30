@@ -65,7 +65,6 @@
       <p id="about-versions" class="hint">
         <span id="about-updated"></span>
       </p>
-      <p class="hint reopens"><svg class="icon" aria-hidden="true"><use href="icons.svg#info-circle"/></svg> opens this again</p>
     </div>
   </dialog>
   <script>
@@ -180,6 +179,9 @@
         <button type="button" data-key="right" aria-label="Right">→</button>
         <button type="button" data-key="done">Done</button>
       </div>
+
+      <!-- while a command runs: that it is still going, and for how long (main.js) -->
+      <div id="busy" aria-hidden="true"><span id="busy-spin">⠋</span> <span id="busy-time"></span></div>
 
       <!-- what runs in the machine, with links (credits.js) -->
       <footer id="runs"><p class="credit"></p></footer>
