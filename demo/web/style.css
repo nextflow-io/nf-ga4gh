@@ -856,4 +856,8 @@ dialog details p { margin: .4rem 0; }
 #term-start b { color: var(--term-fg); }
 #term-start .pill { pointer-events: auto; border-color: var(--bar-line); background: color-mix(in srgb, var(--term-fg) 5%, transparent); color: var(--term-fg); }
 @media (hover: hover) { #term-start .pill:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); } }
+.runner-panel > .hint { margin: .25rem 0; }
 .runner-panel .hint b { display: block; color: var(--bar-fg); }
+/* nothing has run: the line sits in the middle of the panel, as the other views say it */
+.runner-panel > .hint.middle { padding: 1.1rem .6rem 1.3rem; text-align: center; text-wrap: balance; }
+.runner-panel > .hint.middle b { margin-bottom: .2rem; font-size: 1.05rem; }

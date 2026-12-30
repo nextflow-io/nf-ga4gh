@@ -43,7 +43,11 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   const nowTime = make("p", "hint");
   now.append(make("h3", "", "Running"), nowLine, bar, nowTime);
   const nothing = make("p", "hint");
-  nothing.innerHTML = "<b>No tasks run yet.</b> Pick an example or type a command, and this says how it is getting on.";
+  const NOTHING = {
+    fresh: "<b>No tasks run yet.</b> Pick an example or type a command, and this says how it is getting on.",
+    again: "<b>Nothing is running.</b> Pick an example, type a command, or run one below again.",
+  };
+  let said; // which of the two it says now
   const nextHead = make("h3", "", "Waiting");
   const list = document.createElement("ol");
   list.className = "queue-list";
@@ -58,6 +62,15 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   function drawNow() {
     now.hidden = !at;
     nothing.hidden = Boolean(at);
+    // with nothing above or below it, the line sits in the middle and says that
+    // nothing has run at all, as the other views do; over a list of what has run,
+    // it heads the panel and says only that none of it is running now
+    const fresh = !waiting.length && !done.length;
+    if (said !== fresh) {
+      said = fresh;
+      nothing.innerHTML = fresh ? NOTHING.fresh : NOTHING.again;
+      nothing.classList.toggle("middle", fresh);
+    }
     if (!at) return;
     const { line, ms, takes, over } = at;
     const says = line ?? "a command you typed";
