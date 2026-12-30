@@ -525,7 +525,6 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
 /* how it works, which can be folded away */
 #stats .stats-buttons { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .3rem; }
-#stats-fresh.sure { border-color: var(--danger, #d64545); color: var(--danger, #d64545); }
 
 /* Report a problem */
 
@@ -669,7 +668,7 @@ dialog details p { margin: .4rem 0; }
    laid out, so the terminal keeps its size while another one shows. */
 @media (max-width: 760px) {
   #about-runs { grid-template-columns: 1fr; }
-  .menu-head { min-height: 0; cursor: grab; } /* a sheet to pull down */
+  .menu-head { cursor: grab; } /* a sheet to pull down */
   .menu-head:active { cursor: grabbing; }
   .menu-head .grabber { display: flex; }
   html, body { overscroll-behavior: none; }
@@ -716,6 +715,8 @@ dialog details p { margin: .4rem 0; }
   .bar .commands #menu-open { flex: 0 1 auto; padding: 0 .7rem; }
   #menu-open .label { display: inline; }
   @media (max-width: 400px) { .bar .commands #menu-open { padding: 0 .5rem; } #run-hello .label { font-size: .9rem; } }
+  /* the narrowest phones have no room for the word beside List tasks and the rest */
+  @media (max-width: 345px) { #menu-open .label { display: none; } }
   .bar .commands .stats-open { border-radius: 50%; }
   .bar .commands .icon { width: 20px; height: 20px; }
   .bar .commands .stats-open .icon { width: 24px; height: 24px; } /* the size that it was drawn for */
@@ -772,12 +773,11 @@ dialog details p { margin: .4rem 0; }
 }
 
 /* The three tabs of the examples panel */
-.menu-tabs { display: flex; justify-content: center; gap: .25rem; margin: .5rem 0 .15rem; background: var(--term); }
+.menu-tabs { display: flex; justify-content: center; gap: .25rem; margin: .1rem 0 .3rem; background: var(--term); }
 /* the same tabs as the panel's, in the colours of this one */
 #menu .menu-tab { flex: 0 1 auto; padding: .2rem .7rem; border-color: transparent; border-radius: 99px; font-size: .82rem; white-space: nowrap; color: var(--bar-muted, #8b93a7); }
 #menu .menu-tab:hover { color: var(--bar-fg); background: transparent; }
 #menu .menu-tab[aria-selected="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
-.menu-note { margin: .1rem 0 .35rem; color: var(--bar-muted, #8b93a7); font-size: .75rem; text-align: center; }
 .menu-panel[hidden] { display: none; }
 .menu-panel > .hint { margin: .1rem 0 .4rem; color: var(--bar-muted, #8b93a7); font-size: .78rem; }
 .menu-item .command { display: block; margin-top: .15rem; font-family: var(--mono, ui-monospace, monospace); font-size: .72rem; color: var(--bar-muted, #8b93a7); overflow-wrap: anywhere; }
@@ -804,10 +804,15 @@ dialog details p { margin: .4rem 0; }
 /* The examples menu's own bar: something to take hold of, and a way out of its corner */
 .menu-top { position: sticky; top: 0; z-index: 3; margin: -.3rem 0 0; padding-top: .3rem; background: var(--term); }
 .menu-head { position: relative; display: grid; justify-items: center; gap: .15rem; color: var(--bar-fg); touch-action: none; }
-.menu-head { min-height: 1.5rem; } /* room for the x, where there is no grabber */
 .menu-head .grabber::before { content: ""; width: 2.5rem; height: .3rem; border-radius: 1rem; background: currentColor; opacity: .3; }
 .menu-close { position: absolute; top: .1rem; right: 0; border: 0; background: transparent; color: var(--bar-muted, #8b93a7); }
 .menu-close:hover { color: var(--bar-fg); background: transparent; }
+/* with no grabber the head is nothing to look at, so the x sits on the tabs' own line */
+@media (min-width: 761px) {
+  .menu-head { position: static; }
+  .menu-tabs { margin: 0 0 .3rem; } /* as much under them as the .3rem padding over them */
+  .menu-close { top: 50%; translate: 0 -50%; }
+}
 .menu-item .not-here:not([hidden]) { display: block; margin-top: .25rem; padding: .3rem .4rem; border-radius: var(--radius);
   border-left: 2px solid var(--danger, #d64545); background: color-mix(in srgb, var(--danger, #d64545) 10%, transparent);
   color: var(--bar-fg); font-size: .72rem; line-height: 1.4; }
