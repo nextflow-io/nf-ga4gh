@@ -4,6 +4,9 @@ import { EXAMPLES, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
 
 // Dragging `handle` downwards moves `box` with the finger, and far enough lets `go` close it.
+// Only where the panel is a sheet: a window with a pointer has the x, and no grabber
+const asSheet = matchMedia("(max-width: 760px)");
+
 function pullsDown(box, handle, go) {
   let from = 0, at = 0, held = false;
   const move = (y) => {
@@ -11,7 +14,7 @@ function pullsDown(box, handle, go) {
     box.style.transform = at ? `translateY(${at}px)` : "";
   };
   handle.addEventListener("pointerdown", (e) => {
-    if (e.button || e.target.closest("button")) return; // the x in the corner is not a handle
+    if (e.button || !asSheet.matches || e.target.closest("button")) return; // the x in the corner is not a handle
     held = true;
     from = e.clientY;
     at = 0;

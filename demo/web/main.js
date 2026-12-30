@@ -18,7 +18,7 @@ import { editor } from "./editor.js";
 import { text as fileText } from "./files.js";
 import { startLoading } from "./loading.js";
 import { setUpDirectDashboard } from "./dashboard.js";
-import { mark, noteRequest, noteStart, reloading, setUpStats, statsFor } from "./stats.js";
+import { machineIs, mark, noteRequest, noteStart, reloading, setUpStats, statsFor } from "./stats.js";
 import { steady } from "./steady.js";
 import { setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot, loadKernelModule } from "./unkernel/web.mjs";
@@ -1051,6 +1051,8 @@ async function main() {
   const openAbout = setUpAbout();
   examples = setUpExamples();
   $("run-hello").onclick = () => run("nextflow run hello.nf");
+  // the one command of the Commands tab that is used often enough to be on the bar
+  $("list-tasks").onclick = () => run(`curl -s '${tes.endpoint.replace("http://", "")}/v1/tasks?view=MINIMAL' | jq`);
   onMoved(() => {
     $("run-hello").disabled = !whereIs("hello.nf");
     $("run-hello").querySelector(".label").textContent = `Run ${nameOf("hello.nf")}`;
@@ -1233,6 +1235,7 @@ async function main() {
     return;
   }
 
+  machineIs(info.cpus, info.memoryMiB); // the debug window says what a failed start asked for
   proxied = await workerIsAnswered(); // before the machine: its network goes by this
   if (!proxied && navigator.serviceWorker?.controller) {
     console.info("The service worker does not answer for the page's workers: the machine asks GitHub itself, and tcga.nf is not offered");

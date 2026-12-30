@@ -31,7 +31,7 @@ const mine = (command) => {
 };
 
 // "40s", "2.5 min": near enough for what someone waiting wants to know
-export const aboutTime = (secs) => (secs < 90 ? `${Math.max(5, Math.round(secs / 5) * 5)}s` : `${Math.round(secs / 30) / 2} min`);
+export const aboutTime = (secs) => (secs < 60 ? `${Math.max(5, Math.round(secs / 5) * 5)}s` : `${Math.round(secs / 30) / 2} min`);
 
 export const takesFor = (command) => mine(command)
   ?? EXAMPLES.find((e) => e.run?.command === command || e.then?.command === command)?.takes;
@@ -58,8 +58,8 @@ export const EXAMPLES = [
     then: { label: "Resume with --min 60", about: "Only the last two steps run again.", command: "nextflow run pipeline.nf -resume --min 60", prints: /Cached process > READS[^]*of 200 reads kept/ } },
   { file: "retry.nf", group: MORE, about: "A task that fails on purpose, which Nextflow sends again with more memory.",
     run: { command: "nextflow run retry.nf", prints: /worked on attempt 2, with 128 MB/ } },
-  { file: "compliance.sh", group: SERVER, client: "OpenAPI test runner", project: "runner", about: "GA4GH's own tests for TES servers, run against this one. About a minute. The results are in the TES tasks tab.",
-    run: { command: "sh compliance.sh", prints: /\b(\d+) of \1 tests passed/ } },
+  { file: "compliance.sh", group: SERVER, client: "OpenAPI test runner", project: "runner", about: "GA4GH's own tests for TES servers.",
+    takes: 60, run: { command: "sh compliance.sh", prints: /\b(\d+) of \1 tests passed/ } },
 ];
 
 // Puts them in the machine's home folder as it starts: they aren't saved in it, so that a

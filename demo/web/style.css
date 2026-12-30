@@ -132,7 +132,7 @@ button.stats-open .icon { width: 18px; height: 18px; }
 .menu-side button { font-size: .75rem; padding: .25rem .55rem; }
 #menu .menu-side .icon-button { border-color: transparent; padding: .4rem; }
 .menu-side .icon-button .icon { width: 1.1rem; height: 1.1rem; }
-#about-runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.75rem; list-style: none; margin: .6rem 0 0; padding: 0; font-size: .85rem; line-height: 1.45; color: var(--muted); border-bottom: 1px solid var(--line); }
+#about-runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.75rem; list-style: none; margin: .6rem 0 0; padding: 0; font-size: .85rem; line-height: 1.45; color: var(--muted); border-bottom: 1px solid var(--line); }
 #about-runs li { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); }
 #about-runs span a { color: var(--fg); font-weight: 600; }
 #about-runs small { margin-left: .2rem; font-size: .78rem; font-variant-numeric: tabular-nums; }
@@ -611,14 +611,17 @@ dialog details p { margin: .4rem 0; }
 /* the player: a chapter for each step, in its colour, and a handle to drag */
 /* The timeline runs the diagram's full width, with the buttons on their own line
    under it: play at the near end, play-again and the way out of the far end. */
-.diagram-player { margin-top: .25rem; min-height: 4.6rem; display: grid; grid-template-columns: auto 1fr auto auto; column-gap: .4rem; align-items: center; }
+.diagram-player { margin-top: .25rem; min-height: 3.1rem; display: grid; grid-template-columns: auto 1fr auto auto; column-gap: .4rem; align-items: center; }
 .diagram-player[hidden] { visibility: hidden; }
 .diagram-player .icon-button { flex: none; width: 1.8rem; height: 1.8rem; padding: 0; justify-content: center; border-color: transparent; color: var(--muted); }
 .diagram-back[hidden] { visibility: hidden; } /* its place is kept, so the timeline stays put */
-.timeline { position: relative; grid-area: 1 / 1 / 2 / -1; min-width: 0; }
-.diagram-play { grid-area: 2 / 1; }
-.diagram-again { grid-area: 2 / 3; }
-.diagram-back { grid-area: 2 / 4; }
+.timeline { position: relative; grid-area: 1 / 2; min-width: 0; }
+/* the buttons flank the bar itself, not the whole timeline: the chapters are under it.
+   .55rem is the scrubber's padding over the 6px track, and 1.8rem the button's height */
+.diagram-player .icon-button { align-self: start; margin-top: calc(.55rem + 3px - .9rem); }
+.diagram-play { grid-area: 1 / 1; }
+.diagram-again { grid-area: 1 / 3; }
+.diagram-back { grid-area: 1 / 4; }
 .scrubber { position: relative; padding: .55rem 0 .4rem; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; outline: none; }
 .track { display: flex; gap: 3px; height: 6px; transition: height .15s, margin .15s; }
 .track span { overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--step, var(--muted)) 22%, var(--bg)); }
@@ -665,6 +668,10 @@ dialog details p { margin: .4rem 0; }
 /* Phones: one view at a time, with tabs along the bottom. Every view stays
    laid out, so the terminal keeps its size while another one shows. */
 @media (max-width: 760px) {
+  #about-runs { grid-template-columns: 1fr; }
+  .menu-head { min-height: 0; cursor: grab; } /* a sheet to pull down */
+  .menu-head:active { cursor: grabbing; }
+  .menu-head .grabber { display: flex; }
   html, body { overscroll-behavior: none; }
   .not-phone, #splitter, .pane-head, #panel { display: none; }
   #runs { transition: opacity .15s; }
@@ -765,11 +772,11 @@ dialog details p { margin: .4rem 0; }
 }
 
 /* The three tabs of the examples panel */
-.menu-tabs { display: flex; justify-content: center; gap: .25rem; margin: .55rem 0 0; background: var(--term); }
+.menu-tabs { display: flex; justify-content: center; gap: .25rem; margin: .5rem 0 .15rem; background: var(--term); }
 /* the same tabs as the panel's, in the colours of this one */
-.menu-tab { color: var(--bar-muted, #8b93a7); }
-.menu-tab:hover { color: var(--bar-fg); background: var(--bar-hover); }
-.menu-tab[aria-selected="true"] { color: var(--bar-fg); border-color: var(--bar-line); background: var(--bar-hover); }
+#menu .menu-tab { flex: 0 1 auto; padding: .2rem .7rem; border-color: transparent; border-radius: 99px; font-size: .82rem; white-space: nowrap; color: var(--bar-muted, #8b93a7); }
+#menu .menu-tab:hover { color: var(--bar-fg); background: transparent; }
+#menu .menu-tab[aria-selected="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
 .menu-note { margin: .1rem 0 .35rem; color: var(--bar-muted, #8b93a7); font-size: .75rem; text-align: center; }
 .menu-panel[hidden] { display: none; }
 .menu-panel > .hint { margin: .1rem 0 .4rem; color: var(--bar-muted, #8b93a7); font-size: .78rem; }
@@ -796,9 +803,8 @@ dialog details p { margin: .4rem 0; }
 
 /* The examples menu's own bar: something to take hold of, and a way out of its corner */
 .menu-top { position: sticky; top: 0; z-index: 3; margin: -.3rem 0 0; padding-top: .3rem; background: var(--term); }
-.menu-head { position: relative; display: grid; justify-items: center; gap: .15rem; color: var(--bar-fg); cursor: grab; touch-action: none; }
-.menu-head:active { cursor: grabbing; }
-.menu-head .grabber { display: flex; }
+.menu-head { position: relative; display: grid; justify-items: center; gap: .15rem; color: var(--bar-fg); touch-action: none; }
+.menu-head { min-height: 1.5rem; } /* room for the x, where there is no grabber */
 .menu-head .grabber::before { content: ""; width: 2.5rem; height: .3rem; border-radius: 1rem; background: currentColor; opacity: .3; }
 .menu-close { position: absolute; top: .1rem; right: 0; border: 0; background: transparent; color: var(--bar-muted, #8b93a7); }
 .menu-close:hover { color: var(--bar-fg); background: transparent; }
