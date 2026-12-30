@@ -1,5 +1,5 @@
 // One panel over the terminal, in three tabs: the workflows to run, a few commands
-// worth typing, and the queue of what is waiting its turn.
+// worth typing. What is running and waiting is the runner's, in the terminal's corner.
 import { EXAMPLES, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
 
@@ -38,7 +38,7 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.sv
 // `run` runs a command, `code` shows an example's code, `folders` opens and closes a
 // folder from the visitor's computer, and `away` names the examples this browser cannot
 // run, which is known only once the machine has started (main.js).
-export function setUpMenu(menu, button, { run, code, folders, away = () => [], why = () => ({ words: "" }), commands = () => [], queue, say = () => {} }) {
+export function setUpMenu(menu, button, { run, code, folders, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
   const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes, tab) => {
     menu.hidden = !yes;
@@ -82,10 +82,10 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
   menu.append(top);
   pullsDown(menu, head, () => open(false));
 
-  // Three tabs, and a panel under each
+  // Two tabs, and a panel under each
   const strip = make("div", "menu-tabs");
   strip.setAttribute("role", "tablist");
-  strip.setAttribute("aria-label", "Examples, commands and the queue");
+  strip.setAttribute("aria-label", "Examples and commands");
   const panels = new Map();
   const tabs = new Map();
   const show = (name) => {
@@ -124,7 +124,6 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
   top.append(strip);
   const workflows = addTab("workflows", "Workflows");
   const shell = addTab("commands", "Commands");
-  const waiting = addTab("queue", "Queue");
 
   if (folders?.can) {
     workflows.append(make("h3", "", "Your computer"));
@@ -221,13 +220,6 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
     shell.append(item);
   }
 
-  // The queue tab, which keeps the count on the button and in its own tab
-  if (queue) {
-    waiting.append(queue.panel);
-    queue.watch((n) => {
-      tabs.get("queue").textContent = n ? `Queue (${n})` : "Queue";
-    });
-  }
   show("workflows");
 
   button.onclick = () => open(menu.hidden);
