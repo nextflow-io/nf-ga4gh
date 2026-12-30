@@ -445,6 +445,11 @@ export function setUpLive(box, type, shown, news) {
 
   let reading = false;
   return {
+    // for web/stats.js: the last run that has ended, as [its command, how many ms it took]
+    get last() {
+      const done = runs.find((r) => r.run.end)?.run;
+      return done && [done.command.replace(/^nextflow run /, ""), done.end - done.start];
+    },
     get over() { return !runs.length || Boolean(runs[0].run.end); },
     open,
     starting,

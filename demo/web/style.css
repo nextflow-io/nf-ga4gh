@@ -83,9 +83,9 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #tes-credit .credit { padding: 0 .7rem; border-radius: 99px; background: var(--under); }
 #tes-credit[hidden] { display: none; }
 /* the button for stats.js, under the terminal's last line */
-.term-box > .stats-open { position: absolute; z-index: 1; left: .35rem; bottom: .2rem; padding: .2rem; border-color: transparent; color: var(--bar-fg); opacity: .5; }
+.term-box > .stats-open { position: absolute; z-index: 1; left: .35rem; bottom: .2rem; padding: .2rem; border-color: transparent; color: var(--bar-fg); opacity: .35; }
 .term-box > .stats-open:is(:hover, :focus-visible) { opacity: 1; background: var(--bar-hover); }
-.term-box > .stats-open .icon { width: 1rem; height: 1rem; }
+.term-box > .stats-open .icon { width: .95rem; height: .95rem; }
 #about-runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.75rem; list-style: none; margin: .6rem 0 0; padding: 0; font-size: .85rem; line-height: 1.45; color: var(--muted); border-bottom: 1px solid var(--line); }
 #about-runs li { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); }
 #about-runs span a { color: var(--fg); font-weight: 600; }
@@ -342,7 +342,7 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
    .dialog-body) closes it */
 dialog {
   /* from the top, not centred, so that nothing in it moves if it grows */
-  margin: min(5vh, 3rem) auto auto; max-height: calc(100% - 2 * min(5vh, 3rem));
+  margin: 7.5vh auto auto; max-height: 85vh;
   width: min(42rem, calc(100vw - 2rem)); max-width: none; padding: 0; border: 1px solid var(--line);
   border-radius: calc(var(--radius) * 2); background: var(--bg); color: var(--fg); box-shadow: 0 16px 48px rgb(0 0 0 / .4);
 }
@@ -390,24 +390,34 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .client { margin-left: .5rem; padding: .1rem .5rem; border-radius: 1rem; background: color-mix(in srgb, var(--accent) 14%, transparent); font: 600 .75rem system-ui, sans-serif; vertical-align: .1em; }
 .client a { color: inherit; }
 /* Performance and network */
-#stats { width: min(26rem, 100vw - 1rem); max-width: none; max-height: min(50dvh, 28rem); margin: 0; inset: auto auto calc(var(--from) + .35rem) var(--in); overflow-y: auto;
-  border: 1px solid var(--line); border-radius: .75rem; box-shadow: 0 .5rem 2rem rgb(0 0 0 / .35); transform-origin: 1rem calc(100% + 1rem); }
-#stats[data-side="right"] { inset: auto var(--in) calc(var(--from) + .35rem) auto; transform-origin: calc(100% - 1rem) calc(100% + 1rem); }
+/* it points at its button: --from is how high that is, --to how far its middle is from
+   the page's side, where the window's own side is */
+#stats { width: 24rem; max-width: 75vw; max-height: min(50dvh, 28rem); margin: 0; inset: auto auto calc(var(--from) + .7rem) var(--to); overflow: visible;
+  border: 1px solid var(--line); border-radius: .5rem .5rem .5rem 0; box-shadow: 0 .5rem 2rem rgb(0 0 0 / .35); transform-origin: 0 calc(100% + 1rem); }
+#stats[open] { display: flex; flex-direction: column; }
+#stats[data-side="right"] { inset: auto var(--to) calc(var(--from) + .7rem) auto; border-radius: .5rem .5rem 0; transform-origin: 100% calc(100% + 1rem); }
+/* the point, over the window's own line, with one side straight on from the window's */
+#stats .point { position: absolute; top: 100%; right: -1px; width: 14px; height: 14px; overflow: visible; transform: none; fill: none; stroke: var(--line); stroke-width: 1; stroke-miterlimit: 4; pointer-events: none; }
+#stats .point path:first-child { fill: var(--bg); stroke: none; }
+#stats:not([data-side="right"]) .point { right: auto; left: -1px; transform: scaleX(-1); }
 #stats::backdrop { background: none; }
-#stats .dialog-body { padding: .8rem 1rem; }
-#stats h2 { margin-bottom: .5rem; font-size: 1rem; }
+#stats .dialog-body { padding: .7rem .9rem; overflow-y: auto; overscroll-behavior: contain; font-size: .75rem; }
+#stats :is(.hint, button) { font-size: .72rem; }
+#stats h2 { margin-bottom: .4rem; font-size: .9rem; }
 #stats .dialog-close { top: .35rem; right: .35rem; }
+@media (max-width: 760px) { #stats .dialog-body { font-size: .7rem; } #stats .dialog-close { top: -.05rem; right: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   #stats[open] { animation: grow .22s cubic-bezier(.2, .8, .3, 1); }
   @keyframes grow { from { opacity: 0; transform: scale(.1); } }
 }
-#stats dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .8rem; margin: .5rem 0 1rem; font-size: .8rem; }
-#stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+#stats dl { display: grid; grid-template-columns: minmax(0, max-content) 1fr; margin: .4rem 0 .8rem; }
+#stats :is(dt, dd) { margin: 0; padding: .22rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+#stats dd { padding-left: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #stats dt { color: var(--muted); }
 .stats-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-.stats-head h3 { margin: 0; font-size: 1rem; }
+.stats-head h3 { margin: 0; font-size: .82rem; }
 .stats-table { overflow-x: auto; }
-#stats table { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
+#stats table { width: 100%; border-collapse: collapse; font-size: .7rem; font-variant-numeric: tabular-nums; }
 #stats :is(th, td) { padding: .3rem .8rem .3rem 0; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
 #stats .refused { color: #cf222e; font-weight: 600; }
 :root:not([data-theme="light"]) #stats .refused { color: #ff7b72; }
@@ -560,7 +570,7 @@ dialog details p { margin: .4rem 0; }
   html, body { overscroll-behavior: none; }
   .term-box > .stats-open, #splitter, .pane-head, #panel { display: none; }
   /* faint, as it isn't one of the commands */
-  .bar .commands .stats-open { order: 2; position: sticky; right: -.6rem; margin: 0 -.6rem 0 auto; padding: 0; width: 2.75rem; justify-content: center; border-color: transparent; color: color-mix(in srgb, var(--bar-fg) 50%, transparent); }
+  .bar .commands .stats-open { order: 2; position: sticky; right: -.6rem; margin: 0 -.6rem 0 auto; padding: 0; width: 2.75rem; justify-content: center; border-color: transparent; color: color-mix(in srgb, var(--bar-fg) 35%, transparent); }
   .bar .commands .stats-open .icon { width: 1.15rem; height: 1.15rem; }
   #runs { grid-area: term; inset: auto .4rem .2rem; }
   :root[data-typing] #runs { display: none; }
@@ -631,9 +641,9 @@ dialog details p { margin: .4rem 0; }
 
   /* the dialog is a sheet that comes up from the bottom */
   dialog {
-    width: 100%; margin: auto 0 0; max-height: 92dvh; overflow-y: auto; overscroll-behavior: none; will-change: transform;
+    width: 88vw; margin: auto auto 0; max-height: 85dvh; overflow-y: auto; overscroll-behavior: none; will-change: transform;
     scroll-padding-top: 1.75rem; /* the grabber */
-    border-width: 1px 0 0; border-radius: 1rem 1rem 0 0;
+    border-width: 1px 1px 0; border-radius: 1rem 1rem 0 0;
   }
   .dialog-body { padding: .1rem 1.1rem calc(1rem + env(safe-area-inset-bottom)); }
   /* to drag the sheet down by (sheet.js); it stays at the top as the sheet scrolls */

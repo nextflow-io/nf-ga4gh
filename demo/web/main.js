@@ -10,7 +10,7 @@ import { credits, line, link, named, projects } from "./credits.js";
 import { editor } from "./editor.js";
 import { text as fileText } from "./files.js";
 import { startLoading } from "./loading.js";
-import { mark, noteRequest, reloading, setUpStats } from "./stats.js";
+import { mark, noteRequest, noteStart, reloading, setUpStats } from "./stats.js";
 import { steady } from "./steady.js";
 import { onTheMove, setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot, loadKernelModule } from "./unkernel/web.mjs";
@@ -1039,14 +1039,14 @@ async function main() {
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
   examples = setUpExamples();
-  const openStats = setUpStats($("stats"), () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`);
+  const openStats = setUpStats($("stats"), () => live.last, () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`);
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
     // it grows out of the button, over the side of the page that it is on
-    const { left, right, top, width } = button.getBoundingClientRect(), side = left + width / 2 < innerWidth / 2 ? "left" : "right";
-    $("stats").dataset.side = side;
+    const { left, top, width } = button.getBoundingClientRect(), middle = left + width / 2, onLeft = middle < innerWidth / 2;
+    $("stats").dataset.side = onLeft ? "left" : "right";
     $("stats").style.setProperty("--from", `${Math.round(innerHeight - top)}px`);
-    $("stats").style.setProperty("--in", `${Math.round(Math.max(8, side === "left" ? left : innerWidth - right))}px`);
+    $("stats").style.setProperty("--to", `${Math.round(onLeft ? middle : innerWidth - middle)}px`);
     openStats();
   };
   $("stats").addEventListener("close", focusTerminal);
@@ -1249,6 +1249,7 @@ async function main() {
 
   // The machine is up: the terminal comes to life.
   mark("Ready for commands");
+  noteStart();
   clearNote();
   $("loading").hidden = true;
   $("terminal").classList.remove("waiting");
