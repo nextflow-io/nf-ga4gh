@@ -89,7 +89,6 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
   const panels = new Map();
   const tabs = new Map();
   const show = (name) => {
-    note.hidden = name === "queue";
     for (const [other, tab] of tabs) {
       const on = other === name;
       tab.setAttribute("aria-selected", String(on));
@@ -123,8 +122,6 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
     return panel;
   };
   top.append(strip);
-  const note = make("p", "menu-note", "Examples to start from \u2014 the terminal takes anything you type.");
-  top.append(note);
   const workflows = addTab("workflows", "Workflows");
   const shell = addTab("commands", "Commands");
   const waiting = addTab("queue", "Queue");
@@ -154,7 +151,9 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
     item.append(pick);
     workflows.append(item);
   }
-  let group;
+  // The first group is what the panel is for, so it needs no heading of its own —
+  // unless the folder block is above it, whose heading its examples would fall under.
+  let group = folders?.can ? undefined : EXAMPLES[0]?.group;
   for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
     if (name !== group) workflows.append(make("h3", "", group = name));
     const item = make("div", "menu-item"), play = make("button", "menu-run"), title = make("b"), side = make("span", "menu-side");
