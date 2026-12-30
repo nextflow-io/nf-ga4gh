@@ -86,14 +86,36 @@
           <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
       </form>
       <h2 id="stats-title" tabindex="-1" autofocus>Performance and network</h2>
+      <button id="report-ask" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#clipboard-list"/></svg>Report a problem</button>
       <dl></dl>
-      <div class="stats-head"><h3>Requests in the last hour</h3>
-        <button id="stats-copy" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg><span>Copy as text</span></button></div>
+      <h3>Requests in the last hour</h3>
       <p class="hint">GitHub limits how much a network may ask for, so everyone on yours counts, not only this browser. This list stays in the browser.</p>
       <div class="stats-table"><table>
         <thead><tr><th scope="col">Time</th><th scope="col">File</th><th scope="col">Status</th><th scope="col">Size</th><th scope="col">Took</th></tr></thead>
         <tbody></tbody>
       </table></div>
+    </div>
+  </dialog>
+
+  <!-- what to paste into an issue (report.js) -->
+  <dialog id="report" aria-labelledby="report-title">
+    <div class="dialog-body">
+      <form method="dialog" class="dialog-close">
+        <button class="icon-button" aria-label="Close" title="Close (Esc)">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      </form>
+      <h2 id="report-title" tabindex="-1" autofocus>Report a problem</h2>
+      <p>Open an issue on GitHub with this, or copy it to paste there. It has nothing about who you are, but issues are public, so look through it first.</p>
+      <div class="report-box">
+        <pre id="report-text" tabindex="0" aria-label="The report"></pre>
+        <button id="report-corner" class="icon-button" type="button" aria-label="Copy the report" title="Copy"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg></button>
+      </div>
+      <label><input id="report-logs" type="checkbox"> <span>Add the logs of Nextflow and Funnel. <span class="hint">They help if a workflow failed, but can have what you typed.</span></span></label>
+      <div class="report-buttons">
+        <button id="report-copy" class="primary" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg>Copy</button>
+        <a id="report-open" class="icon-button" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg>Open an issue</a>
+        <span id="report-said" role="status"></span>
+      </div>
     </div>
   </dialog>
 
@@ -143,6 +165,7 @@
         <div id="error" role="alert" hidden>
           <p id="error-text"></p>
           <button id="try-again" class="primary" type="button" hidden>Try again</button>
+          <button id="report-failure" type="button">Report this</button>
         </div>
       </div>
 

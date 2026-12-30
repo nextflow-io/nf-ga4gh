@@ -1,0 +1,20 @@
+name: A problem with the browser demo
+description: Something at nextflow-io.github.io/nf-ga4gh went wrong, or looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, and what did you expect? A screenshot helps too.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The demo's report
+      description: |
+        In the demo, press the debug button (the bug), then **Report a problem**. **Open an issue** there fills this in, or press **Copy** and paste it here.
+        It has your browser, timings and the page's errors, and nothing about who you are. This issue is public, so look through it first.
+    validations:
+      required: false
