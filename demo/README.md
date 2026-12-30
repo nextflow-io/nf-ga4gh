@@ -10,7 +10,7 @@ same machine. `drs-lite`, a small DRS server, has files for `drs.nf` to read.
 The build starts the machine once, warms it up and saves it. The page downloads
 the saved machine and starts it in a few seconds.
 
-![How the demo runs drs.nf over the GA4GH APIs: nf-ga4gh gets the input from drs-lite over DRS, submits the task to Funnel over TES and polls it until it is done; Funnel runs the task, which writes its output to the work directory; Nextflow publishes the result to a folder that drs-lite serves; all of it in a browser tab, in unkernel.wasm](architecture.svg)
+![How the demo runs a workflow over the GA4GH APIs: nf-ga4gh gets the input from drs-lite over DRS, submits the task to Funnel over TES and polls it until it is done; Funnel runs the task, which writes its output to the work directory; Nextflow publishes the result to a folder that drs-lite serves; all of it in a browser tab, in unkernel.wasm](architecture.svg)
 
 Its limits:
 
@@ -124,7 +124,8 @@ print in `web/examples.js`. Then build. `node run.mjs --examples` checks it, as 
 - **Diagram** draws the last `nextflow run`, or one of the nine before it, from
   Nextflow's log and the two servers' APIs. It can save the run as an animated SVG or
   a GIF.
-- **Examples** runs every example, and shows its code.
+- **Examples** runs every example, and shows its code, which can be edited there: the page
+  saves it in the machine, and a reload puts it back.
 - The share button copies a link to the page as it is set up: `tab=tes`, `drs`,
   `live` or `examples`, `tasks=list` or `compliance`, `panel=hidden` or its width in percent,
   `theme=dark` and `font=18`. Add `run=hello.nf`, or another example's file, to run it
@@ -191,8 +192,8 @@ Measured in headless Chromium in December 2026, on a 4-core cloud machine:
 | The same with `NXF_WARM=false`, in Node | about 60 s the first time, then less |
 | Memory of the page, at its peak | 0.6–0.7 GB |
 
-The bug button at the bottom left of the terminal (on phones, **Debug** in the row of
-buttons) shows a visit's own numbers. Older
+The bug button at the bottom left of the terminal (on phones, at the right of
+its buttons) shows a visit's own numbers. Older
 measurements, and what each step saved, are in this file's git history.
 
 ## Browsers

@@ -7,10 +7,10 @@ import { setUpLive } from "./live.js";
 import { copyLink, linked, unlink } from "./share.js";
 import { COMPLIANCE, setUpCompliance } from "./compliance.js";
 import { credits, line, link, named, projects } from "./credits.js";
-import { highlight } from "./code.js";
+import { editor } from "./editor.js";
 import { text as fileText } from "./files.js";
 import { startLoading } from "./loading.js";
-import { mark, noteRequest, reloading, setUpStats } from "./stats.js";
+import { mark, noteRequest, noteStart, reloading, setUpStats } from "./stats.js";
 import { steady } from "./steady.js";
 import { onTheMove, setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot, loadKernelModule } from "./unkernel/web.mjs";
@@ -83,7 +83,7 @@ function animate() {
 }
 
 // Whether the guide or its numbers are over the page.
-const covered = () => ["about", "stats"].some((id) => $(id).open && !onTheMove.has($(id)));
+const covered = () => $("about").open && !onTheMove.has($("about"));
 
 // Something is being asked for again: until the machine is there the page says so where
 // it says the rest, and after that only if the server wants fewer requests.
@@ -675,6 +675,7 @@ let runCommand = null; // set once the terminal takes commands
 let pending = null;
 const isRun = (command) => command.startsWith("nextflow run ");
 let compliance; // setUpCompliance()
+let examples; // setUpExamples()
 
 function run(command) {
   // on phones, a workflow that is run from the Diagram tab is followed there
@@ -683,7 +684,8 @@ function run(command) {
     showTasksAs("compliance");
     compliance.asked();
   } else if (root.dataset.view !== "live" || !isRun(command)) showView("terminal");
-  if (runCommand) runCommand(command);
+  if (runCommand && examples.unsaved) examples.save().then(() => runCommand(command));
+  else if (runCommand) runCommand(command);
   else {
     pending = command;
     status();
@@ -741,52 +743,15 @@ function setUpAbout() {
   return () => (shown ? drawDiagram() : open());
 }
 
-// A button that opens and closes an example's code, and the code, which is
-// fetched the first time.
-function codeOf(file) {
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.innerHTML = '<svg class="icon" aria-hidden="true"><use href="icons.svg#file-code"/></svg><span>Show the code</span>';
-  const box = document.createElement("div");
-  Object.assign(box, { className: "code", id: `code-${file}`, hidden: true });
-  box.innerHTML = `<pre tabindex="0" aria-label="The code of ${file}"><code>Loading…</code></pre>
-    <button class="icon-button" type="button" aria-label="Copy the code" title="Copy the code" hidden><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg></button>`;
-  toggle.setAttribute("aria-controls", box.id);
-  toggle.ariaExpanded = "false";
-  const code = box.querySelector("code"), copy = box.querySelector("button"), icon = copy.querySelector("use");
-  let text;
-  toggle.onclick = async () => {
-    box.hidden = !box.hidden;
-    toggle.ariaExpanded = String(!box.hidden);
-    toggle.lastChild.textContent = box.hidden ? "Show the code" : "Hide the code";
-    if (box.hidden || text) return;
-    try {
-      text = await fileText(`examples/${file}`);
-      code.innerHTML = highlight(text.trimEnd(), file);
-      copy.hidden = !navigator.clipboard;
-    } catch {
-      code.textContent = "The code could not be loaded. Close this and open it to try again.";
-    }
-  };
-  copy.onclick = async () => {
-    await navigator.clipboard.writeText(text);
-    icon.setAttribute("href", "icons.svg#check");
-    copy.title = copy.ariaLabel = "Copied";
-    setTimeout(() => {
-      icon.setAttribute("href", "icons.svg#copy");
-      copy.title = copy.ariaLabel = "Copy the code";
-    }, 1500);
-  };
-  return [toggle, box];
-}
-
 // The Examples tab. Like the guide's, its commands wait for the machine if they must.
+// The code can be edited: a change is saved in the machine as it is made, and before a
+// command runs. What is changed in the terminal shows here.
 function setUpExamples() {
-  const button = (icon, label, command, className = "") => {
+  const button = (icon, label, command, about, className = "") => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = className;
-    b.title = `Type ${command}`;
+    b.title = `${about} Types ${command}`;
     b.innerHTML = `<svg class="icon" aria-hidden="true"><use href="icons.svg#${icon}"/></svg>`;
     b.append(label);
     b.onclick = () => {
@@ -795,6 +760,32 @@ function setUpExamples() {
     };
     return b;
   };
+  const editors = new Map(), unsaved = new Set();
+  let exec = null; // once the machine is up
+  let saving = Promise.resolve(), soon;
+  const save = () => (saving = saving.then(async () => {
+    clearTimeout(soon);
+    for (const file of exec ? [...unsaved] : []) {
+      unsaved.delete(file);
+      try {
+        // a new file, as sh reads a script while it runs it
+        const { exitCode, stderr } = await exec("sh", ["-c", `cat > ~/.${file}.new && mv ~/.${file}.new ~/${file}`], { input: editors.get(file).text });
+        if (exitCode) throw new Error(stderr);
+      } catch (err) {
+        console.error(err);
+        unsaved.add(file);
+        toast(`Your change to ${file} could not be saved in the machine.`);
+      }
+    }
+  }));
+  // each one's code opens as it comes into view
+  const opening = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add("open");
+      opening.unobserve(target);
+    }
+  }, { rootMargin: "0px 0px -10%", threshold: 0.05 });
   let last;
   for (const { file, about, group, client, project, run: first, then } of EXAMPLES) {
     if (group !== last) {
@@ -806,6 +797,7 @@ function setUpExamples() {
       $("examples-list").append(heading);
     }
     const item = document.createElement("li");
+    item.className = "example";
     const title = document.createElement("h4");
     title.textContent = file;
     if (client) {
@@ -814,25 +806,45 @@ function setUpExamples() {
       title.append(whose);
     }
     title.id = `example-${file}`;
-    const text = document.createElement("p");
-    text.className = "hint";
-    text.textContent = about;
     const buttons = document.createElement("div");
     buttons.className = "example-buttons";
     buttons.setAttribute("role", "group");
     buttons.setAttribute("aria-labelledby", title.id);
-    const [toggle, code] = codeOf(file);
-    buttons.append(button("player-play", "Run", first.command, "primary"), toggle);
-    item.append(title, text, buttons, code);
-    if (then) {
-      const next = document.createElement("p");
-      next.className = "hint example-then";
-      next.append("Then: ", button("refresh", then.label, then.command), ` ${then.about}.`);
-      item.append(next);
-    }
+    buttons.append(button("player-play", "Run", first.command, about, "primary"));
+    if (then) buttons.append(button("refresh", then.label, then.command, then.about));
+    const code = editor(file, () => {
+      unsaved.add(file);
+      clearTimeout(soon);
+      soon = setTimeout(save, 500);
+    });
+    editors.set(file, code);
+    buttons.append(code.tools);
+    fileText(`examples/${file}`).then(code.first, (err) => {
+      console.error(err);
+      if (!code.ready) code.failed();
+    });
+    item.append(title, buttons, code.box);
     $("examples-list").append(item);
+    opening.observe(item);
   }
   $("examples-open").onclick = () => openView("examples");
+  return {
+    get unsaved() { return unsaved.size > 0; },
+    save,
+    connect(run) {
+      exec = run;
+      return save();
+    },
+    // what the machine has now
+    async look() {
+      await saving;
+      const { stdout } = await exec("sh", ["-c", `cd; for f in ${[...editors.keys()].join(" ")}; do [ -f $f ] && printf '\\001%s\\n' $f && cat $f; done; true`]);
+      for (const part of stdout.split("\x01").slice(1)) {
+        const at = part.indexOf("\n"), file = part.slice(0, at);
+        if (!unsaved.has(file)) editors.get(file).text = part.slice(at + 1);
+      }
+    },
+  };
 }
 
 function toast(text, seconds = 6) {
@@ -1004,21 +1016,37 @@ function setUpSharing() {
 }
 
 async function main() {
+  // iPhones zoom in on a text field with small text, as the examples' code is, and stay so.
+  // This stops that, and not zooming by hand there, which it would elsewhere.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+    document.querySelector("meta[name=viewport]").content += ", maximum-scale=1";
+  }
   setUpThemes();
   setUpPanel();
   setUpPanelTabs();
   setUpViews();
   setUpTasksAs();
   compliance = setUpCompliance($("compliance-results"), run);
-  const live = setUpLive($("live-view"), run, () => shown("live") && !covered() && !document.hidden);
+  const live = setUpLive($("live-view"), run, () => shown("live") && !covered() && !document.hidden, (count, running) => {
+    for (const badge of [$("live-count"), $("live-badge")]) {
+      badge.textContent = count;
+      badge.title = `${count} new ${count === 1 ? "diagram" : "diagrams"}`;
+      badge.hidden = !count;
+      badge.classList.toggle("busy", running);
+    }
+  });
   document.addEventListener("viewchange", () => live.open().catch(console.debug));
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
-  setUpExamples();
-  const openStats = setUpStats($("stats"), () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`);
-  setUpSheet($("stats"));
+  examples = setUpExamples();
+  const openStats = setUpStats($("stats"), () => live.last, () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`);
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
+    // it grows out of the button, over the side of the page that it is on
+    const { left, top, width } = button.getBoundingClientRect(), middle = left + width / 2, onLeft = middle < innerWidth / 2;
+    $("stats").dataset.side = onLeft ? "left" : "right";
+    $("stats").style.setProperty("--from", `${Math.round(innerHeight - top)}px`);
+    $("stats").style.setProperty("--to", `${Math.round(onLeft ? middle : innerWidth - middle)}px`);
     openStats();
   };
   $("stats").addEventListener("close", focusTerminal);
@@ -1221,6 +1249,7 @@ async function main() {
 
   // The machine is up: the terminal comes to life.
   mark("Ready for commands");
+  noteStart();
   clearNote();
   $("loading").hidden = true;
   $("terminal").classList.remove("waiting");
@@ -1275,6 +1304,7 @@ async function main() {
     }
     entered = null;
   }
+  await examples.connect(vm.exec.bind(vm));
   runCommand = type;
   if (pending) type(pending);
   $("run-hello").onclick = () => run("nextflow run hello.nf");
@@ -1349,14 +1379,14 @@ async function main() {
 
   // The diagram of the last run, while it is looked at: every second during a
   // run, else when it comes into view, a task has changed or a command has ended.
-  // Out of sight, only after a run, for the list of earlier ones: the next run
-  // may publish the same objects again.
+  // Out of sight, when a run has sent its first task, for the badge on the tab, and
+  // after it, for the list of earlier ones: the next may publish the same objects again.
   let drew = null;
   let drawing = false;
   const drawLive = async () => {
     const now = `${current} ${drsSeen} ${prompts}`;
     const running = root.hasAttribute("data-busy");
-    if (drawing || (shown("live") ? !running && live.over && drew === now : running || document.hidden || drew === now || !current)) return;
+    if (drawing || (shown("live") ? !running && live.over && drew === now : (running && !live.over) || document.hidden || drew === now || !current)) return;
     drawing = true;
     try {
       const get = async (url) => (await vm.fetch(url)).json();
@@ -1375,6 +1405,27 @@ async function main() {
     drawLive();
   });
   drawLive();
+
+  // The examples, when they come into view or a command has ended: it may have changed one
+  let read = null, reading = false;
+  const readExamples = async () => {
+    if (reading || document.hidden || !shown("examples") || read === prompts || root.hasAttribute("data-busy")) return;
+    reading = true;
+    try {
+      const now = prompts;
+      await examples.look();
+      read = now;
+    } catch (err) {
+      console.debug("examples:", err); // busy; try again on the next tick
+    }
+    reading = false;
+  };
+  setInterval(readExamples, 1000);
+  document.addEventListener("viewchange", () => {
+    read = null;
+    readExamples();
+  });
+  readExamples();
 
   // The compliance tests, while they are looked at: every second while a command
   // runs, else when they come into view or a command has ended

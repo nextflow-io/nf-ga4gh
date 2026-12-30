@@ -34,13 +34,13 @@ const renderer = {
         <span><b>${this.parser.parseInline(link.tokens)}</b><span class="hint">${this.parser.parseInline(rest).trim()}</span></span>
       </button>`).join("")}\n</div>\n`;
   },
-  // > [!IMPORTANT], as on GitHub
+  // > [!TIP], as on GitHub
   blockquote({ text }) {
     const [, kind, words] = /^\[!(\w+)\]\s*([^]*)$/.exec(text) ?? [];
     if (!kind) return false;
     const inner = words.split(/\n\s*\n/).map((p) => `<p>${marked.parseInline(p)}</p>`).join("\n");
     return `<div class="notice" role="note" aria-labelledby="notice-title">
-      <p id="notice-title" class="notice-title">${icon("message-report")} ${kind[0]}${kind.slice(1).toLowerCase()}</p>
+      <p id="notice-title" class="notice-title">${icon("bulb")} ${kind[0]}${kind.slice(1).toLowerCase()}</p>
       ${inner}\n</div>\n`;
   },
 };

@@ -1,11 +1,11 @@
 // The diagram in the About dialog, in which selecting a part expands it and
 // condenses the others. architecture.py works out where everything is in each
 // view and writes diagram.json; this draws it, and moves from view to view.
-// What goes on in it, step by step, is in tour.js: a run of drs.nf, unless it is
+// What goes on in it, step by step, is in tour.js: a run of any workflow, unless it is
 // given another story, as the Diagram tab does (live.js).
 import { text } from "./files.js";
 import { known, named, tes } from "./tes.js";
-import { DRS_NF, startTour } from "./tour.js";
+import { ANY_RUN, startTour } from "./tour.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const NARROW = 520; // px: below this, the portrait version, which stays legible on phones
@@ -14,7 +14,7 @@ const MS = 450;
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const clamp = (t) => Math.min(1, Math.max(0, t));
 
-export async function showDiagram(box, player, back, story = DRS_NF) {
+export async function showDiagram(box, player, back, story = ANY_RUN) {
   const data = JSON.parse(await text("diagram.json"));
   await known;
   data.inner = data.inner.replaceAll("Funnel", tes.name);
