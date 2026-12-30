@@ -61,11 +61,28 @@ if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes("longtask")) {
 }
 
 const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
-const size = (n) => (n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(0)} KiB` : `${(n / 2 ** 20).toFixed(1)} MiB`);
+const size = (n) => (n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(0)} KiB` : n < 2 ** 30 ? `${(n / 2 ** 20).toFixed(1)} MiB` : `${(n / 2 ** 30).toFixed(2)} GiB`);
 const sum = (list) => list.reduce((total, { bytes }) => total + (bytes || 0), 0);
 const outcome = ({ status, ms }) => (status === 429 ? "429, refused" : status || (ms === undefined ? "waiting" : "failed"));
 
 const cells = (r) => [new Date(r.at).toLocaleTimeString([], { hour12: false }), r.file, outcome(r), r.bytes ? size(r.bytes) : "", r.ms === undefined ? "" : secs(r.ms)];
+// What the page itself takes, where the browser tells (Chrome, on an isolated page).
+// It can take a moment, so the window shows the last answer and asks again. The
+// machine's memory is one shared buffer, which the browser counts once per CPU
+// worker, so the ones of the same size are counted once here.
+let memory = null;
+const once = (seen) => {
+  const workers = seen.breakdown.filter((part) => part.bytes && part.attribution?.some((a) => /Worker/.test(a.scope ?? "")));
+  const biggest = Math.max(0, ...workers.map((part) => part.bytes));
+  const same = workers.filter((part) => Math.abs(part.bytes - biggest) < biggest * 0.02).length;
+  return seen.bytes - biggest * Math.max(0, same - 1);
+};
+async function askMemory() {
+  if (!globalThis.crossOriginIsolated || !performance.measureUserAgentSpecificMemory) return;
+  const seen = await performance.measureUserAgentSpecificMemory().catch(() => null);
+  if (seen) memory = once(seen);
+}
+
 async function gather(lastRun) {
   const requests = recent().sort((a, b) => b.at - a.at), visit = requests.filter(({ at }) => at >= from - 50);
   const count = (list) => `${list.length} ${list.length === 1 ? "request" : "requests"}, ${size(sum(list))}`;
@@ -82,7 +99,8 @@ async function gather(lastRun) {
       ["This visit", count(visit)],
       ["Last hour", count(requests)],
       ["Refused by GitHub (429)", refused ? `${refused} in the last hour` : "none in the last hour"],
-      ["Kept by this browser", kept?.usage ? size(kept.usage) : "unknown"],
+      ["Kept by this browser", kept?.usage ? `${size(kept.usage)}${kept.quota ? ` of ${size(kept.quota)} this site may use` : ""}` : "unknown"],
+      ...(memory ? [["Memory this tab uses", size(memory)]] : []),
       ["Processors", `${navigator.hardwareConcurrency ?? "unknown"}${globalThis.crossOriginIsolated ? "" : "; the machine uses one, as the page isn't isolated"}`],
     ],
   };
@@ -97,7 +115,7 @@ export async function statsFor(lastRun) {
 // `lastRun` says what live.js knows of it
 export function setUpStats(dialog, lastRun) {
   noteOwn();
-  const table = dialog.querySelector("tbody"), facts = dialog.querySelector("dl");
+  const table = dialog.querySelector("tbody"), facts = dialog.querySelector("dl"), fresh = dialog.querySelector("#stats-fresh");
   let timer;
   const show = async () => {
     const now = await gather(lastRun);
@@ -110,11 +128,35 @@ export function setUpStats(dialog, lastRun) {
     }));
     if (!now.requests.length) table.insertRow().insertCell().textContent = "None in the last hour.";
   };
-  dialog.addEventListener("close", () => clearInterval(timer));
+  // Everything this site keeps in the browser: its files and its settings, and nothing else
+  let asked = false;
+  const startFresh = async () => {
+    if (!asked) {
+      asked = true;
+      fresh.textContent = "Clear it and reload?";
+      fresh.classList.add("sure");
+      return;
+    }
+    fresh.disabled = true;
+    fresh.textContent = "Clearing\u2026";
+    try {
+      localStorage.clear();
+    } catch { /* not allowed: the rest still goes */ }
+    for (const name of await caches?.keys().catch(() => []) ?? []) await caches.delete(name).catch(() => {});
+    location.reload();
+  };
+  fresh.onclick = startFresh;
+  dialog.addEventListener("close", () => {
+    clearInterval(timer);
+    asked = false;
+    fresh.textContent = "Start fresh";
+    fresh.classList.remove("sure");
+  });
   dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
   return () => {
     dialog.showModal();
     show();
+    askMemory();
     timer = setInterval(show, 1000);
   };
 }
