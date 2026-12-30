@@ -192,8 +192,8 @@ Measured in headless Chromium in December 2026, on a 4-core cloud machine:
 | The same with `NXF_WARM=false`, in Node | about 60 s the first time, then less |
 | Memory of the page, at its peak | 0.6–0.7 GB |
 
-The bug button at the bottom left of the terminal (on phones, left of
-**Run hello.nf**) shows a visit's own numbers. Older
+The bug button at the bottom left of the terminal (on phones, at the right of
+its buttons) shows a visit's own numbers. Older
 measurements, and what each step saved, are in this file's git history.
 
 ## Browsers

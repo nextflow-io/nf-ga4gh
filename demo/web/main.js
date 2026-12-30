@@ -83,7 +83,7 @@ function animate() {
 }
 
 // Whether the guide or its numbers are over the page.
-const covered = () => ["about", "stats"].some((id) => $(id).open && !onTheMove.has($(id)));
+const covered = () => $("about").open && !onTheMove.has($("about"));
 
 // Something is being asked for again: until the machine is there the page says so where
 // it says the rest, and after that only if the server wants fewer requests.
@@ -1040,9 +1040,13 @@ async function main() {
   const openAbout = setUpAbout();
   examples = setUpExamples();
   const openStats = setUpStats($("stats"), () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`);
-  setUpSheet($("stats"));
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
+    // it grows out of the button, over the side of the page that it is on
+    const { left, right, top, width } = button.getBoundingClientRect(), side = left + width / 2 < innerWidth / 2 ? "left" : "right";
+    $("stats").dataset.side = side;
+    $("stats").style.setProperty("--from", `${Math.round(innerHeight - top)}px`);
+    $("stats").style.setProperty("--in", `${Math.round(Math.max(8, side === "left" ? left : innerWidth - right))}px`);
     openStats();
   };
   $("stats").addEventListener("close", focusTerminal);

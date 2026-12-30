@@ -374,9 +374,9 @@ button.start .hint { display: block; font-size: .8rem; line-height: 1.35; margin
 /* words that open one of the panel's views */
 button.link { display: inline; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--link); text-decoration: underline; cursor: pointer; }
 /* like GitHub's [!IMPORTANT], in its purples */
-.notice { --important: #ab7df8; margin: .9rem 0 0; padding: .3rem 0 .3rem .9rem; border-left: .25em solid var(--important); font-size: .85rem; }
-:root[data-theme="light"] .notice { --important: #8250df; }
-.notice-title { display: flex; align-items: center; gap: .4rem; color: var(--important); font-weight: 600; }
+.notice { --notice: #3fb950; margin: .9rem 0 0; padding: .3rem 0 .3rem .9rem; border-left: .25em solid var(--notice); font-size: .85rem; }
+:root[data-theme="light"] .notice { --notice: #1a7f37; }
+.notice-title { display: flex; align-items: center; gap: .4rem; color: var(--notice); font-weight: 600; }
 .notice p { margin: 0; }
 .notice p + p { margin-top: .35rem; }
 /* the Examples tab */
@@ -390,7 +390,18 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .client { margin-left: .5rem; padding: .1rem .5rem; border-radius: 1rem; background: color-mix(in srgb, var(--accent) 14%, transparent); font: 600 .75rem system-ui, sans-serif; vertical-align: .1em; }
 .client a { color: inherit; }
 /* Performance and network */
-#stats dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1.2rem; margin: .6rem 0 1.2rem; font-size: .9rem; }
+#stats { width: min(26rem, 100vw - 1rem); max-width: none; max-height: min(50dvh, 28rem); margin: 0; inset: auto auto calc(var(--from) + .35rem) var(--in); overflow-y: auto;
+  border: 1px solid var(--line); border-radius: .75rem; box-shadow: 0 .5rem 2rem rgb(0 0 0 / .35); transform-origin: 1rem calc(100% + 1rem); }
+#stats[data-side="right"] { inset: auto var(--in) calc(var(--from) + .35rem) auto; transform-origin: calc(100% - 1rem) calc(100% + 1rem); }
+#stats::backdrop { background: none; }
+#stats .dialog-body { padding: .8rem 1rem; }
+#stats h2 { margin-bottom: .5rem; font-size: 1rem; }
+#stats .dialog-close { top: .35rem; right: .35rem; }
+@media (prefers-reduced-motion: no-preference) {
+  #stats[open] { animation: grow .22s cubic-bezier(.2, .8, .3, 1); }
+  @keyframes grow { from { opacity: 0; transform: scale(.1); } }
+}
+#stats dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .8rem; margin: .5rem 0 1rem; font-size: .8rem; }
 #stats dd { margin: 0; font-variant-numeric: tabular-nums; }
 #stats dt { color: var(--muted); }
 .stats-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -549,7 +560,7 @@ dialog details p { margin: .4rem 0; }
   html, body { overscroll-behavior: none; }
   .term-box > .stats-open, #splitter, .pane-head, #panel { display: none; }
   /* faint, as it isn't one of the commands */
-  .bar .commands .stats-open { order: -2; margin: 0 -.35rem 0 -.6rem; padding: 0; width: 2.75rem; justify-content: center; border-color: transparent; color: var(--bar-fg); opacity: .5; }
+  .bar .commands .stats-open { order: 2; position: sticky; right: -.6rem; margin: 0 -.6rem 0 auto; padding: 0; width: 2.75rem; justify-content: center; border-color: transparent; color: color-mix(in srgb, var(--bar-fg) 50%, transparent); }
   .bar .commands .stats-open .icon { width: 1.15rem; height: 1.15rem; }
   #runs { grid-area: term; inset: auto .4rem .2rem; }
   :root[data-typing] #runs { display: none; }

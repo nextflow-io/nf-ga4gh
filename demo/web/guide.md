@@ -7,7 +7,7 @@
 
 See [more examples](#tab/examples), or [which TES server fits you](matrix/).
 
-> [!IMPORTANT]
+> [!TIP]
 > **Don't enter real passwords, keys or tokens.** They could end up in logs or in a diagram you export.
 >
 > **This machine has no network access.** Try the files in `~/drs` instead of `s3://` or `https://` ones.
