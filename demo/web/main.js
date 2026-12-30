@@ -3,7 +3,8 @@ import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
 import { EXAMPLES, HOME } from "./examples.js";
 import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
-import { routes as drsRoutes, setUpDrs } from "./drs.js";
+import { setUpDrs } from "./drs.js";
+import { NEEDS_WORKER, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
@@ -316,16 +317,10 @@ async function download(parts, { compressedBytes }, kept, ready) {
   return snapshotFrom(decompressed);
 }
 
-// The machine was saved with a network device, so a restore needs one. This
-// one points at a Wisp proxy that is never there, so the machine reaches only `routes`.
-const network = { kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/", routes: {
-  // the page asks these for what the machine asks them for, over plain HTTP. They let
-  // web pages read them, which is up to each site
-  ...Object.fromEntries(["1000genomes.s3.amazonaws.com", "ftp.sra.ebi.ac.uk", "hgdownload.soe.ucsc.edu",
-    "api.gdc.cancer.gov"].map((host) => [host, `https://${host}`])),
-  ...drsRoutes(),
-  "raw.githubusercontent.com": new URL("github", location.href).href, // sw.js answers for it
-} } };
+// The machine was saved with a network device, so a restore needs one. This one has no
+// proxy to the internet behind it -- the Wisp server it names is never there -- so the
+// machine reaches the hosts in `hostRoutes()`, which the page asks for, and nothing else.
+const network = (viaWorker) => ({ kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/", routes: hostRoutes(viaWorker) } });
 
 // The light and dark toggle: the page's colours, and the terminal's to match.
 // It shows a sun on the dark theme (click for light) and a moon on the light.
@@ -647,6 +642,7 @@ function setUpFontSize(fit) {
 let runCommand = null; // set once the terminal takes commands
 let pending = null;
 const isRun = (command) => command.startsWith("nextflow run ");
+let proxied = false; // whether sw.js answers for the kernel's workers (workerIsAnswered)
 let compliance; // setUpCompliance()
 let examples; // setUpExamples()
 
@@ -655,7 +651,7 @@ function run(command) {
   const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
   const { gone } = resolve(command);
   if (gone) return toast(`${gone} has been removed from the machine. The Examples tab can put it back.`);
-  if (needs && !navigator.serviceWorker?.controller) return toast(`${needs} doesn't work in this browser. Open the page in Safari, Chrome or Firefox, not inside another app.`);
+  if (needs && !proxied) return toast(`${needs} reads a site that the page has to answer for, which this browser does not let it do for the machine. It works in Chrome and Edge.`);
   // on phones, a workflow that is run from the Diagram tab is followed there
   if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
     openView("tes");
@@ -863,6 +859,28 @@ function toast(text, seconds = 6) {
 let machineStarted;
 const machine = new Promise((resolve) => (machineStarted = resolve));
 
+// Whether sw.js answers for a worker made the way unkernel makes the kernel's: from a
+// blob: URL. Chromium hands such a worker its page's service worker; Firefox does not,
+// and the machine's requests then leave the page, where the hosts that need sw.js answer
+// 404. Asked once, before the machine starts.
+async function workerIsAnswered() {
+  if (!navigator.serviceWorker?.controller) return false;
+  const url = new URL("answers", location.href).href;
+  const code = `fetch(${JSON.stringify(url)}).then((r) => r.text()).then((t) => postMessage(t), () => postMessage(""));`;
+  const blob = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+  const worker = new Worker(blob);
+  try {
+    return await new Promise((done) => {
+      const timer = setTimeout(() => done(false), 5_000);
+      worker.onmessage = (e) => { clearTimeout(timer); done(e.data === "yes"); };
+      worker.onerror = () => { clearTimeout(timer); done(false); };
+    });
+  } finally {
+    worker.terminate();
+    URL.revokeObjectURL(blob);
+  }
+}
+
 // The service worker (sw.js): cross-origin isolation where the host doesn't
 // send the headers for it, and the dashboard's requests. Resolves to whether
 // it is running.
@@ -1030,7 +1048,7 @@ async function main() {
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
   examples = setUpExamples();
-  setUpMenu($("menu"), $("menu-open"), { run, code: examples.show });
+  setUpMenu($("menu"), $("menu-open"), { run, code: examples.show, away: () => (proxied ? [] : NEEDS_WORKER) });
   $("run-hello").onclick = () => run("nextflow run hello.nf");
   $("list-tasks").onclick = () => run(`curl -s '${tes.endpoint.replace("http://", "")}/v1/tasks?view=MINIMAL' | jq`);
   onMoved(() => {
@@ -1094,8 +1112,30 @@ async function main() {
     }
     pty?.write(data);
   };
+  // The spinner in the terminal's corner: a command can be quiet for minutes (a first
+  // `nextflow run` unpacks its plugins), and nothing else says that it is still going.
+  const FRAMES = [..."\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f"];
+  let spinning = 0, spinFrom = 0;
+  const spent = (ms) => (ms < 60_000 ? `${Math.floor(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}s`);
+  function spin(on) {
+    if (on === Boolean(spinning)) return;
+    if (!on) {
+      clearInterval(spinning);
+      spinning = 0;
+      return;
+    }
+    spinFrom = performance.now();
+    let frame = 0;
+    const show = () => {
+      $("busy-spin").textContent = FRAMES[frame++ % FRAMES.length];
+      $("busy-time").textContent = spent(performance.now() - spinFrom);
+    };
+    show();
+    spinning = setInterval(show, 90);
+  }
   const busy = () => { // is a command running?
     root.toggleAttribute("data-busy", !atPrompt);
+    spin(!atPrompt);
     if (atPrompt) clearNote();
     else note("running a command");
   };
@@ -1126,6 +1166,11 @@ async function main() {
     return;
   }
 
+  proxied = await workerIsAnswered(); // before the machine: its network goes by this
+  if (!proxied && navigator.serviceWorker?.controller) {
+    console.info("The service worker does not answer for the page's workers: the machine asks GitHub itself, and tcga.nf is not offered");
+  }
+
   if (closed) await askToTryAgain(closed);
   const example = linkedExample();
   unlink("run"); // once, not after every reload
@@ -1151,7 +1196,7 @@ async function main() {
     memoryMiB: info.memoryMiB,
     cpus: info.cpus,
     restore: snapshot,
-    net: network,
+    net: network(proxied),
     // Several CPUs need a cross-origin isolated page. One doesn't, in a worker
     // either: patchUnkernel in site.mjs changes only the worker's code.
     worker: true,
@@ -1259,6 +1304,11 @@ async function main() {
   term.onResize(({ cols, rows }) => pty?.resize(cols, rows));
   await examples.put(vm.exec.bind(vm)).catch(console.error);
   await startShell();
+  if (!proxied) {
+    // Typed, these two get as far as the network and then stop with little to go on.
+    term.write(`\r\n\x1b[2m${NEEDS_WORKER.join(" and ")} read sites that the page has to answer for, which this browser ` +
+      `does not let it do for the machine. They are turned off here; everything else works. Chrome and Edge run them.\x1b[0m\r\n`);
+  }
 
   await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))]);
 

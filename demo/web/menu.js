@@ -5,12 +5,21 @@ import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
 const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 
-// `run` runs a command, and `code` shows an example's code.
-export function setUpMenu(menu, button, { run, code }) {
+// `run` runs a command, `code` shows an example's code, and `away` names the examples
+// this browser cannot run, which is known only once the machine has started (main.js).
+export function setUpMenu(menu, button, { run, code, away = () => [] }) {
+  const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes) => {
     menu.hidden = !yes;
     button.setAttribute("aria-expanded", String(yes));
-    if (yes) menu.scrollTop = 0;
+    if (yes) {
+      const off = away();
+      for (const [file, play] of runners) {
+        play.disabled = off.includes(file);
+        play.title = play.disabled ? `${file} reads a site that the page has to answer for, which this browser does not let it do for the machine` : "";
+      }
+      menu.scrollTop = 0;
+    }
   };
   const start = (command) => {
     open(false);
@@ -26,6 +35,7 @@ export function setUpMenu(menu, button, { run, code }) {
     words.append(title, make("small", "", about));
     play.append(words);
     play.onclick = () => start(main.command);
+    runners.set(file, play);
     if (then) {
       const again = Object.assign(make("button", "", then.label), { type: "button", title: `${then.about} Types ${then.command}` });
       again.onclick = () => start(then.command);
