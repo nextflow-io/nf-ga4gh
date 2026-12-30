@@ -19,7 +19,11 @@ package nextflow.ga4gh.tes.executor
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
 import nextflow.Session
+import nextflow.ga4gh.tes.client.ApiClient
+import nextflow.ga4gh.tes.client.api.TaskServiceApi
 import nextflow.ga4gh.tes.client.auth.ApiKeyAuth
 import nextflow.ga4gh.tes.client.auth.HttpBasicAuth
 import nextflow.ga4gh.tes.client.auth.OAuth
@@ -204,5 +208,48 @@ class TesExecutorTest extends Specification {
 
         expect:
         session.config.navigate('tes.pollInterval', '5s') == '5s'
+    }
+
+    def 'should warm up the client in the background'() {
+        given:
+        def requests = []
+        def server = HttpServer.create(new InetSocketAddress('127.0.0.1', 0), 0)
+        server.createContext('/') { HttpExchange ex ->
+            requests << "${ex.requestMethod} ${ex.requestURI}".toString()
+            def body = '{"id":"tes"}'.bytes
+            ex.sendResponseHeaders(200, body.length)
+            ex.responseBody.withStream { it.write(body) }
+        }
+        server.start()
+        def exec = new TesExecutor(session: new Session([:]))
+        exec.@client = new TaskServiceApi(new ApiClient(basePath: "http://127.0.0.1:${server.address.port}"))
+
+        when:
+        def thread = exec.warmUpClient()
+        thread.join(10_000)
+
+        then:
+        thread.daemon
+        !thread.alive
+        requests == ['GET /service-info']
+
+        cleanup:
+        server?.stop(0)
+    }
+
+    def 'should ignore a failed warm-up'() {
+        given:
+        // a port with nothing listening
+        def port = new ServerSocket(0).withCloseable { it.localPort }
+        def exec = new TesExecutor(session: new Session([:]))
+        exec.@client = new TaskServiceApi(new ApiClient(basePath: "http://127.0.0.1:${port}"))
+
+        when:
+        def thread = exec.warmUpClient()
+        thread.join(10_000)
+
+        then:
+        !thread.alive
+        noExceptionThrown()
     }
 }
