@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # what pull requests built (reuse.sh)
 
 concurrency:
   group: demo-${{ github.ref }}
@@ -27,6 +28,8 @@ jobs:
     name: Build the demo
     env:
       PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      GH_TOKEN: ${{ github.token }}
+      HAND_OVER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
     outputs:
       publish: ${{ steps.publish.outputs.publish }}
     runs-on: ubuntu-latest
@@ -41,11 +44,11 @@ jobs:
         with:
           fetch-depth: 1
 
-      # The machine takes 6 to 11 minutes to build, so it is kept, and built
+      # The machine takes 5 to 8 minutes to build, so it is kept, and built
       # again only when something it is made of has changed: the plugin, or
-      # anything in demo/ but the page and the docs. (A file that is missing
-      # from the exceptions costs a build; one too many leaves the site with an
-      # old machine.)
+      # anything in demo/ but the page, the examples and the docs. (A file that is
+      # missing from the exceptions costs a build; one too many leaves the site
+      # with an old machine.)
       - name: Look for the machine from an earlier build
         id: machine
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/restore@v5.1.0
@@ -58,11 +61,20 @@ jobs:
             demo/out/root.erofs
           key: >-
             demo-machine-${{ hashFiles('src/main/**', 'gradle/**', '*.gradle', 'VERSION', '.github/workflows/demo.yml',
-            'demo/**', '!demo/**/*.md', '!demo/web/**', '!demo/architecture.*', '!demo/site.mjs', '!demo/serve.mjs', '!demo/run.mjs') }}
+            'demo/**', '!demo/**/*.md', '!demo/web/**', '!demo/architecture.*', '!demo/site.mjs', '!demo/serve.mjs', '!demo/preview.mjs', '!demo/run.mjs', '!demo/examples/**', '!demo/reuse.sh') }}
+
+      # main can't read a pull request's cache. What the pull request built is also
+      # an artifact, by the same name, so a merge that changes nothing takes that.
+      - name: Or for the one from the pull request
+        id: built
+        if: steps.machine.outputs.cache-hit != 'true' && env.PUBLISH == 'true'
+        run: ./reuse.sh "$KEY"
+        env:
+          KEY: ${{ steps.machine.outputs.cache-primary-key }}
 
       # the plugin compiles with a Java 21 toolchain
       - name: Setup Java 21
-        if: steps.machine.outputs.cache-hit != 'true'
+        if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # ratchet:actions/setup-java@v5
         with:
           java-version: 21
@@ -71,7 +83,7 @@ jobs:
 
       # Funnel is built from source
       - name: Setup Go
-        if: steps.machine.outputs.cache-hit != 'true'
+        if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0
         with:
           go-version: '1.27'
@@ -84,8 +96,21 @@ jobs:
           cache: 'npm'
           cache-dependency-path: demo/package-lock.json
 
+      # all but the plugin, which is built from this checkout
+      - name: Get Nextflow, Funnel and the other tools from an earlier build
+        if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache@v5.1.0
+        with:
+          path: |
+            demo/assets/nextflow.jar
+            demo/assets/funnel
+            demo/assets/drs-lite
+            demo/assets/sprocket
+            demo/assets/compliance
+          key: demo-tools-${{ hashFiles('demo/fetch-assets.sh', 'demo/drs/**', 'demo/compliance/requirements.txt') }}
+
       - name: Gather Nextflow, the plugin and Funnel
-        if: steps.machine.outputs.cache-hit != 'true'
+        if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
         run: ./fetch-assets.sh
         env:
           GRADLE_OPTS: '-Dorg.gradle.daemon=false'
@@ -97,11 +122,11 @@ jobs:
       # they are kept on their own too. build.mjs says what they are made of.
       - name: Say which packages it needs
         id: base
-        if: steps.machine.outputs.cache-hit != 'true'
+        if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
         run: echo "key=$(node build.mjs --base-key)" >> "$GITHUB_OUTPUT"
 
       - name: Get them from an earlier build, or keep them for the next
-        if: steps.machine.outputs.cache-hit != 'true'
+        if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache@v5.1.0
         with:
           path: |
@@ -110,17 +135,39 @@ jobs:
           key: demo-base-${{ steps.base.outputs.key }}
 
       - name: Build the machine
-        if: steps.machine.outputs.cache-hit != 'true'
+        if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
         run: node build.mjs
+
+      # The examples have passed on this machine if there is a reads.json (which
+      # run.mjs writes) for all that the check is made of.
+      - name: Look for an earlier check of this machine
+        id: checked
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/restore@v5.1.0
+        with:
+          path: demo/out/reads.json
+          key: demo-checked-${{ hashFiles('demo/run.mjs', 'demo/web/examples.js', 'demo/examples/**') }}-${{ steps.machine.outputs.cache-primary-key }}
+
+      - name: Or for the pull request's
+        id: passed
+        if: steps.checked.outputs.cache-hit != 'true' && env.PUBLISH == 'true'
+        run: ./reuse.sh "$KEY"
+        env:
+          KEY: ${{ steps.checked.outputs.cache-primary-key }}
 
       # and the one with one CPU, for browsers that can't run several
       - name: Check it runs every example
+        id: check
+        if: steps.checked.outputs.cache-hit != 'true' && steps.passed.outputs.found != 'true'
         run: |
-          node run.mjs --fallback --examples > "$RUNNER_TEMP/one-cpu.log" 2>&1 &
-          node run.mjs --examples
-          code=0; wait $! || code=$?
+          node run.mjs --fallback --examples > "$RUNNER_TEMP/one-cpu.log" 2>&1 & one=$!
+          node run.mjs --cold > "$RUNNER_TEMP/cold.log" 2>&1 & cold=$!
+          failed=0
+          node run.mjs --examples || failed=1
+          wait $one || failed=1
           echo "With one CPU:"; cat "$RUNNER_TEMP/one-cpu.log"
-          exit $code
+          wait $cold || failed=1
+          echo "Without the warm JVM:"; cat "$RUNNER_TEMP/cold.log"
+          exit $failed
 
       - name: Keep the machine for the next build
         if: steps.machine.outputs.cache-hit != 'true'
@@ -133,6 +180,38 @@ jobs:
             demo/out/demo-1cpu.snap.zst
             demo/out/root.erofs
           key: ${{ steps.machine.outputs.cache-primary-key }}
+
+      - name: Keep that it passed
+        if: steps.checked.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/save@v5.1.0
+        with:
+          path: demo/out/reads.json
+          key: ${{ steps.checked.outputs.cache-primary-key }}
+
+      # both for main, once this is merged. Not from forks: anyone can open those
+      - name: Hand the machine to main
+        if: steps.machine.outputs.cache-hit != 'true' && env.HAND_OVER == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+        with:
+          name: ${{ steps.machine.outputs.cache-primary-key }}
+          path: |
+            demo/out/demo.json
+            demo/out/demo.snap.zst
+            demo/out/demo-1cpu.json
+            demo/out/demo-1cpu.snap.zst
+            demo/out/root.erofs
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+      - name: And that it passed
+        if: steps.checked.outputs.cache-hit != 'true' && env.HAND_OVER == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+        with:
+          name: ${{ steps.checked.outputs.cache-primary-key }}
+          path: demo/out/reads.json
+          retention-days: 7
+          overwrite: true
 
       - name: Assemble the site
         run: node site.mjs

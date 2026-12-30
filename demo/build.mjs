@@ -139,7 +139,6 @@ for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel", "drs-lite", "sprocket
 for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.sh", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "sprocket.toml", "funnel/funnel.yaml",
   "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server"])
   await copyFile(join(here, f), join(stage, f.split("/").pop()));
-await cp(join(here, "examples"), join(stage, "examples"), { recursive: true });
 await cp(join(assets, "compliance"), join(stage, "compliance"), { recursive: true });
 if (args.ca) await copyFile(resolve(args.ca), join(stage, "extra-ca.crt"));
 
@@ -200,7 +199,8 @@ cd /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} && unzip -q /host/nf-ga4
 sed "s/PLUGIN_VERSION/${pluginVersion}/" /host/tes.config > /opt/nextflow/home/config
 # the visitor's account owns Nextflow's home and CDS archive, which runs update
 chown -R user:user /opt/nextflow
-install -o user -g user -m 644 /host/hello.nf /host/drs.nf /host/examples/* /home/user/
+# the other examples are put there as the machine starts (web/examples.js)
+install -o user -g user -m 644 /host/hello.nf /host/drs.nf /home/user/
 # drs-lite serves the files under ~/drs: an input to start with, and
 # whatever drs.nf publishes to ~/drs/results
 install -d -o user -g user /home/user/drs /home/user/drs/inputs /home/user/drs/results
@@ -248,12 +248,6 @@ await sh("drs", `
 for i in $(seq 1 30); do wget -q -O - http://localhost:5000/ga4gh/drs/v1/service-info 2>/dev/null | grep -q '"drs"' && echo "drs-lite is up" && exit 0; sleep 1; done
 cat /tmp/drs-lite.log; exit 1`, "user");
 
-// One run without the warm JVM below, over both TES and DRS: run.mjs --examples
-// checks the rest of the machine, but always with the warm JVM.
-if (!fallback) await sh("cold run", `cd ~ && NXF_ANSI_LOG=false nextflow run drs.nf > /tmp/cold-run.log 2>&1 || { cat /tmp/cold-run.log; exit 1; }
-grep -q "Initialized TES executor" /tmp/cold-run.log && grep -q "^gc_rich.*100.0%" drs/results/sequences.gc.tsv || { cat /tmp/cold-run.log drs/results/*; exit 1; }
-grep -E "TES executor|published as" /tmp/cold-run.log`, "user");
-
 // A Nextflow JVM, kept warm in the snapshot: it runs hello.nf and drs.nf four times in-process,
 // then serves the visitor's `nextflow run` in their home (see nfwarm/).
 await sh("warm JVM", `cd ~ && (setsid nfwarm-server run hello.nf --and run drs.nf > /tmp/nfwarm.log 2>&1 < /dev/null &)
@@ -261,13 +255,10 @@ for i in $(seq 1 600); do grep -q "^.nfwarm. ready" /tmp/nfwarm.log 2>/dev/null 
 cat /tmp/nfwarm.log | grep "^.nfwarm"; grep -q "^.nfwarm. ready" /tmp/nfwarm.log
 grep -c "from a TES task" /tmp/nfwarm.log; grep -c "published as" /tmp/nfwarm.log`, "user");
 await sh("tidy", `
-cd /home/user && rm -rf work .nextflow.log* /tmp/cold-run.log /tmp/funnel-work-dir/* /tmp/nc.log drs/results/*
+cd /home/user && rm -rf work .nextflow.log* /tmp/funnel-work-dir/* /tmp/nc.log drs/results/*
 # Nextflow's history and cache, but not plr/: the warm JVM's plugin manager
 # keeps using the folder it set up there
 find .nextflow -mindepth 1 -maxdepth 1 ! -name plr -exec rm -rf {} +
-# the cold run's CDS archive: 10 MiB of download for a run without the
-# warm JVM, which rebuilds it on its first run
-rm -f /opt/nextflow/nf.jsa
 # start Funnel again on an empty database, so a visitor sees only their own tasks
 pkill -x funnel; sleep 1
 rm -f /opt/demo/funnel-work-dir/funnel.db
@@ -304,7 +295,8 @@ for (let tries = 1; !raw; tries++) {
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 }
-const zst = zstdCompressSync(raw, { params: { [zc.ZSTD_c_compressionLevel]: 19, [zc.ZSTD_c_nbWorkers]: availableParallelism() } });
+// site.mjs compresses it again, in parts and as far as it goes
+const zst = zstdCompressSync(raw, { params: { [zc.ZSTD_c_compressionLevel]: 9, [zc.ZSTD_c_nbWorkers]: availableParallelism() } });
 await writeFile(join(out, `${saved}.snap.zst`), zst);
 const mib = (n) => +(n / 2 ** 20).toFixed(1);
 const info = {
