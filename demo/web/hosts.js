@@ -12,7 +12,14 @@ import { routes as drsRoutes } from "./drs.js";
 // Sites that answer the machine as they are
 const PLAIN = ["1000genomes.s3.amazonaws.com", "ftp.sra.ebi.ac.uk", "hgdownload.soe.ucsc.edu", "api.gdc.cancer.gov"];
 
-export const NEEDS_WORKER = ["tcga.nf", "genome.nf"];
+// Why each of the two needs the page, in a line. Shown by the example itself,
+// where it is turned off.
+export const WHY = {
+  "tcga.nf": "It reads NCI's server through the page, because NCI's storage will not answer a web page itself.",
+  "genome.nf": "It reads GitHub through the page, which corrects the size the machine is told to expect.",
+};
+export const NOT_HERE = "Firefox and Safari do not let a page answer for the machine; Chrome and Edge do.";
+export const NEEDS_WORKER = Object.keys(WHY);
 
 export const hostRoutes = (viaWorker) => ({
   ...Object.fromEntries(PLAIN.map((host) => [host, `https://${host}`])),

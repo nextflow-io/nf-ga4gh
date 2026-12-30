@@ -77,20 +77,6 @@
   </script>
 
   <!-- how the page is doing: stats.js -->
-  <!-- the commands waiting their turn (queue.js) -->
-  <dialog id="queue" class="bubble" aria-labelledby="queue-title">
-    <svg class="point" viewBox="0 0 14 14" aria-hidden="true"><path class="edge" d="M.5 .5L13.5 13.5V-1"/><path class="face" d="M.5 .5L13.5 13.5V-1H2Z"/></svg>
-    <div class="dialog-body">
-      <form method="dialog" class="dialog-close">
-        <button class="icon-button" aria-label="Close" title="Close (Esc)">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
-      </form>
-      <h2 id="queue-title" tabindex="-1" autofocus>Waiting to run</h2>
-      <p id="queue-empty" class="hint">Nothing is waiting. A command picked or typed while another one runs waits here.</p>
-      <ol id="queue-list"></ol>
-      <button id="queue-clear" type="button" disabled>Clear commands</button>
-    </div>
-  </dialog>
 
   <dialog id="stats" class="bubble" aria-labelledby="stats-title">
     <svg class="point" viewBox="0 0 14 14" aria-hidden="true"><path class="edge" d="M.5 .5L13.5 13.5V-1"/><path class="face" d="M.5 .5L13.5 13.5V-1H2Z"/></svg>
@@ -144,14 +130,10 @@
         <div class="actions commands">
           <button id="run-hello" class="primary" type="button" title="Type nextflow run hello.nf">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span class="label">Run hello.nf</span></button>
-          <button id="list-tasks" class="icon-only" type="button" aria-label="List tasks" title="List tasks: ask the server for its tasks over the TES API">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg></button>
           <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
-          <button id="menu-open" type="button" aria-label="Examples" aria-expanded="false" aria-controls="menu" title="All the examples">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#menu-2"/></svg><span class="label">Examples</span></button>
-          <button id="queue-open" class="icon-only" type="button" aria-haspopup="dialog" aria-label="Waiting to run" title="Commands waiting their turn">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#playlist-add"/></svg><span id="queue-count" class="count" hidden></span></button>
+          <button id="menu-open" type="button" aria-label="Commands" aria-expanded="false" aria-controls="menu" title="Examples, commands and the queue">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#menu-2"/></svg><span class="label">Commands</span><span id="queue-count" class="count" hidden></span></button>
           <button class="stats-open phone" type="button" aria-label="Debug: performance and network">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
         </div>

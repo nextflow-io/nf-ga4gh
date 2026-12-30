@@ -123,7 +123,9 @@ button.stats-open .icon { width: 18px; height: 18px; }
 .menu-item { display: flex; align-items: center; gap: .4rem; border-top: 1px solid color-mix(in srgb, var(--bar-line) 50%, transparent); }
 #menu .menu-run { flex: 1; min-width: 0; align-items: flex-start; gap: .6rem; padding: .5rem .3rem; border: 0; text-align: left; }
 .menu-run .icon { width: 1rem; height: 1rem; margin-top: .15rem; color: var(--link); }
-.menu-run b { display: block; font: 600 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.menu-run b { display: inline; font: 600 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.menu-run .what { display: inline; }
+.menu-run .what::before { content: "\00a0\2014\00a0"; }
 .menu-run small { font-size: .78rem; line-height: 1.35; color: color-mix(in srgb, var(--bar-fg) 72%, transparent); }
 .menu-side { flex: none; display: flex; align-items: center; gap: .3rem; }
 .menu-side button { font-size: .75rem; padding: .25rem .55rem; }
@@ -760,27 +762,30 @@ dialog details p { margin: .4rem 0; }
   #dashboard { width: calc(100% / .9); height: calc(100% / .9); transform: scale(.9); }
 }
 
-/* The commands waiting their turn, in the examples menu's hand: one row each, which can
-   be changed, dragged into another place, or taken out. */
-/* It wears the examples menu's colours, not the page's: the two belong together. */
-#queue { width: 25rem; --bg: var(--term); --fg: var(--bar-fg); --line: var(--bar-line); --muted: var(--bar-muted, #8b93a7); color: var(--bar-fg); }
-#queue .dialog-body { padding: .85rem 1rem 1rem; font-size: .85rem; }
-#queue h2 { margin-bottom: .5rem; font-size: 1rem; }
-#queue :is(.hint, button) { font-size: .8rem; }
-#queue .hint { margin: 0 0 .2rem; color: var(--muted); }
-#queue ol { margin: .3rem 0 .6rem; padding: 0; list-style: none; display: grid; gap: .25rem; counter-reset: waiting; }
-#queue li { display: flex; align-items: center; gap: .25rem; padding: .25rem .2rem; border: 1px solid transparent; border-radius: var(--radius); }
-#queue li::after { counter-increment: waiting; content: counter(waiting); order: -1; width: 1rem; color: var(--muted); font-size: .75rem; text-align: right; }
-#queue li.moving { border-color: var(--accent); opacity: .85; }
-#queue input { flex: 1; min-width: 0; padding: .3rem .45rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--fg); font-family: var(--mono, monospace); font-size: .78rem; }
-#queue input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-#queue .icon-button { padding: .2rem; border-color: transparent; background: transparent; color: var(--bar-fg); }
-#queue #queue-clear { border-color: var(--bar-line); background: transparent; color: var(--bar-fg); }
-#queue .icon-button .icon { width: 16px; height: 16px; }
-#queue .grip { cursor: grab; touch-action: none; color: var(--muted); }
-#queue .grip:active { cursor: grabbing; }
-#queue #queue-clear { margin-top: .1rem; }
-#queue #queue-clear:disabled { opacity: .5; cursor: default; }
+/* The three tabs of the examples panel */
+.menu-tabs { position: sticky; top: 1.7rem; z-index: 2; display: flex; gap: .25rem; margin: 0 0 .3rem; padding-bottom: .3rem; background: var(--term); border-bottom: 1px solid var(--bar-line); }
+.menu-tab { padding: .3rem .6rem; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--bar-muted, #8b93a7); font: inherit; font-size: .85rem; cursor: pointer; }
+.menu-tab:hover { color: var(--bar-fg); background: var(--bar-hover); }
+.menu-tab[aria-selected="true"] { color: var(--bar-fg); border-color: var(--bar-line); background: var(--bar-hover); font-weight: 600; }
+.menu-panel[hidden] { display: none; }
+.menu-panel > .hint { margin: .1rem 0 .4rem; color: var(--bar-muted, #8b93a7); font-size: .78rem; }
+.menu-item .command { display: block; margin-top: .15rem; font-family: var(--mono, ui-monospace, monospace); font-size: .72rem; color: var(--bar-muted, #8b93a7); overflow-wrap: anywhere; }
+
+/* The commands waiting their turn: one row each, which can be changed, dragged into
+   another place, or taken out. */
+.queue ol { margin: .3rem 0 .6rem; padding: 0; list-style: none; display: grid; gap: .25rem; counter-reset: waiting; }
+.queue li { display: flex; align-items: center; gap: .25rem; padding: .25rem .2rem; border: 1px solid transparent; border-radius: var(--radius); }
+.queue li::after { counter-increment: waiting; content: counter(waiting); order: -1; width: 1rem; color: var(--bar-muted, #8b93a7); font-size: .75rem; text-align: right; }
+.queue li.moving { border-color: var(--accent); opacity: .85; }
+.queue input { flex: 1; min-width: 0; padding: .3rem .45rem; border: 1px solid var(--bar-line); border-radius: var(--radius); background: var(--term); color: var(--bar-fg); font-family: var(--mono, ui-monospace, monospace); font-size: .78rem; }
+.queue input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.queue .icon-button { padding: .2rem; border-color: transparent; background: transparent; color: var(--bar-fg); }
+.queue .icon-button .icon { width: 16px; height: 16px; }
+.queue .grip { cursor: grab; touch-action: none; color: var(--bar-muted, #8b93a7); }
+.queue .grip:active { cursor: grabbing; }
+.queue > button { padding: .3rem .6rem; border: 1px solid var(--bar-line); border-radius: var(--radius); background: transparent; color: var(--bar-fg); font: inherit; font-size: .8rem; cursor: pointer; }
+.queue > button:disabled { opacity: .5; cursor: default; }
+.queue .hint { margin: .1rem 0 .4rem; color: var(--bar-muted, #8b93a7); font-size: .78rem; }
 
 /* how long an example usually takes, under what it does */
 .menu-item .takes:not([hidden]) { display: block; margin-top: .1rem; color: color-mix(in srgb, var(--muted) 85%, transparent); font-size: .72rem; }
@@ -790,6 +795,10 @@ dialog details p { margin: .4rem 0; }
   min-height: 1.7rem; margin: -.2rem 0 .1rem; background: var(--term); color: var(--bar-fg); cursor: grab; touch-action: none; }
 .menu-head:active { cursor: grabbing; }
 .menu-head .grabber { display: flex; }
+.menu-title { position: absolute; left: 0; margin: 0; font-size: .9rem; font-weight: 600; color: var(--bar-fg); }
 .menu-head .grabber::before { content: ""; width: 2.5rem; height: .3rem; border-radius: 1rem; background: currentColor; opacity: .3; }
 .menu-close { position: absolute; top: 0; right: 0; border-color: transparent; background: transparent; }
-.menu-item .not-here:not([hidden]) { display: block; margin-top: .15rem; color: var(--danger, #d64545); font-size: .72rem; }
+.menu-item .not-here:not([hidden]) { display: block; margin-top: .25rem; padding: .3rem .4rem; border-radius: var(--radius);
+  border-left: 2px solid var(--danger, #d64545); background: color-mix(in srgb, var(--danger, #d64545) 10%, transparent);
+  color: var(--bar-fg); font-size: .72rem; line-height: 1.4; }
+.menu-item .not-here b { font-family: inherit; color: var(--danger, #d64545); }

@@ -1,18 +1,22 @@
 // The commands waiting their turn. The machine runs one at a time, so a command
-// picked or typed while another is running waits here instead of being forgotten,
-// and the pop-out next to it shows what is waiting: each one can be changed, moved
-// or taken out before it runs.
+// picked or typed while another is running waits here instead of being forgotten.
+// This builds the Queue tab of the examples panel (menu.js): each command can be
+// changed, dragged into another place or taken out before it runs.
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 const button = (name, title) => Object.assign(document.createElement("button"), {
   className: "icon-button", type: "button", title, ariaLabel: title, innerHTML: icon(name),
 });
+const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 
-// `count` is the badge on the button that opens `dialog`.
-export function setUpQueue(dialog, opener, count) {
+// `badge` is the count on `opener`, the button that opens the panel.
+export function setUpQueue({ badge, opener }) {
   const waiting = [];
-  const list = dialog.querySelector("#queue-list");
-  const empty = dialog.querySelector("#queue-empty");
-  const clear = dialog.querySelector("#queue-clear");
+  const watchers = [];
+  const panel = make("div", "queue");
+  const empty = make("p", "hint", "Nothing is waiting. A command picked while another one runs waits here, and can be changed or moved before its turn.");
+  const list = document.createElement("ol");
+  const clear = Object.assign(make("button", "", "Clear commands"), { type: "button", disabled: true });
+  panel.append(empty, list, clear);
 
   function draw() {
     list.replaceChildren(...waiting.map((line, i) => {
@@ -86,11 +90,12 @@ export function setUpQueue(dialog, opener, count) {
     draw();
   }
   function tell() {
-    count.textContent = String(waiting.length);
-    count.hidden = waiting.length === 0;
+    badge.textContent = String(waiting.length);
+    badge.hidden = waiting.length === 0;
     opener.title = waiting.length
-      ? `${waiting.length} command${waiting.length > 1 ? "s" : ""} waiting their turn`
-      : "Commands waiting their turn";
+      ? `Examples, commands, and ${waiting.length} waiting their turn`
+      : "Examples, commands and the queue";
+    for (const watch of watchers) watch(waiting.length);
   }
 
   clear.onclick = () => {
@@ -99,27 +104,29 @@ export function setUpQueue(dialog, opener, count) {
     draw();
     opener.focus();
   };
-  dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
+  draw();
 
   return {
+    panel,
     add(line) {
       waiting.push(line);
       tell();
-      if (dialog.open) draw();
+      draw();
       return waiting.length;
     },
     take() {
       const line = waiting.shift() ?? null;
       if (line !== null) {
         tell();
-        if (dialog.open) draw();
+        draw();
       }
       return line;
     },
     get size() { return waiting.length; },
-    show() {
-      draw();
-      dialog.showModal();
+    // told how many are waiting, now and whenever that changes
+    watch(fn) {
+      watchers.push(fn);
+      fn(waiting.length);
     },
   };
 }
