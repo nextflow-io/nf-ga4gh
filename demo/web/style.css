@@ -765,10 +765,12 @@ dialog details p { margin: .4rem 0; }
 }
 
 /* The three tabs of the examples panel */
-.menu-tabs { display: flex; justify-content: center; gap: .25rem; margin: 0 0 .25rem; padding: 0 0 .35rem; background: var(--term); }
-.menu-tab { padding: .3rem .6rem; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--bar-muted, #8b93a7); font: inherit; font-size: .85rem; cursor: pointer; }
+.menu-tabs { display: flex; justify-content: center; gap: .25rem; margin: .55rem 0 0; background: var(--term); }
+/* the same tabs as the panel's, in the colours of this one */
+.menu-tab { color: var(--bar-muted, #8b93a7); }
 .menu-tab:hover { color: var(--bar-fg); background: var(--bar-hover); }
-.menu-tab[aria-selected="true"] { color: var(--bar-fg); border-color: var(--bar-line); background: var(--bar-hover); font-weight: 600; }
+.menu-tab[aria-selected="true"] { color: var(--bar-fg); border-color: var(--bar-line); background: var(--bar-hover); }
+.menu-note { margin: .1rem 0 .35rem; color: var(--bar-muted, #8b93a7); font-size: .75rem; text-align: center; }
 .menu-panel[hidden] { display: none; }
 .menu-panel > .hint { margin: .1rem 0 .4rem; color: var(--bar-muted, #8b93a7); font-size: .78rem; }
 .menu-item .command { display: block; margin-top: .15rem; font-family: var(--mono, ui-monospace, monospace); font-size: .72rem; color: var(--bar-muted, #8b93a7); overflow-wrap: anywhere; }
@@ -797,7 +799,6 @@ dialog details p { margin: .4rem 0; }
 .menu-head { position: relative; display: grid; justify-items: center; gap: .15rem; color: var(--bar-fg); cursor: grab; touch-action: none; }
 .menu-head:active { cursor: grabbing; }
 .menu-head .grabber { display: flex; }
-.menu-title { margin: 0; font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--bar-muted, #8b93a7); }
 .menu-head .grabber::before { content: ""; width: 2.5rem; height: .3rem; border-radius: 1rem; background: currentColor; opacity: .3; }
 .menu-close { position: absolute; top: .1rem; right: 0; border: 0; background: transparent; color: var(--bar-muted, #8b93a7); }
 .menu-close:hover { color: var(--bar-fg); background: transparent; }

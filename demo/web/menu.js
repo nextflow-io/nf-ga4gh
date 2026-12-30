@@ -50,8 +50,8 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
         reason.replaceChildren(` ${words} `);
         for (const [label, href] of sources) {
           const link = Object.assign(document.createElement("a"), { href, textContent: label, target: "_blank", rel: "noreferrer" });
-          if (reason.querySelector("a")) reason.append(document.createTextNode(" \u00b7 "));
-          else reason.append(document.createTextNode("Why: "));
+          if (reason.querySelector("a")) reason.append(document.createTextNode(", "));
+          else reason.append(document.createTextNode("Sources: "));
           reason.append(link);
         }
       }
@@ -73,7 +73,7 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
     type: "button", title: "Close the examples", ariaLabel: "Close the examples", innerHTML: icon("x"),
   });
   shut.onclick = () => open(false);
-  head.append(grab, make("h2", "menu-title", "Examples"), shut);
+  head.append(grab, shut);
   const top = make("div", "menu-top"); // the head and the tabs stay as the rest scrolls
   top.append(head);
   menu.append(top);
@@ -86,6 +86,7 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
   const panels = new Map();
   const tabs = new Map();
   const show = (name) => {
+    note.hidden = name === "queue";
     for (const [other, tab] of tabs) {
       const on = other === name;
       tab.setAttribute("aria-selected", String(on));
@@ -95,7 +96,7 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
     menu.scrollTop = 0;
   };
   const addTab = (name, label) => {
-    const tab = Object.assign(make("button", "menu-tab"), { type: "button", id: `menu-tab-${name}`, textContent: label });
+    const tab = Object.assign(make("button", "pane-tab menu-tab"), { type: "button", id: `menu-tab-${name}`, textContent: label });
     tab.setAttribute("role", "tab");
     tab.setAttribute("aria-controls", `menu-panel-${name}`);
     tab.onclick = () => show(name);
@@ -119,6 +120,8 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
     return panel;
   };
   top.append(strip);
+  const note = make("p", "menu-note", "Examples to start from \u2014 the terminal takes anything you type.");
+  top.append(note);
   const workflows = addTab("workflows", "Workflows");
   const shell = addTab("commands", "Commands");
   const waiting = addTab("queue", "Queue");
