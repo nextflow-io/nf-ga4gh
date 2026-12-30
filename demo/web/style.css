@@ -449,8 +449,12 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 #stats[open] { display: flex; flex-direction: column; }
 #stats[data-side="right"] { inset: auto var(--to) calc(var(--from) + 14px + 8px) auto; border-radius: .5rem .5rem 0; transform-origin: 100% calc(100% + 1rem); }
 /* the point, over the window's own line, with one side straight on from the window's */
-#stats .point { position: absolute; top: 100%; right: -1px; width: 14px; height: 14px; overflow: visible; transform: none; fill: none; stroke: var(--line); stroke-width: 1; stroke-miterlimit: 4; pointer-events: none; }
-#stats .point path:first-child { fill: var(--bg); stroke: none; }
+/* The tail's edge is drawn twice as wide and then half covered by its face, so that
+   what is left outside is one whole pixel of the card's own border colour. A stroke
+   centred on that edge would be half over the page behind, and read as a darker,
+   softer line than the border it continues. */
+#stats .point { position: absolute; top: 100%; right: -1px; width: 14px; height: 14px; overflow: visible; transform: none; fill: none; stroke: var(--line); stroke-width: 2; stroke-miterlimit: 4; pointer-events: none; }
+#stats .point .face { fill: var(--bg); stroke: none; }
 #stats:not([data-side="right"]) .point { right: auto; left: -1px; transform: scaleX(-1); }
 #stats::backdrop { background: none; }
 #stats .dialog-body { padding: .7rem .9rem; overflow-y: auto; overscroll-behavior: contain; font-size: .75rem; }
