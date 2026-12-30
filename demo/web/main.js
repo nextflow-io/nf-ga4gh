@@ -1,7 +1,7 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
-import { EXAMPLES, HOME, aboutTime, remember, takesFor } from "./examples.js";
+import { EXAMPLES, HOME, remember, takesFor } from "./examples.js";
 import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
 import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
@@ -644,7 +644,7 @@ function setUpFontSize(fit) {
 let runCommand = null; // set once the terminal takes commands
 let pending = null;
 const isRun = (command) => command.startsWith("nextflow run ");
-const queue = setUpQueue({ badge: $("queue-count"), opener: $("menu-open") });
+let queue; // the runner in the terminal's corner (queue.js), set up with the page
 let proxied = false; // whether sw.js answers for the kernel's workers (workerIsAnswered)
 let compliance; // setUpCompliance()
 let examples; // setUpExamples()
@@ -1095,8 +1095,10 @@ async function main() {
       await mount?.unmount().catch(console.warn);
     },
   };
+  // The runner's circle sits in the terminal's corner, with what runs, waits and has run
+  queue = setUpQueue({ box: document.querySelector(".term-box"), run });
   setUpMenu($("menu"), $("menu-open"), {
-    run, code: examples.show, folders, queue, say: (words) => toast(words, 2),
+    run, code: examples.show, folders, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
     why: (file) => ({ words: WHY[file], sources: SOURCES }),
     commands: () => {
@@ -1163,11 +1165,28 @@ async function main() {
   let atPrompt = false;
   let folder = HOME, tail = ""; // the shell's folder, which its prompt has
   let running = null; // the command the page typed, while it runs: for how long it takes
+  // A command typed by hand, kept as it is typed: the page knows the commands it sends
+  // itself, and this is how it knows the rest, for the runner's history and its times.
+  // The screen can't be read for it, since the machine's echo is behind the typing.
+  let typed = "";
+  const atTheLine = () => {
+    const buffer = term?.buffer?.active;
+    const row = buffer?.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true).trimEnd() ?? "";
+    const arrow = row.lastIndexOf("\u279c "); // the prompt is `\u279c <folder> `
+    return (arrow < 0 ? "" : row.slice(arrow + 2).replace(/^\S+\s+/, "")).trim() || null;
+  };
+  const keep = (data) => {
+    if (data === "\x7f" || data === "\b") typed = typed.slice(0, -1); // backspace
+    else if (/^[^\x00-\x1f]+$/.test(data)) typed += data;
+    else typed = ""; // Ctrl-C, Ctrl-U, the arrow keys and the history: it stops guessing
+  };
   const send = (data, ours = false) => {
     if (data.includes("\r")) {
-      if (!ours) running = null; // typed by hand: the page doesn't know what it is
+      // typed by hand: what was typed, or what the screen says where that is unknown
+      if (!ours) running = typed.trim() || atTheLine();
+      typed = "";
       setTimeout(busy, 300); // unless the prompt is back by then
-    }
+    } else if (!ours) keep(data);
     if (ctrl && data.length === 1) {
       data = String.fromCharCode(data.toUpperCase().charCodeAt(0) & 31);
       setCtrl(false);
@@ -1176,30 +1195,18 @@ async function main() {
   };
   // The spinner in the terminal's corner: a command can be quiet for minutes (a first
   // `nextflow run` unpacks its plugins), and nothing else says that it is still going.
-  const FRAMES = [..."\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f"];
   let spinning = 0, spinFrom = 0;
-  const spent = (ms) => (ms < 60_000 ? `${Math.floor(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}s`);
   function spin(on) {
     if (on === Boolean(spinning)) return;
     if (!on) {
       clearInterval(spinning);
       spinning = 0;
+      queue.ended(running, (performance.now() - spinFrom) / 1000);
       return;
     }
     spinFrom = performance.now();
-    const takes = running ? takesFor(running) : undefined; // seconds, where it is known
-    let frame = 0;
-    const show = () => {
-      const ms = performance.now() - spinFrom;
-      const over = takes !== undefined && ms > takes * 1000;
-      $("busy-spin").textContent = FRAMES[frame++ % FRAMES.length];
-      $("busy-time").textContent = takes === undefined ? spent(ms)
-        : over ? `${spent(ms)}, longer than usual` : `${spent(ms)} of ~${aboutTime(takes)}`;
-      $("busy").style.setProperty("--done", takes === undefined ? "0%" : `${Math.min(100, ms / (takes * 10))}%`);
-      $("busy").classList.toggle("over", over);
-    };
-    show();
-    spinning = setInterval(show, 90);
+    queue.started(running, running ? takesFor(running) : undefined); // seconds, where it is known
+    spinning = setInterval(() => queue.tick(performance.now() - spinFrom), 90);
   }
   const busy = () => { // is a command running?
     if (atPrompt && running && spinning) remember(running, (performance.now() - spinFrom) / 1000);
@@ -1393,10 +1400,7 @@ async function main() {
     focusTerminal();
     const { line } = resolve(command, folder);
     if (!atPrompt) {
-      const waiting = queue.add(line);
-      toast(waiting === 1
-        ? `“${line}” will run when this command finishes.`
-        : `“${line}” is ${waiting} in the queue, under Example commands.`, 4);
+      queue.add(line); // the runner's circle counts it, and its panel has it
       return;
     }
     atPrompt = false;

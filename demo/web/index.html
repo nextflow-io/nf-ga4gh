@@ -40,8 +40,10 @@
         <button class="icon-button" aria-label="Close" title="Close (Esc)">
           <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
       </form>
+      <a class="repo-link" href="https://github.com/nextflow-io/nf-ga4gh" target="_blank" rel="noopener"
+        title="nf-ga4gh on GitHub"><svg class="icon" aria-hidden="true"><use href="icons.svg#brand-github"/></svg><span>GitHub</span></a>
       <details id="how" open>
-        <summary>How it works</summary>
+        <summary>nf-ga4gh</summary>
         <figure class="diagram">
           <div id="diagram"></div>
           <figcaption id="diagram-player" class="diagram-player" hidden>
@@ -134,8 +136,8 @@
             <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg></button>
           <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
-          <button id="menu-open" type="button" aria-label="Commands" aria-expanded="false" aria-controls="menu" title="Examples, commands and the queue">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#playlist"/></svg><span class="label">Commands</span><span id="queue-count" class="count" hidden></span></button>
+          <button id="menu-open" type="button" aria-label="Commands" aria-expanded="false" aria-controls="menu" title="Examples and commands">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#playlist"/></svg><span class="label">Commands</span></button>
           <button class="stats-open phone" type="button" aria-label="Debug: performance and network">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
         </div>
@@ -184,8 +186,7 @@
         <button type="button" data-key="done">Done</button>
       </div>
 
-      <!-- while a command runs: that it is still going, and for how long (main.js) -->
-      <div id="busy" aria-hidden="true"><span id="busy-spin">⠋</span> <span id="busy-time"></span></div>
+      <!-- the runner's circle and its panel go here (queue.js) -->
 
       <!-- what runs in the machine, with links (credits.js) -->
       <footer id="runs"><p class="credit"></p></footer>

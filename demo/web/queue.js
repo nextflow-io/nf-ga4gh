@@ -1,24 +1,75 @@
-// The commands waiting their turn. The machine runs one at a time, so a command
-// picked or typed while another is running waits here instead of being forgotten.
-// This builds the Queue tab of the examples panel (menu.js): each command can be
-// changed, dragged into another place or taken out before it runs.
+// The runner: a circle in the terminal's corner that says what the machine is doing.
+// Its ring fills as the running command gets through its usual time, and opening it
+// shows that command, the ones waiting their turn (the machine runs one at a time, so
+// a command picked or typed while another runs waits instead of being forgotten) and
+// the ones already run, to send again with a click.
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 const button = (name, title) => Object.assign(document.createElement("button"), {
   className: "icon-button", type: "button", title, ariaLabel: title, innerHTML: icon(name),
 });
 const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
+const SPIN = [..."\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f"];
+const ROUND = 2 * Math.PI * 17; // the ring's circumference, for r="17"
+const MOST_DONE = 12; // commands kept in the history
+const spent = (ms) => (ms < 60_000 ? `${Math.floor(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}s`);
 
-// `badge` is the count on `opener`, the button that opens the panel.
-export function setUpQueue({ badge, opener }) {
+// `box` is where the circle goes (the terminal's box), `run` sends a command again.
+export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   const waiting = [];
+  const done = []; // most recent first
   const watchers = [];
-  const panel = make("div", "queue");
-  const empty = make("p", "hint", "Nothing is waiting. A command picked while another one runs waits here, and can be changed or moved before its turn.");
-  const list = document.createElement("ol");
-  const clear = Object.assign(make("button", "", "Clear commands"), { type: "button", disabled: true });
-  panel.append(empty, list, clear);
+  let at = null; // the running command: { line, from, takes, ms, over }
 
-  function draw() {
+  const widget = make("div", "runner");
+  const ring = Object.assign(make("button", "runner-ring"), { type: "button" });
+  ring.setAttribute("aria-haspopup", "dialog");
+  ring.setAttribute("aria-expanded", "false");
+  ring.innerHTML = `<svg class="runner-dial" viewBox="0 0 40 40" aria-hidden="true">
+      <circle class="runner-track" cx="20" cy="20" r="17"/>
+      <circle class="runner-arc" cx="20" cy="20" r="17" stroke-dasharray="${ROUND}" stroke-dashoffset="${ROUND}"/>
+    </svg><span class="runner-face" aria-hidden="true">${icon("playlist")}</span><span class="runner-count count" hidden></span>`;
+  const face = ring.querySelector(".runner-face");
+  const arc = ring.querySelector(".runner-arc");
+  const count = ring.querySelector(".runner-count");
+
+  const panel = make("div", "runner-panel");
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", "What the machine is running");
+  panel.hidden = true;
+  const now = make("div", "runner-now");
+  const nowLine = make("p", "command");
+  const bar = make("div", "runner-bar");
+  bar.append(make("i"));
+  const nowTime = make("p", "hint");
+  now.append(make("h3", "", "Running"), nowLine, bar, nowTime);
+  const nothing = make("p", "hint", "Nothing is running. Pick an example or type a command, and this says how it is getting on.");
+  const nextHead = make("h3", "", "Waiting");
+  const list = document.createElement("ol");
+  list.className = "queue-list";
+  const clear = Object.assign(make("button", "runner-clear", "Clear commands"), { type: "button" });
+  const doneHead = make("h3", "", "Done");
+  const past = document.createElement("ol");
+  past.className = "runner-done";
+  panel.append(now, nothing, nextHead, list, clear, doneHead, past);
+  widget.append(ring, panel);
+  box.append(widget);
+
+  function drawNow() {
+    now.hidden = !at;
+    nothing.hidden = Boolean(at);
+    if (!at) return;
+    const { line, ms, takes, over } = at;
+    const says = line ?? "a command you typed";
+    if (nowLine.textContent !== says) nowLine.textContent = says;
+    const part = takes === undefined ? 0 : Math.min(1, ms / (takes * 1000));
+    bar.hidden = takes === undefined;
+    bar.firstChild.style.width = `${part * 100}%`;
+    bar.classList.toggle("over", Boolean(over));
+    nowTime.textContent = takes === undefined ? spent(ms)
+      : over ? `${spent(ms)}, longer than usual` : `${spent(ms)} of about ${spent(takes * 1000)}`;
+  }
+
+  function drawWaiting() {
     list.replaceChildren(...waiting.map((line, i) => {
       const row = document.createElement("li");
       row.dataset.from = String(i);
@@ -39,14 +90,32 @@ export function setUpQueue({ badge, opener }) {
       out.onclick = () => {
         waiting.splice(i, 1);
         tell();
-        draw();
-        (list.querySelector("input") ?? clear).focus?.();
+        drawWaiting();
+        (list.querySelector("input") ?? ring).focus?.();
       };
       row.append(grip, text, out);
       return row;
     }));
-    empty.hidden = waiting.length > 0;
-    clear.disabled = waiting.length === 0;
+    nextHead.hidden = waiting.length === 0;
+    list.hidden = waiting.length === 0;
+    clear.hidden = waiting.length === 0;
+  }
+
+  function drawDone() {
+    doneHead.hidden = done.length === 0;
+    past.hidden = done.length === 0;
+    past.replaceChildren(...done.map(({ line, secs }) => {
+      const row = document.createElement("li");
+      const again = Object.assign(make("button", "runner-again"), { type: "button", title: `Run “${line}” again` });
+      const took = secs === undefined ? "" : secs < 1 ? "under a second" : spent(secs * 1000);
+      again.append(make("span", "command", line), make("small", "", took));
+      again.onclick = () => {
+        open(false);
+        run(line);
+      };
+      row.append(again);
+      return row;
+    }));
   }
 
   // Dragging a row: it moves in the list as the pointer passes the others, and where it
@@ -61,8 +130,8 @@ export function setUpQueue({ badge, opener }) {
     const over = (y) => {
       for (const other of list.children) {
         if (other === row) continue;
-        const box = other.getBoundingClientRect();
-        if (y < box.top + box.height / 2) return other;
+        const box2 = other.getBoundingClientRect();
+        if (y < box2.top + box2.height / 2) return other;
       }
       return null;
     };
@@ -70,59 +139,117 @@ export function setUpQueue({ badge, opener }) {
       const before = over(ev.clientY);
       if (before !== row.nextSibling) list.insertBefore(row, before);
     };
-    const done = () => {
+    const stop = () => {
       grip.removeEventListener("pointermove", follow);
       row.classList.remove("moving");
       const order = [...list.children].map((li) => waiting[Number(li.dataset.from)]);
       waiting.length = 0;
       waiting.push(...order);
       tell();
-      draw();
+      drawWaiting();
     };
     grip.addEventListener("pointermove", follow);
-    grip.addEventListener("pointerup", done, { once: true });
-    grip.addEventListener("pointercancel", done, { once: true });
+    grip.addEventListener("pointerup", stop, { once: true });
+    grip.addEventListener("pointercancel", stop, { once: true });
   }
 
   function move(from, to) {
     waiting.splice(to, 0, ...waiting.splice(from, 1));
     tell();
-    draw();
+    drawWaiting();
   }
+
+  // The circle itself: the ring's fill, the face and the count, without redrawing the
+  // panel's rows (an input being typed into is in there).
+  let frame = 0;
   function tell() {
-    badge.textContent = String(waiting.length);
-    badge.hidden = waiting.length === 0;
-    opener.title = waiting.length
-      ? `Examples, commands, and ${waiting.length} waiting their turn`
-      : "Examples, commands and the queue";
+    const part = at && at.takes !== undefined ? Math.min(1, at.ms / (at.takes * 1000)) : 0;
+    arc.style.strokeDashoffset = String(ROUND * (1 - part));
+    widget.classList.toggle("going", Boolean(at));
+    widget.classList.toggle("over", Boolean(at?.over));
+    face.innerHTML = at ? SPIN[frame % SPIN.length] : icon("playlist");
+    count.textContent = String(waiting.length);
+    count.hidden = waiting.length === 0;
+    ring.title = at
+      ? `${at.line ?? "Running"} — ${spent(at.ms)}${waiting.length ? `, ${waiting.length} waiting` : ""}`
+      : waiting.length ? `${waiting.length} waiting their turn` : "What the machine has run";
+    ring.setAttribute("aria-label", ring.title);
     for (const watch of watchers) watch(waiting.length);
   }
 
+  const open = (on) => {
+    panel.hidden = !on;
+    ring.setAttribute("aria-expanded", String(Boolean(on)));
+    if (on) drawDone();
+  };
+  ring.onclick = () => open(panel.hidden);
   clear.onclick = () => {
     waiting.length = 0;
     tell();
-    draw();
-    opener.focus();
+    drawWaiting();
+    ring.focus();
   };
-  draw();
+  document.addEventListener("click", (e) => {
+    if (!panel.hidden && e.target.isConnected && !widget.contains(e.target)) open(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !panel.hidden) {
+      open(false);
+      ring.focus();
+    }
+  });
+
+  drawNow();
+  drawWaiting();
+  drawDone();
+  tell();
 
   return {
-    panel,
     add(line) {
       waiting.push(line);
       tell();
-      draw();
+      drawWaiting();
       return waiting.length;
     },
     take() {
       const line = waiting.shift() ?? null;
       if (line !== null) {
         tell();
-        draw();
+        drawWaiting();
       }
       return line;
     },
     get size() { return waiting.length; },
+    // A command is running, for `takes` seconds if its usual time is known
+    started(line, takes) {
+      at = { line, takes, ms: 0, over: false };
+      frame = 0;
+      tell();
+      drawNow();
+    },
+    // How long it has been going, every frame of the spinner
+    tick(ms) {
+      if (!at) return;
+      at.ms = ms;
+      at.over = at.takes !== undefined && ms > at.takes * 1000;
+      frame++;
+      tell();
+      if (!panel.hidden) drawNow();
+    },
+    // It is over: into the history, most recent first, and the same line only once
+    ended(line, secs) {
+      at = null;
+      if (line) {
+        const i = done.findIndex((d) => d.line === line);
+        if (i >= 0) done.splice(i, 1);
+        done.unshift({ line, secs, about: about(line) });
+        done.splice(MOST_DONE);
+      }
+      tell();
+      drawNow();
+      if (!panel.hidden) drawDone();
+    },
+    open,
     // told how many are waiting, now and whenever that changes
     watch(fn) {
       watchers.push(fn);

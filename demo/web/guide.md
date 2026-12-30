@@ -8,6 +8,4 @@
 See [more examples](#tab/examples), some with real data, or [which TES server fits you](matrix/).
 
 > [!TIP]
-> **Don't enter real passwords, keys or tokens.** They could end up in logs or in a diagram you export.
->
-> **The network is limited to a few public data sites.** For more, use the files in `~/drs`.
+> **This page is a demo.** For real work, run Nextflow with the plugin installed on your own machine or cluster, against a TES server you can reach.
