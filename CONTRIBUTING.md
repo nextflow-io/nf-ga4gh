@@ -47,10 +47,45 @@ plugins {
 
 To publish a new plugin version:
 
-1. Update the [version file](./VERSION) and make a release commit (e.g. "Release 1.4.0").
+1. Make sure everything for the release is merged to `main`, and that CI is green there.
 
-2. Run `make release` to build and publish the plugin.
+2. Bump the [version file](./VERSION) on a `release-<version>` branch and open a PR titled `release: <version>` (e.g. `release: 1.6.2`). Squash-merge it once CI passes.
 
-3. Make a [GitHub release](https://github.com/nextflow-io/nf-ga4gh/releases).
+3. Check out the release commit and run the tests (the build needs Java 21):
+
+    ```bash
+    git checkout main && git pull
+    cat VERSION
+    ./gradlew test
+    ```
+
+4. Set the plugin's provider to the one the Nextflow registry has on file for you, as the plugin's current owner. The registry rejects a release whose provider doesn't match. Set it once per machine in `~/.gradle/gradle.properties` (outside the repository), for example:
+
+    ```properties
+    pluginProvider=Oregon Health & Science University (Ellrott Lab)
+    ```
+
+    Or pass it to a single build with `./gradlew releasePlugin -PpluginProvider='...'`, or in CI with the `ORG_GRADLE_PROJECT_pluginProvider` environment variable. Without it, the provider is `nextflow`.
+
+5. Build and publish the plugin with your [registry access token](https://docs.seqera.io/nextflow/plugins/plugin-registry):
+
+    ```bash
+    export NPR_API_KEY=<your registry token>
+    make release
+    ```
+
+    If it reports `BUILD FAILED`, check the [registry page](https://registry.nextflow.io/plugins/nf-ga4gh) before retrying: the upload may have gone through. A retry that fails with `409 DUPLICATE_PLUGIN` means the version is already published.
+
+6. Make a [GitHub release](https://github.com/nextflow-io/nf-ga4gh/releases) titled `Version <version>`, with a new tag `<version>` on `main` (e.g. `1.6.2`), and close the release's [milestone](https://github.com/nextflow-io/nf-ga4gh/milestones). With the GitHub CLI:
+
+    ```bash
+    gh release create <version> --target main --title "Version <version>" --notes-file <notes.md>
+    ```
+
+7. Check that the new version installs:
+
+    ```bash
+    nextflow plugin install nf-ga4gh@<version>
+    ```
 
 See the [Nextflow documentation](https://docs.seqera.io/nextflow/plugins/plugin-registry) to learn how to authenticate with the Nextflow registry. Currently, only one person at a time can "own" the plugin and publish new versions.
