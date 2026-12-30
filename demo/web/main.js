@@ -5,7 +5,7 @@ import { EXAMPLES, HOME, aboutTime, remember, takesFor } from "./examples.js";
 import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
 import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
-import { NEEDS_WORKER, NOT_HERE, SOURCES, WHY, hostRoutes } from "./hosts.js";
+import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
 import { askForFolder, canOpenFolder, folderFs, placeFor } from "./folder.js";
 import { busy, setUpTasks } from "./task-list.js";
@@ -654,7 +654,7 @@ function run(command) {
   const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
   const { gone } = resolve(command);
   if (gone) return toast(`${gone} has been removed from the machine. The Examples tab can put it back.`);
-  if (needs && !proxied) return toast(`${needs} is not supported by this browser. ${WHY[needs]} ${NOT_HERE}`, 6);
+  if (needs && !proxied) return toast(`${needs} is not supported by this browser. ${WHY[needs]} It runs in Chrome and Edge.`, 6);
   // on phones, a workflow that is run from the Diagram tab is followed there
   if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
     openView("tes");
@@ -1096,7 +1096,7 @@ async function main() {
   setUpMenu($("menu"), $("menu-open"), {
     run, code: examples.show, folders, queue, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
-    why: (file) => ({ words: `${WHY[file]} ${NOT_HERE}`, sources: SOURCES }),
+    why: (file) => ({ words: WHY[file], sources: SOURCES }),
     commands: () => {
       const host = tes.endpoint.replace("http://", "");
       return [
