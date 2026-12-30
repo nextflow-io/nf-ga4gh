@@ -5,7 +5,7 @@ import { EXAMPLES, HOME, aboutTime, remember, takesFor } from "./examples.js";
 import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
 import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
-import { NEEDS_WORKER, NOT_HERE, WHY, hostRoutes } from "./hosts.js";
+import { NEEDS_WORKER, NOT_HERE, SOURCES, WHY, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
 import { askForFolder, canOpenFolder, folderFs, placeFor } from "./folder.js";
 import { busy, setUpTasks } from "./task-list.js";
@@ -1096,7 +1096,7 @@ async function main() {
   setUpMenu($("menu"), $("menu-open"), {
     run, code: examples.show, folders, queue, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
-    why: (file) => `${WHY[file]} ${NOT_HERE}`,
+    why: (file) => ({ words: `${WHY[file]} ${NOT_HERE}`, sources: SOURCES }),
     commands: () => {
       const host = tes.endpoint.replace("http://", "");
       return [

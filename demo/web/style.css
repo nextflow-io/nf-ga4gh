@@ -121,11 +121,12 @@ button.stats-open .icon { width: 18px; height: 18px; }
 #menu h3 { margin: .9rem 0 .2rem; font-size: .78rem; font-weight: 600; color: color-mix(in srgb, var(--bar-fg) 65%, transparent); }
 #menu h3:first-child { margin-top: .2rem; }
 .menu-item { display: flex; align-items: center; gap: .4rem; border-top: 1px solid color-mix(in srgb, var(--bar-line) 50%, transparent); }
+.menu-panel > .menu-item:first-child, .menu-panel > h3:first-child + .menu-item { border-top: 0; }
+.menu-item.runs { cursor: pointer; }
 #menu .menu-run { flex: 1; min-width: 0; align-items: flex-start; gap: .6rem; padding: .5rem .3rem; border: 0; text-align: left; }
 .menu-run .icon { width: 1rem; height: 1rem; margin-top: .15rem; color: var(--link); }
-.menu-run b { display: inline; font: 600 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
-.menu-run .what { display: inline; }
-.menu-run .what::before { content: "\00a0\2014\00a0"; }
+.menu-run b { display: block; font: 600 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.menu-run .what { display: block; }
 .menu-run small { font-size: .78rem; line-height: 1.35; color: color-mix(in srgb, var(--bar-fg) 72%, transparent); }
 .menu-side { flex: none; display: flex; align-items: center; gap: .3rem; }
 .menu-side button { font-size: .75rem; padding: .25rem .55rem; }
@@ -168,7 +169,6 @@ button.stats-open .icon { width: 18px; height: 18px; }
 @container (max-width: 545px) { .demo, .zap { display: none; } }
 /* the secondary buttons' labels go first, then every label */
 @container (max-width: 1000px) { #stop .label { display: none; } #stop { padding: .35rem; } }
-@container (max-width: 800px) { #list-tasks .label { display: none; } #list-tasks { padding: .35rem; } }
 @container (max-width: 680px) { .bar .label { display: none; } .bar button { padding: .35rem; } .bar button.primary { padding: .35rem .5rem; } }
 @container (max-width: 460px) { .bar h1 { display: none; } }
 }
@@ -705,12 +705,14 @@ dialog details p { margin: .4rem 0; }
   .commands { grid-area: commands; z-index: 3; margin: 0; padding: 8px 10px; gap: 8px; min-width: 0; background: var(--term); } /* over the pill as it goes */
   .bar .commands button { flex: 1 1 auto; justify-content: center; min-height: 2.75rem; padding: 0 .4rem; font-size: .95rem; background: var(--term); }
   .bar .commands button.primary { background: var(--accent); }
-  .bar .commands :is(#menu-open, .stats-open) { flex: none; width: 2.75rem; padding: 0; }
-  #menu-open .label { display: none; }
+  .bar .commands .stats-open { flex: none; width: 2.75rem; padding: 0; }
+  .bar .commands #menu-open { flex: 0 1 auto; padding: 0 .7rem; }
+  #menu-open .label { display: inline; }
+  @media (max-width: 400px) { .bar .commands #menu-open { padding: 0 .5rem; } #run-hello .label { font-size: .9rem; } }
   .bar .commands .stats-open { border-radius: 50%; }
   .bar .commands .icon { width: 20px; height: 20px; }
   .bar .commands .stats-open .icon { width: 24px; height: 24px; } /* the size that it was drawn for */
-  @media (max-width: 360px) { :is(#run-hello, #list-tasks, #stop) .icon { display: none; } }
+  @media (max-width: 360px) { :is(#run-hello, #stop) .icon { display: none; } }
   #menu { grid-area: term; align-self: end; position: relative; inset: auto; width: auto; max-height: calc(100% - 3.5rem); margin: 0 .6rem .1rem; transform-origin: 80% 100%; }
   .menu-run b { font-size: .9rem; } .menu-run small { font-size: .82rem; }
   /* Stop takes the place of Run hello.nf while a command runs */
@@ -763,7 +765,7 @@ dialog details p { margin: .4rem 0; }
 }
 
 /* The three tabs of the examples panel */
-.menu-tabs { position: sticky; top: 1.7rem; z-index: 2; display: flex; gap: .25rem; margin: 0 0 .3rem; padding-bottom: .3rem; background: var(--term); border-bottom: 1px solid var(--bar-line); }
+.menu-tabs { display: flex; justify-content: center; gap: .25rem; margin: 0 0 .25rem; padding: 0 0 .35rem; background: var(--term); }
 .menu-tab { padding: .3rem .6rem; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--bar-muted, #8b93a7); font: inherit; font-size: .85rem; cursor: pointer; }
 .menu-tab:hover { color: var(--bar-fg); background: var(--bar-hover); }
 .menu-tab[aria-selected="true"] { color: var(--bar-fg); border-color: var(--bar-line); background: var(--bar-hover); font-weight: 600; }
@@ -791,14 +793,17 @@ dialog details p { margin: .4rem 0; }
 .menu-item .takes:not([hidden]) { display: block; margin-top: .1rem; color: color-mix(in srgb, var(--muted) 85%, transparent); font-size: .72rem; }
 
 /* The examples menu's own bar: something to take hold of, and a way out of its corner */
-.menu-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
-  min-height: 1.7rem; margin: -.2rem 0 .1rem; background: var(--term); color: var(--bar-fg); cursor: grab; touch-action: none; }
+.menu-top { position: sticky; top: 0; z-index: 3; margin: -.3rem 0 0; padding-top: .3rem; background: var(--term); }
+.menu-head { position: relative; display: grid; justify-items: center; gap: .15rem; color: var(--bar-fg); cursor: grab; touch-action: none; }
 .menu-head:active { cursor: grabbing; }
 .menu-head .grabber { display: flex; }
-.menu-title { position: absolute; left: 0; margin: 0; font-size: .9rem; font-weight: 600; color: var(--bar-fg); }
+.menu-title { margin: 0; font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--bar-muted, #8b93a7); }
 .menu-head .grabber::before { content: ""; width: 2.5rem; height: .3rem; border-radius: 1rem; background: currentColor; opacity: .3; }
-.menu-close { position: absolute; top: 0; right: 0; border-color: transparent; background: transparent; }
+.menu-close { position: absolute; top: .1rem; right: 0; border: 0; background: transparent; color: var(--bar-muted, #8b93a7); }
+.menu-close:hover { color: var(--bar-fg); background: transparent; }
 .menu-item .not-here:not([hidden]) { display: block; margin-top: .25rem; padding: .3rem .4rem; border-radius: var(--radius);
   border-left: 2px solid var(--danger, #d64545); background: color-mix(in srgb, var(--danger, #d64545) 10%, transparent);
   color: var(--bar-fg); font-size: .72rem; line-height: 1.4; }
 .menu-item .not-here b { font-family: inherit; color: var(--danger, #d64545); }
+.menu-item .not-here a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.menu-item .not-here a + a { margin-left: .5rem; }

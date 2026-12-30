@@ -35,7 +35,7 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.sv
 // `run` runs a command, `code` shows an example's code, `folders` opens and closes a
 // folder from the visitor's computer, and `away` names the examples this browser cannot
 // run, which is known only once the machine has started (main.js).
-export function setUpMenu(menu, button, { run, code, folders, away = () => [], why = () => "", commands = () => [], queue, say = () => {} }) {
+export function setUpMenu(menu, button, { run, code, folders, away = () => [], why = () => ({ words: "" }), commands = () => [], queue, say = () => {} }) {
   const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes, tab) => {
     menu.hidden = !yes;
@@ -45,7 +45,16 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
     for (const [file, { play, note, reason }] of runners) {
       play.disabled = off.includes(file);
       play.title = play.disabled ? `${file} is not supported by this browser` : "";
-      if (play.disabled) reason.textContent = ` ${why(file)}`;
+      if (play.disabled) {
+        const { words, sources = [] } = why(file);
+        reason.replaceChildren(` ${words} `);
+        for (const [label, href] of sources) {
+          const link = Object.assign(document.createElement("a"), { href, textContent: label, target: "_blank", rel: "noreferrer" });
+          if (reason.querySelector("a")) reason.append(document.createTextNode(" \u00b7 "));
+          else reason.append(document.createTextNode("Why: "));
+          reason.append(link);
+        }
+      }
       note.hidden = !play.disabled;
     }
     if (tab) show(tab);
@@ -58,15 +67,16 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
   // A bar to take hold of, and an x: the menu can be pulled down out of the way, as
   // a sheet on a phone can, and closed from its own corner.
   const head = make("div", "menu-head");
-  head.append(make("h2", "menu-title", "Examples"));
   const grab = make("div", "grabber");
   grab.setAttribute("aria-hidden", "true"); // the x below is there for screen readers
   const shut = Object.assign(make("button", "icon-button menu-close"), {
     type: "button", title: "Close the examples", ariaLabel: "Close the examples", innerHTML: icon("x"),
   });
   shut.onclick = () => open(false);
-  head.append(grab, shut);
-  menu.append(head);
+  head.append(grab, make("h2", "menu-title", "Examples"), shut);
+  const top = make("div", "menu-top"); // the head and the tabs stay as the rest scrolls
+  top.append(head);
+  menu.append(top);
   pullsDown(menu, head, () => open(false));
 
   // Three tabs, and a panel under each
@@ -108,7 +118,7 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
     panels.set(name, panel);
     return panel;
   };
-  menu.append(strip);
+  top.append(strip);
   const workflows = addTab("workflows", "Workflows");
   const shell = addTab("commands", "Commands");
   const waiting = addTab("queue", "Queue");
@@ -198,8 +208,11 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
         say("This browser would not let the page copy it.");
       }
     };
-    item.append(go, make("span", "menu-side"));
-    item.lastChild.append(copy);
+    const side = make("span", "menu-side");
+    side.append(copy);
+    item.append(go, side);
+    item.classList.add("runs"); // anywhere but the copy button runs it
+    item.onclick = (e) => !e.target.closest("button") && start(command);
     shell.append(item);
   }
 
