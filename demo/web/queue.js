@@ -17,29 +17,73 @@ export function setUpQueue(dialog, opener, count) {
   function draw() {
     list.replaceChildren(...waiting.map((line, i) => {
       const row = document.createElement("li");
+      row.dataset.from = String(i);
+      const grip = button("grip-vertical", "Drag to move it, or hold it and use the arrow keys");
+      grip.classList.add("grip");
+      grip.addEventListener("pointerdown", (e) => hold(e, row));
+      grip.onkeydown = (e) => {
+        const to = e.key === "ArrowUp" ? i - 1 : e.key === "ArrowDown" ? i + 1 : null;
+        if (to === null || to < 0 || to >= waiting.length) return;
+        e.preventDefault();
+        move(i, to);
+        list.children[to]?.querySelector(".grip")?.focus();
+      };
       const text = Object.assign(document.createElement("input"), { value: line, ariaLabel: `Command ${i + 1} of ${waiting.length}` });
       text.oninput = () => (waiting[i] = text.value);
       text.onkeydown = (e) => { if (e.key === "Enter") text.blur(); };
-      const up = button("arrow-up", "Move up"), down = button("arrow-down", "Move down"), out = button("x", "Take it out");
-      up.disabled = i === 0;
-      down.disabled = i === waiting.length - 1;
-      up.onclick = () => move(i, i - 1);
-      down.onclick = () => move(i, i + 1);
+      const out = button("x", "Take it out");
       out.onclick = () => {
         waiting.splice(i, 1);
         tell();
-        (list.querySelector("input") ?? clear ?? opener).focus?.();
+        draw();
+        (list.querySelector("input") ?? clear).focus?.();
       };
-      row.append(text, up, down, out);
+      row.append(grip, text, out);
       return row;
     }));
     empty.hidden = waiting.length > 0;
-    clear.hidden = waiting.length === 0;
+    clear.disabled = waiting.length === 0;
   }
+
+  // Dragging a row: it moves in the list as the pointer passes the others, and where it
+  // is let go is where it waits. The list is left alone until then, so nothing is rebuilt
+  // under the finger.
+  function hold(e, row) {
+    if (e.button) return;
+    e.preventDefault();
+    const grip = e.currentTarget;
+    grip.setPointerCapture(e.pointerId);
+    row.classList.add("moving");
+    const over = (y) => {
+      for (const other of list.children) {
+        if (other === row) continue;
+        const box = other.getBoundingClientRect();
+        if (y < box.top + box.height / 2) return other;
+      }
+      return null;
+    };
+    const follow = (ev) => {
+      const before = over(ev.clientY);
+      if (before !== row.nextSibling) list.insertBefore(row, before);
+    };
+    const done = () => {
+      grip.removeEventListener("pointermove", follow);
+      row.classList.remove("moving");
+      const order = [...list.children].map((li) => waiting[Number(li.dataset.from)]);
+      waiting.length = 0;
+      waiting.push(...order);
+      tell();
+      draw();
+    };
+    grip.addEventListener("pointermove", follow);
+    grip.addEventListener("pointerup", done, { once: true });
+    grip.addEventListener("pointercancel", done, { once: true });
+  }
+
   function move(from, to) {
     waiting.splice(to, 0, ...waiting.splice(from, 1));
     tell();
-    list.children[to]?.querySelector("input")?.focus();
+    draw();
   }
   function tell() {
     count.textContent = String(waiting.length);
@@ -47,7 +91,6 @@ export function setUpQueue(dialog, opener, count) {
     opener.title = waiting.length
       ? `${waiting.length} command${waiting.length > 1 ? "s" : ""} waiting their turn`
       : "Commands waiting their turn";
-    if (dialog.open) draw();
   }
 
   clear.onclick = () => {
@@ -62,11 +105,15 @@ export function setUpQueue(dialog, opener, count) {
     add(line) {
       waiting.push(line);
       tell();
+      if (dialog.open) draw();
       return waiting.length;
     },
     take() {
       const line = waiting.shift() ?? null;
-      if (line !== null) tell();
+      if (line !== null) {
+        tell();
+        if (dialog.open) draw();
+      }
       return line;
     },
     get size() { return waiting.length; },

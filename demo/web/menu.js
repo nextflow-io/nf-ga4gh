@@ -2,6 +2,32 @@
 import { EXAMPLES, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
 
+// Dragging `handle` downwards moves `box` with the finger, and far enough lets `go` close it.
+function pullsDown(box, handle, go) {
+  let from = 0, at = 0, held = false;
+  const move = (y) => {
+    at = Math.max(0, y - from);
+    box.style.transform = at ? `translateY(${at}px)` : "";
+  };
+  handle.addEventListener("pointerdown", (e) => {
+    if (e.button || e.target.closest("button")) return; // the x in the corner is not a handle
+    held = true;
+    from = e.clientY;
+    at = 0;
+    box.style.transition = "none";
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener("pointermove", (e) => held && handle.hasPointerCapture(e.pointerId) && move(e.clientY));
+  for (const type of ["pointerup", "pointercancel"]) handle.addEventListener(type, () => {
+    if (!held) return;
+    held = false;
+    box.style.transition = "";
+    const far = at > Math.min(90, box.offsetHeight / 3);
+    box.style.transform = "";
+    if (far && type === "pointerup") go();
+  });
+}
+
 const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 
@@ -15,9 +41,10 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [] })
     button.setAttribute("aria-expanded", String(yes));
     if (yes) {
       const off = away();
-      for (const [file, play] of runners) {
+      for (const [file, { play, note }] of runners) {
         play.disabled = off.includes(file);
         play.title = play.disabled ? `${file} reads a site that the page has to answer for, which this browser does not let it do for the machine` : "";
+        note.hidden = !play.disabled;
       }
       menu.scrollTop = 0;
     }
@@ -26,6 +53,19 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [] })
     open(false);
     run(command);
   };
+  // A bar to take hold of, and an x: the menu can be pulled down out of the way, as
+  // a sheet on a phone can, and closed from its own corner.
+  const head = make("div", "menu-head");
+  const grab = make("div", "grabber");
+  grab.setAttribute("aria-hidden", "true"); // the x below is there for screen readers
+  const shut = Object.assign(make("button", "icon-button menu-close"), {
+    type: "button", title: "Close the examples", ariaLabel: "Close the examples", innerHTML: icon("x"),
+  });
+  shut.onclick = () => open(false);
+  head.append(grab, shut);
+  menu.append(head);
+  pullsDown(menu, head, () => open(false));
+
   if (folders?.can) {
     menu.append(make("h3", "", "Your computer"));
     const item = make("div", "menu-item"), pick = make("button", "menu-run"), title = make("b"), about = make("small");
@@ -59,10 +99,13 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [] })
     play.innerHTML = icon("player-play");
     const words = make("span");
     words.append(title, make("small", "", about));
-    if (takes !== undefined) words.append(make("small", "takes", `about ${aboutTime(takes)}`));
+    if (takes !== undefined) words.append(make("small", "takes", `Runtime: ~${aboutTime(takes)}`));
     play.append(words);
     play.onclick = () => start(main.command);
-    runners.set(file, play);
+    const note = make("small", "not-here", "Not in this browser \u2014 it runs in Chrome and Edge");
+    note.hidden = true;
+    words.append(note);
+    runners.set(file, { play, note });
     if (then) {
       const again = Object.assign(make("button", "", then.label), { type: "button", title: `${then.about} Types ${then.command}` });
       again.onclick = () => start(then.command);

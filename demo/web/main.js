@@ -20,7 +20,7 @@ import { startLoading } from "./loading.js";
 import { setUpDirectDashboard } from "./dashboard.js";
 import { mark, noteRequest, noteStart, reloading, setUpStats, statsFor } from "./stats.js";
 import { steady } from "./steady.js";
-import { onTheMove, setUpSheet } from "./sheet.js";
+import { setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot, loadKernelModule } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
@@ -91,7 +91,7 @@ function animate() {
 }
 
 // Whether the guide or its numbers are over the page.
-const covered = () => $("about").open && !onTheMove.has($("about"));
+const covered = () => $("about").open;
 
 // Something is being asked for again: until the machine is there the page says so where
 // it says the rest, and after that only if the server wants fewer requests.
@@ -654,7 +654,7 @@ function run(command) {
   const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
   const { gone } = resolve(command);
   if (gone) return toast(`${gone} has been removed from the machine. The Examples tab can put it back.`);
-  if (needs && !proxied) return toast(`${needs} reads a site that the page has to answer for, which this browser does not let it do for the machine. It works in Chrome and Edge.`);
+  if (needs && !proxied) return toast(`${needs} needs a browser that lets the page answer for the machine. It runs in Chrome and Edge.`, 5);
   // on phones, a workflow that is run from the Diagram tab is followed there
   if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
     openView("tes");
@@ -677,7 +677,6 @@ function setUpAbout() {
   };
   about.addEventListener("close", () => loading && !$("toast").hidden && showToast(true)); // it was under the guide
   $("about-open").onclick = open;
-  setUpSheet(about);
   about.addEventListener("close", focusTerminal);
   // the dialog element is only its backdrop and frame: its content is in .dialog-body
   about.addEventListener("click", (e) => {
@@ -1187,7 +1186,7 @@ async function main() {
       const over = takes !== undefined && ms > takes * 1000;
       $("busy-spin").textContent = FRAMES[frame++ % FRAMES.length];
       $("busy-time").textContent = takes === undefined ? spent(ms)
-        : over ? `${spent(ms)}, longer than usual` : `${spent(ms)} of about ${aboutTime(takes)}`;
+        : over ? `${spent(ms)}, longer than usual` : `${spent(ms)} of ~${aboutTime(takes)}`;
       $("busy").style.setProperty("--done", takes === undefined ? "0%" : `${Math.min(100, ms / (takes * 10))}%`);
       $("busy").classList.toggle("over", over);
     };
@@ -1363,11 +1362,6 @@ async function main() {
   term.onResize(({ cols, rows }) => pty?.resize(cols, rows));
   await examples.put(vm.exec.bind(vm)).catch(console.error);
   await startShell();
-  if (!proxied) {
-    // Typed, these two get as far as the network and then stop with little to go on.
-    term.write(`\r\n\x1b[2m${NEEDS_WORKER.join(" and ")} read sites that the page has to answer for, which this browser ` +
-      `does not let it do for the machine. They are turned off here; everything else works. Chrome and Edge run them.\x1b[0m\r\n`);
-  }
 
   await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))]);
 
