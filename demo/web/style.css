@@ -785,6 +785,7 @@ dialog details p { margin: .4rem 0; }
 /* The circle in the terminal's corner: its ring fills as the running command gets
    through the time that command usually takes, and it opens the panel below. */
 .runner { position: absolute; right: .85rem; bottom: 2.1rem; z-index: 3; }
+@media (max-width: 760px) { .runner { bottom: 3.9rem; } } /* clear of the bar's own buttons */
 .runner-ring {
   position: relative; display: grid; place-items: center; width: 4rem; height: 4rem; padding: 0;
   border: 1px solid var(--bar-line); border-radius: 50%; background: var(--term); color: var(--bar-fg); cursor: pointer;
