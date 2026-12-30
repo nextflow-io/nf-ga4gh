@@ -27,7 +27,7 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   ring.innerHTML = `<svg class="runner-dial" viewBox="0 0 40 40" aria-hidden="true">
       <circle class="runner-track" cx="20" cy="20" r="17"/>
       <circle class="runner-arc" cx="20" cy="20" r="17" stroke-dasharray="${ROUND}" stroke-dashoffset="${ROUND}"/>
-    </svg><span class="runner-face" aria-hidden="true">${icon("playlist")}</span><span class="runner-count count" hidden></span>`;
+    </svg><span class="runner-face" aria-hidden="true">${icon("list-check")}</span><span class="runner-count count" hidden></span>`;
   const face = ring.querySelector(".runner-face");
   const arc = ring.querySelector(".runner-arc");
   const count = ring.querySelector(".runner-count");
@@ -168,7 +168,7 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
     arc.style.strokeDashoffset = String(ROUND * (1 - part));
     widget.classList.toggle("going", Boolean(at));
     widget.classList.toggle("over", Boolean(at?.over));
-    face.innerHTML = at ? SPIN[frame % SPIN.length] : icon("playlist");
+    face.innerHTML = at ? SPIN[frame % SPIN.length] : icon("list-check");
     count.textContent = String(waiting.length);
     count.hidden = waiting.length === 0;
     ring.title = at
