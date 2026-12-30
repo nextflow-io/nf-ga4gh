@@ -1,5 +1,5 @@
 // The menu of examples, over the terminal: what each one does, to run or to see its code.
-import { EXAMPLES } from "./examples.js";
+import { EXAMPLES, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
 
 const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -52,13 +52,14 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [] })
     menu.append(item);
   }
   let group;
-  for (const { file, about, group: name, run: main, then } of EXAMPLES) {
+  for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
     if (name !== group) menu.append(make("h3", "", group = name));
     const item = make("div", "menu-item"), play = make("button", "menu-run"), title = make("b"), side = make("span", "menu-side");
     play.type = "button";
     play.innerHTML = icon("player-play");
     const words = make("span");
     words.append(title, make("small", "", about));
+    if (takes !== undefined) words.append(make("small", "takes", `about ${aboutTime(takes)}`));
     play.append(words);
     play.onclick = () => start(main.command);
     runners.set(file, play);
