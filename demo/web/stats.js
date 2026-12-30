@@ -65,6 +65,7 @@ const size = (n) => (n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(0
 const sum = (list) => list.reduce((total, { bytes }) => total + (bytes || 0), 0);
 const outcome = ({ status, ms }) => (status === 429 ? "429, refused" : status || (ms === undefined ? "waiting" : "failed"));
 
+const cells = (r) => [new Date(r.at).toLocaleTimeString([], { hour12: false }), r.file, outcome(r), r.bytes ? size(r.bytes) : "", r.ms === undefined ? "" : secs(r.ms)];
 async function gather(lastRun) {
   const requests = recent().sort((a, b) => b.at - a.at), visit = requests.filter(({ at }) => at >= from - 50);
   const count = (list) => `${list.length} ${list.length === 1 ? "request" : "requests"}, ${size(sum(list))}`;
@@ -87,11 +88,16 @@ async function gather(lastRun) {
   };
 }
 
-// `lastRun` says what live.js knows of it, and `versions` what is in the demo
-export function setUpStats(dialog, lastRun, versions) {
+// The same for report.js, without the time of day
+export async function statsFor(lastRun) {
+  const { facts, requests } = await gather(lastRun);
+  return { from, facts, requests: requests.map((r) => ({ at: r.at, cells: cells(r).slice(1) })) };
+}
+
+// `lastRun` says what live.js knows of it
+export function setUpStats(dialog, lastRun) {
   noteOwn();
-  const table = dialog.querySelector("tbody"), facts = dialog.querySelector("dl"), copy = dialog.querySelector("#stats-copy");
-  const cells = (r) => [new Date(r.at).toLocaleTimeString([], { hour12: false }), r.file, outcome(r), r.bytes ? size(r.bytes) : "", r.ms === undefined ? "" : secs(r.ms)];
+  const table = dialog.querySelector("tbody"), facts = dialog.querySelector("dl");
   let timer;
   const show = async () => {
     const now = await gather(lastRun);
@@ -106,15 +112,6 @@ export function setUpStats(dialog, lastRun, versions) {
   };
   dialog.addEventListener("close", () => clearInterval(timer));
   dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
-  copy.hidden = !navigator.clipboard;
-  copy.onclick = async () => {
-    const { facts: list, requests } = await gather(lastRun);
-    const label = copy.lastChild;
-    await navigator.clipboard.writeText([versions(), navigator.userAgent, "", ...list.map(([what, value]) => `- ${what}: ${value}`), "",
-      "| Time | File | Status | Size | Took |", "| --- | --- | --- | --- | --- |", ...requests.map((r) => `| ${cells(r).join(" | ")} |`)].join("\n"))
-      .then(() => (label.textContent = "Copied"), () => (label.textContent = "Not allowed to copy"));
-    setTimeout(() => (label.textContent = "Copy as text"), 1500);
-  };
   return () => {
     dialog.showModal();
     show();

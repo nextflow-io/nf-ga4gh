@@ -1,4 +1,5 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
+import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
 import { EXAMPLES, HOME } from "./examples.js";
 import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
@@ -14,7 +15,7 @@ import { editor } from "./editor.js";
 import { text as fileText } from "./files.js";
 import { startLoading } from "./loading.js";
 import { setUpDirectDashboard } from "./dashboard.js";
-import { mark, noteRequest, noteStart, reloading, setUpStats } from "./stats.js";
+import { mark, noteRequest, noteStart, reloading, setUpStats, statsFor } from "./stats.js";
 import { steady } from "./steady.js";
 import { onTheMove, setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot, loadKernelModule } from "./unkernel/web.mjs";
@@ -1037,7 +1038,18 @@ async function main() {
     $("run-hello").querySelector(".label").textContent = `Run ${nameOf("hello.nf")}`;
   });
   const drsChanged = setUpDrs({ choice: $("drs-servers"), hint: $("drs-hint"), body: $("drs-body"), more: $("drs-more") }, run);
-  const openStats = setUpStats($("stats"), () => live.last, () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`);
+  const openStats = setUpStats($("stats"), () => live.last);
+  let machine = null; // a way to run a command in it, once it is up
+  const openReport = setUpReport($("report"), {
+    stats: () => statsFor(() => live.last), failure: () => !$("error").hidden && $("error-text").textContent, machine: () => machine,
+    versions: () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`,
+  });
+  setUpSheet($("report"));
+  $("report").addEventListener("close", focusTerminal);
+  for (const id of ["report-ask", "report-failure"]) $(id).onclick = () => {
+    $("stats").close();
+    openReport();
+  };
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
     // it grows out of the button, over the side of the page that it is on
@@ -1308,6 +1320,7 @@ async function main() {
     }
     entered = null;
   }
+  machine = vm.exec.bind(vm);
   await examples.connect(vm.exec.bind(vm));
   runCommand = type;
   if (pending) type(pending);

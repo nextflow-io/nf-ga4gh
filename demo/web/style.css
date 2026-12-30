@@ -449,8 +449,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 #stats :is(dt, dd) { margin: 0; padding: .22rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 #stats dd { padding-left: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #stats dt { color: var(--muted); }
-.stats-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-.stats-head h3 { margin: 0; font-size: .82rem; }
+#stats h3 { margin: .8rem 0 0; font-size: .82rem; }
 .stats-table { overflow-x: auto; }
 #stats table { width: 100%; border-collapse: collapse; font-size: .7rem; font-variant-numeric: tabular-nums; }
 #stats :is(th, td) { padding: .3rem .8rem .3rem 0; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
@@ -488,6 +487,20 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
 /* how it works, which can be folded away */
+/* Report a problem */
+#report-ask { margin: 0 0 .3rem; }
+#report p { margin: 0 0 .8rem; }
+.report-box { position: relative; margin: 0 0 .8rem; }
+#report-corner { position: absolute; top: 1px; right: 1px; background: var(--bg); }
+#report-text { max-height: min(42vh, 24rem); margin: 0; padding: .7rem 3rem .7rem .8rem; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 6px;
+  font: .75rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+#report label { display: flex; align-items: baseline; gap: .5rem; font-size: .9rem; }
+.report-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 1rem; }
+.report-buttons > :is(button, a) { min-height: 2.4rem; padding: 0 1rem; box-sizing: border-box; font-size: .9rem; }
+.report-buttons .primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+#report-said { font-size: .85rem; color: var(--muted); }
+#report-failure { color: var(--bar-fg); border-color: var(--bar-line); }
+@media (max-width: 760px) { #report-text { max-height: 27vh; } #report p { font-size: .95rem; } }
 dialog details { margin-top: -.4rem; } /* its summary level with the × */
 dialog summary { cursor: pointer; font-weight: 600; }
 dialog summary:hover { color: var(--link); }
