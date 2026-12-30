@@ -40,8 +40,6 @@
     </marker>
   </defs>
   <rect class="module" x="4" y="4" width="720" height="488" rx="16"/>
-  <text class="name mono" x="28" y="36" xml:space="preserve">unkernel.wasm</text>
-  <text class="sub" x="700" y="36" text-anchor="end" xml:space="preserve">Linux in your browser tab</text>
   <path class="wire" d="M248,148 L480,148" marker-end="url(#arrow)"/>
   <path class="wire" d="M480,180 L248,180" marker-end="url(#arrow)"/>
   <path class="wire" d="M248,276 L480,276" marker-end="url(#arrow)"/>

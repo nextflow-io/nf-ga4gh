@@ -82,10 +82,9 @@ class Figure:
     # ---- the frame: the machine
     def frame(self):
         n = self.narrow
-        x = 16 if n else 28
-        self.static += [f'<rect class="module" x="4" y="4" width="{self.W - 8}" height="{self.H - 8}" rx="{14 if n else 16}"/>',
-                        txt(x, 30 if n else 36, "unkernel.wasm", "name mono"),
-                        txt(self.W - x, 30 if n else 36, "Linux in your browser tab", "sub", "end")]
+        # no name on it: the plugin's place is a machine or a cluster, and this
+        # page's browser tab is only where the demo happens to run it
+        self.static += [f'<rect class="module" x="4" y="4" width="{self.W - 8}" height="{self.H - 8}" rx="{14 if n else 16}"/>']
 
     # ---- one view
     def layout(self, v):
