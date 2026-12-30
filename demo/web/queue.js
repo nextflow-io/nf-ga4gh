@@ -42,7 +42,8 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   bar.append(make("i"));
   const nowTime = make("p", "hint");
   now.append(make("h3", "", "Running"), nowLine, bar, nowTime);
-  const nothing = make("p", "hint", "Nothing is running. Pick an example or type a command, and this says how it is getting on.");
+  const nothing = make("p", "hint");
+  nothing.innerHTML = "<b>No tasks run yet.</b> Pick an example or type a command, and this says how it is getting on.";
   const nextHead = make("h3", "", "Waiting");
   const list = document.createElement("ol");
   list.className = "queue-list";
