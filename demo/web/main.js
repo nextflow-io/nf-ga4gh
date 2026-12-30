@@ -1,6 +1,9 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { showDiagram } from "./diagram.js";
-import { EXAMPLES, putExamples } from "./examples.js";
+import { EXAMPLES, HOME } from "./examples.js";
+import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
+import { routes as drsRoutes, setUpDrs } from "./drs.js";
+import { setUpMenu } from "./menu.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
@@ -319,9 +322,8 @@ const network = { kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.
   // web pages read them, which is up to each site
   ...Object.fromEntries(["1000genomes.s3.amazonaws.com", "ftp.sra.ebi.ac.uk", "hgdownload.soe.ucsc.edu",
     "api.gdc.cancer.gov"].map((host) => [host, `https://${host}`])),
-  // sw.js answers for these
-  "nci-crdc.datacommons.io": new URL("crdc", location.href).href,
-  "raw.githubusercontent.com": new URL("github", location.href).href,
+  ...drsRoutes(),
+  "raw.githubusercontent.com": new URL("github", location.href).href, // sw.js answers for it
 } } };
 
 // The light and dark toggle: the page's colours, and the terminal's to match.
@@ -605,45 +607,6 @@ async function askToTryAgain(what) {
   status("Getting ready…");
 }
 
-const human = (n) => n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 2 ** 20).toFixed(1)} MiB`;
-let drsSeen = null; // the object ids last shown; null before the first look
-
-function showDrsObjects(objects) {
-  const body = $("drs-body");
-  const now = objects.map((o) => `${o.id}:${o.checksums?.[0]?.checksum}`);
-  if (drsSeen && now.join() === drsSeen.join()) return; // nothing changed
-  body.replaceChildren();
-  if (!objects.length) {
-    const cell = body.insertRow().insertCell();
-    cell.colSpan = 3;
-    cell.textContent = "No objects: ~/drs is empty.";
-  }
-  objects.forEach((o, i) => {
-    const row = body.insertRow();
-    if (drsSeen && !drsSeen.includes(now[i])) {
-      row.className = "fresh";
-      row.onanimationend = () => row.classList.remove("fresh"); // once, not on every return to the tab
-    }
-    const link = document.createElement("button");
-    link.type = "button";
-    link.className = "object";
-    link.textContent = o.id;
-    link.title = `${o.self_uri}: fetch it over the DRS API`;
-    link.onclick = () => run(`curl -s localhost:5000/ga4gh/drs/v1/objects/${o.id} | jq`);
-    row.insertCell().append(link);
-    row.insertCell().textContent = human(o.size);
-    const sum = o.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "";
-    const cell = row.insertCell();
-    cell.textContent = sum.slice(0, 12);
-    cell.title = sum;
-  });
-  for (const badge of [$("drs-count"), $("drs-badge")]) {
-    badge.textContent = objects.length;
-    badge.hidden = false;
-  }
-  drsSeen = now;
-}
-
 const FONT = { default: phone.matches ? 14 : 15, min: 8, max: 28 };
 
 function fontSize() {
@@ -689,6 +652,8 @@ let examples; // setUpExamples()
 function run(command) {
   // some browsers in apps have no service worker, which these need (sw.js)
   const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
+  const { gone } = resolve(command);
+  if (gone) return toast(`${gone} has been removed from the machine. The Examples tab can put it back.`);
   if (needs && !navigator.serviceWorker?.controller) return toast(`${needs} doesn't work in this browser. Open the page in Safari, Chrome or Firefox, not inside another app.`);
   // on phones, a workflow that is run from the Diagram tab is followed there
   if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
@@ -772,17 +737,14 @@ function setUpExamples() {
     };
     return b;
   };
-  const editors = new Map(), unsaved = new Set(), first = []; // `first`: each one's code, as it comes
-  let exec = null; // once the machine is up
+  const editors = new Map(), unsaved = new Set();
   let saving = Promise.resolve(), soon;
   const save = () => (saving = saving.then(async () => {
     clearTimeout(soon);
-    for (const file of exec ? [...unsaved] : []) {
+    for (const file of connected() ? [...unsaved] : []) {
       unsaved.delete(file);
       try {
-        // a new file, as sh reads a script while it runs it
-        const { exitCode, stderr } = await exec("sh", ["-c", `cat > ~/.${file}.new && mv ~/.${file}.new ~/${file}`], { input: editors.get(file).text });
-        if (exitCode) throw new Error(stderr);
+        await write(file, editors.get(file).text);
       } catch (err) {
         console.error(err);
         unsaved.add(file);
@@ -810,54 +772,68 @@ function setUpExamples() {
     }
     const item = document.createElement("li");
     item.className = "example";
-    const title = document.createElement("h4");
-    title.textContent = file;
+    const title = document.createElement("h4"), path = document.createElement("span");
+    title.append(path);
     if (client) {
       const whose = Object.assign(document.createElement("span"), { className: "client", textContent: client });
       if (project) whose.dataset.project = project; // showVersions makes it a link
       title.append(whose);
     }
     title.id = `example-${file}`;
+    const moved = Object.assign(document.createElement("p"), { className: "hint moved" });
     const buttons = document.createElement("div");
     buttons.className = "example-buttons";
     buttons.setAttribute("role", "group");
     buttons.setAttribute("aria-labelledby", title.id);
-    buttons.append(button("player-play", "Run", main.command, about, "primary"));
-    if (then) buttons.append(button("refresh", then.label, then.command, then.about));
+    const runs = [button("player-play", "Run", main.command, about, "primary")];
+    if (then) runs.push(button("refresh", then.label, then.command, then.about));
     const code = editor(file, () => {
       unsaved.add(file);
       clearTimeout(soon);
       soon = setTimeout(save, 500);
     });
     editors.set(file, code);
-    buttons.append(code.tools);
-    const text = fileText(`examples/${file}`);
-    first.push(text.then((it) => [file, it], () => null));
-    text.then(code.first, (err) => {
+    const back = Object.assign(document.createElement("button"), { type: "button", textContent: "Put it back" });
+    back.onclick = () => {
+      unsaved.add(file);
+      save();
+    };
+    buttons.append(...runs, back, code.tools);
+    firstText(file).then(code.first, (err) => {
       console.error(err);
       if (!code.ready) code.failed();
     });
-    item.append(title, buttons, code.box);
+    onMoved(() => {
+      const at = whereIs(file);
+      path.textContent = shortPath(at ?? `${HOME}/${file}`);
+      path.title = at ?? "";
+      item.classList.toggle("gone", !at);
+      for (const b of runs) b.hidden = !at;
+      back.hidden = Boolean(at);
+      moved.textContent = !at ? "It has been removed from the machine." : nameOf(file) !== file ? `It was ${file}.` : "";
+      moved.hidden = !moved.textContent;
+    });
+    item.append(title, moved, buttons, code.box);
     $("examples-list").append(item);
     opening.observe(item);
   }
-  $("examples-open").onclick = () => openView("examples");
   return {
     get unsaved() { return unsaved.size > 0; },
     save,
-    async put(exec) { await putExamples(exec, (await Promise.all(first)).filter(Boolean)); },
-    connect(run) {
-      exec = run;
+    put,
+    connect(exec) {
+      connect(exec);
       return save();
     },
     // what the machine has now
     async look() {
       await saving;
-      const { stdout } = await exec("sh", ["-c", `cd; for f in ${[...editors.keys()].join(" ")}; do [ -f $f ] && printf '\\001%s\\n' $f && cat $f; done; true`]);
-      for (const part of stdout.split("\x01").slice(1)) {
-        const at = part.indexOf("\n"), file = part.slice(0, at);
-        if (!unsaved.has(file)) editors.get(file).text = part.slice(at + 1);
-      }
+      for (const [file, text] of await look()) if (!unsaved.has(file)) editors.get(file).text = text;
+    },
+    // opens the tab at one of them
+    show(file) {
+      openView("examples");
+      $(`example-${file}`).scrollIntoView({ block: "start" });
     },
   };
 }
@@ -1053,6 +1029,14 @@ async function main() {
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
   examples = setUpExamples();
+  setUpMenu($("menu"), $("menu-open"), { run, code: examples.show });
+  $("run-hello").onclick = () => run("nextflow run hello.nf");
+  $("list-tasks").onclick = () => run(`curl -s '${tes.endpoint.replace("http://", "")}/v1/tasks?view=MINIMAL' | jq`);
+  onMoved(() => {
+    $("run-hello").disabled = !whereIs("hello.nf");
+    $("run-hello").querySelector(".label").textContent = `Run ${nameOf("hello.nf")}`;
+  });
+  const drsChanged = setUpDrs({ choice: $("drs-servers"), hint: $("drs-hint"), body: $("drs-body"), more: $("drs-more") }, run);
   const openStats = setUpStats($("stats"), () => live.last, () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`);
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
@@ -1089,6 +1073,7 @@ async function main() {
 
   let pty = null;
   let atPrompt = false;
+  let folder = HOME, tail = ""; // the shell's folder, which its prompt has
   const send = (data) => {
     if (data.includes("\r")) setTimeout(busy, 300); // unless the prompt is back by then
     if (ctrl && data.length === 1) {
@@ -1207,6 +1192,9 @@ async function main() {
         if (echoed) return echoed(text);
         if (text.includes("\n")) entered?.();
         const mark = raw.lastIndexOf(PROMPT);
+        tail = (tail + raw).slice(-400);
+        // only ~ is sure: of another folder it has the name alone
+        if (tail.includes(PROMPT)) folder = /➜ ~ $/.test(plain(tail.slice(0, tail.lastIndexOf(PROMPT)))) ? HOME : null;
         if (NEW_LINE.test(raw.slice(mark + 1))) atPrompt = false;
         else if (mark >= 0) {
           atPrompt = true;
@@ -1270,15 +1258,16 @@ async function main() {
   $("terminal").classList.remove("waiting");
   term.options.disableStdin = false;
   term.options.cursorBlink = true;
-  for (const id of ["run-hello", "list-tasks", "stop"]) $(id).disabled = false;
+  $("stop").disabled = false;
   progress(1);
   loading?.stop();
   loading = null;
   if (!pending) toast.timer = setTimeout(hideToast, 300); // once it has filled up
   focusTerminal();
 
-  function type(line) {
+  function type(command) {
     focusTerminal();
+    const { line } = resolve(command, folder);
     if (!atPrompt) {
       queued = line;
       toast(`“${line}” will run when the current command finishes.`, 4);
@@ -1322,8 +1311,6 @@ async function main() {
   await examples.connect(vm.exec.bind(vm));
   runCommand = type;
   if (pending) type(pending);
-  $("run-hello").onclick = () => run("nextflow run hello.nf");
-  $("list-tasks").onclick = () => run(`curl -s '${tes.endpoint.replace("http://", "")}/v1/tasks?view=MINIMAL' | jq`);
   $("stop").onclick = () => {
     pty?.write("\x03"); // Ctrl-C
     focusTerminal();
@@ -1335,6 +1322,12 @@ async function main() {
     if (!res.ok) throw new Error(`${path}: ${res.status}`);
     return res.json();
   });
+  // the examples, over the list too
+  const more = Object.assign(document.createElement("div"), { className: "pill-line" });
+  more.setAttribute("role", "group");
+  more.setAttribute("aria-label", "Examples to run");
+  pills(more, EXAMPLES, (example) => run(example.run.command));
+  $("tasks-list").prepend(more);
   let dashboard = startDashboard();
   const direct = await dashboardReady ? null : setUpDirectDashboard($("dashboard"), vm, tes.endpoint);
   let opened = false;
@@ -1389,10 +1382,18 @@ async function main() {
   poll();
 
   // The DRS side: what drs-lite serves, every 2 seconds.
+  let drsSeen = null;
   const pollDrs = async () => {
     try {
       const res = await vm.fetch("http://localhost:5000/ga4gh/drs/v1/objects");
-      if (res.ok) showDrsObjects((await res.json()).objects ?? []);
+      if (res.ok) {
+        const objects = (await res.json()).objects ?? [], now = drsChanged(objects);
+        if (now) drsSeen = now;
+        for (const badge of [$("drs-count"), $("drs-badge")]) {
+          badge.textContent = objects.length;
+          badge.hidden = false;
+        }
+      }
     } catch {
       // drs-lite is busy; try again on the next tick.
     }
@@ -1429,25 +1430,24 @@ async function main() {
   });
   drawLive();
 
-  // The examples, when they come into view or a command has ended: it may have changed one
-  let read = null, reading = false;
+  // The examples, when a command has ended, which may have changed or moved one, and
+  // while one runs, such as an editor, every 3 seconds if they are looked at
+  let read = null, reading = false, readAt = 0;
   const readExamples = async () => {
-    if (reading || document.hidden || !shown("examples") || read === prompts || root.hasAttribute("data-busy")) return;
+    const running = root.hasAttribute("data-busy");
+    if (reading || document.hidden || (running ? !shown("examples") || performance.now() - readAt < 3000 : read === prompts)) return;
     reading = true;
     try {
       const now = prompts;
       await examples.look();
-      read = now;
+      read = running ? null : now;
+      readAt = performance.now();
     } catch (err) {
       console.debug("examples:", err); // busy; try again on the next tick
     }
     reading = false;
   };
   setInterval(readExamples, 1000);
-  document.addEventListener("viewchange", () => {
-    read = null;
-    readExamples();
-  });
   readExamples();
 
   // The compliance tests, while they are looked at: every second while a command
