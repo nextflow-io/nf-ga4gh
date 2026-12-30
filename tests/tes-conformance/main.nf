@@ -18,6 +18,8 @@
  *               brace group; neither may fail the task
  *   DIRECTORY   creates the directories of its outputs with `mkdir`, which
  *               fails if the server created them before the task ran
+ *   STORE       has a `storeDir`, so its outputs must land there, where
+ *               Nextflow looks for them, and a second run would skip it
  *
  * Every task's TES task ID is recorded as `native_id` in the trace.
  */
@@ -120,6 +122,25 @@ process DIRECTORY {
     """
 }
 
+process STORE {
+    tag 'store'
+    // next to the work directory, so S3-backed servers can write it (as a URI:
+    // an S3 path's string has no s3:// scheme); one per run, so a rerun
+    // doesn't skip the task
+    storeDir "${workflow.workDir.toUriString()}/store/${workflow.runName}"
+
+    output:
+    path 'stored.txt'
+    path 'part.*.txt'
+
+    script:
+    """
+    echo 'stored by TES' > stored.txt
+    echo a > part.1.txt
+    echo b > part.2.txt
+    """
+}
+
 workflow {
     SUCCESS()
     CONSUME(SUCCESS.out).view { "CONSUME: ${it.trim()}" }
@@ -145,4 +166,7 @@ workflow {
         assert dir.list() as List == ['c.txt']
         "DIRECTORY: ${dir.name}"
     }
+    STORE()
+    STORE.out[0].view { "STORE: ${it.text.trim()} in ${it.parent}" }
+    STORE.out[1].view { "STORE: ${it*.name}" }
 }

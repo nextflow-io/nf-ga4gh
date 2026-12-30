@@ -263,6 +263,39 @@ class TesTaskHandlerTest extends Specification {
 
     }
 
+    def 'should send declared outputs to the store dir, and control files to the work dir'() {
+
+        given:
+        def executor = Mock(TesExecutor)
+        def param = Mock(FileOutParam) {
+            getType() >> 'file'
+            isGlob() >> true
+            getFilePatterns(_, _) >> ['result.txt', 'part.*.tsv', '{x,y}.log']
+        }
+        def task = Mock(TaskRun) {
+            getInputFilesMap() >> [:]
+            getOutputsByType(FileOutParam) >> [(param): null]
+            getName() >> 'tes-task'
+            getWorkDir() >> Paths.get('/work/ab/cdef')
+            getTargetDir() >> Paths.get('/store/results')
+            getContainer() >> 'ubuntu'
+            getConfig() >> new TaskConfig()
+        }
+        def handler = new TesTaskHandler(task, executor)
+
+        when:
+        // without the scheme of local paths, which other tests check
+        def outputs = handler.newTesTask().outputs.collectEntries { [(it.path): it.url - 'file://'] }
+
+        then:
+        outputs['/work/.command.out'] == '/work/ab/cdef/.command.out'
+        outputs['/work/.exitcode'] == '/work/ab/cdef/.exitcode'
+        outputs['/work/result.txt'] == '/store/results/result.txt'
+        outputs['/work/part.*.tsv'] == '/store/results'
+        outputs['/work/x.lo[*g]'] == '/store/results'
+        outputs['/work/y.lo[*g]'] == '/store/results'
+    }
+
     def 'should apply tags to TES task'() {
         given:
         def executor = Mock(TesExecutor)
