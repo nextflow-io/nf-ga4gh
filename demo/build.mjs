@@ -290,8 +290,20 @@ free -m | sed -n 2p`);
 
 await host.unmount(); // the page has no host folder
 let t = Date.now();
-const raw = await new Promise((ok, fail) =>
+const snapshot = () => new Promise((ok, fail) =>
   vm.snapshot({ commit: (s) => ok(encodeSnapshot(s)) }).catch(fail));
+// The last command's messages to and from the machine can still be on their way,
+// which refuses a snapshot, and leaves the machine running: try again
+let raw;
+for (let tries = 1; !raw; tries++) {
+  try {
+    raw = await snapshot();
+  } catch (err) {
+    if (tries === 20 || !/ in flight$/.test(err.message)) throw err;
+    console.log(`[snapshot] ${err.message}: trying again`);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
 const zst = zstdCompressSync(raw, { params: { [zc.ZSTD_c_compressionLevel]: 19, [zc.ZSTD_c_nbWorkers]: availableParallelism() } });
 await writeFile(join(out, `${saved}.snap.zst`), zst);
 const mib = (n) => +(n / 2 ** 20).toFixed(1);
