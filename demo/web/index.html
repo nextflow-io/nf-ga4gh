@@ -88,7 +88,7 @@
       <h2 id="stats-title" tabindex="-1" autofocus>Performance and network</h2>
       <div class="stats-buttons">
         <button id="report-ask" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#clipboard-list"/></svg>Report a problem</button>
-        <button id="stats-fresh" type="button" title="Remove the files and settings this site keeps in your browser, and load it again"><svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg>Start fresh</button>
+        <button id="stats-copy" type="button" title="Copy everything in this window, to paste into a message"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg>Copy report</button>
       </div>
       <dl></dl>
       <h3>Requests in the last hour</h3>
@@ -130,6 +130,8 @@
         <div class="actions commands">
           <button id="run-hello" class="primary" type="button" title="Type nextflow run hello.nf">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span class="label">Run hello.nf</span></button>
+          <button id="list-tasks" class="icon-only" type="button" aria-label="List tasks" title="List tasks: ask the server for its tasks over the TES API">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg></button>
           <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
           <button id="menu-open" type="button" aria-label="Commands" aria-expanded="false" aria-controls="menu" title="Examples, commands and the queue">

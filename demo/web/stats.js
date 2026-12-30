@@ -36,8 +36,11 @@ function noteOwn() {
   }
 }
 
-// The stages of the start, from when the visit began: the page may have reloaded once
-const from = stored(VISIT, 0) || performance.timeOrigin;
+// The stages of the start, from when the visit began: the page may have reloaded once.
+// A mark older than the reload it was left for is from a visit that never came back
+// (the browser closed the page, or it ran out of memory), and this visit is its own.
+const marked = Number(stored(VISIT, 0)) || 0;
+const from = performance.timeOrigin - marked < 5 * 60 * 1000 ? marked : performance.timeOrigin;
 localStorage.removeItem(VISIT);
 export const reloading = () => localStorage.setItem(VISIT, String(from));
 const stages = [];
@@ -66,16 +69,22 @@ const sum = (list) => list.reduce((total, { bytes }) => total + (bytes || 0), 0)
 const outcome = ({ status, ms }) => (status === 429 ? "429, refused" : status || (ms === undefined ? "waiting" : "failed"));
 
 const cells = (r) => [new Date(r.at).toLocaleTimeString([], { hour12: false }), r.file, outcome(r), r.bytes ? size(r.bytes) : "", r.ms === undefined ? "" : secs(r.ms)];
+// What the machine is asked for, as soon as the page knows (main.js): a start that
+// fails for memory can then say what it was trying to take.
+let machine = null;
+export const machineIs = (cpus, memoryMiB) => (machine = `${cpus} ${cpus === 1 ? "CPU" : "CPUs"}, ${memoryMiB} MiB`);
+
 // What the page itself takes, where the browser tells (Chrome, on an isolated page).
 // It can take a moment, so the window shows the last answer and asks again. The
-// machine's memory is one shared buffer, which the browser counts once per CPU
-// worker, so the ones of the same size are counted once here.
+// machine's memory is one buffer its CPU workers share, and the browser gives it
+// to each of them in full: the smallest of them is about that buffer and little
+// else, so it is counted once here and taken off the others.
 let memory = null;
 const once = (seen) => {
   const workers = seen.breakdown.filter((part) => part.bytes && part.attribution?.some((a) => /Worker/.test(a.scope ?? "")));
-  const biggest = Math.max(0, ...workers.map((part) => part.bytes));
-  const same = workers.filter((part) => Math.abs(part.bytes - biggest) < biggest * 0.02).length;
-  return seen.bytes - biggest * Math.max(0, same - 1);
+  if (workers.length < 2) return seen.bytes;
+  const shared = Math.min(...workers.map((part) => part.bytes));
+  return seen.bytes - shared * (workers.length - 1);
 };
 async function askMemory() {
   if (!globalThis.crossOriginIsolated || !performance.measureUserAgentSpecificMemory) return;
@@ -101,6 +110,7 @@ async function gather(lastRun) {
       ["Refused by GitHub (429)", refused ? `${refused} in the last hour` : "none in the last hour"],
       ["Kept by this browser", kept?.usage ? `${size(kept.usage)}${kept.quota ? ` of ${size(kept.quota)} this site may use` : ""}` : "unknown"],
       ...(memory ? [["Memory this tab uses", size(memory)]] : []),
+      ...(machine ? [["The machine asks for", machine]] : []),
       ["Processors", `${navigator.hardwareConcurrency ?? "unknown"}${globalThis.crossOriginIsolated ? "" : "; the machine uses one, as the page isn't isolated"}`],
     ],
   };
@@ -115,7 +125,7 @@ export async function statsFor(lastRun) {
 // `lastRun` says what live.js knows of it
 export function setUpStats(dialog, lastRun) {
   noteOwn();
-  const table = dialog.querySelector("tbody"), facts = dialog.querySelector("dl"), fresh = dialog.querySelector("#stats-fresh");
+  const table = dialog.querySelector("tbody"), facts = dialog.querySelector("dl"), copy = dialog.querySelector("#stats-copy");
   let timer;
   const show = async () => {
     const now = await gather(lastRun);
@@ -128,29 +138,39 @@ export function setUpStats(dialog, lastRun) {
     }));
     if (!now.requests.length) table.insertRow().insertCell().textContent = "None in the last hour.";
   };
-  // Everything this site keeps in the browser: its files and its settings, and nothing else
-  let asked = false;
-  const startFresh = async () => {
-    if (!asked) {
-      asked = true;
-      fresh.textContent = "Clear it and reload?";
-      fresh.classList.add("sure");
-      return;
-    }
-    fresh.disabled = true;
-    fresh.textContent = "Clearing\u2026";
-    try {
-      localStorage.clear();
-    } catch { /* not allowed: the rest still goes */ }
-    for (const name of await caches?.keys().catch(() => []) ?? []) await caches.delete(name).catch(() => {});
-    location.reload();
+  // The whole window as text, to paste into a message about a problem
+  const asText = async () => {
+    const now = await gather(lastRun);
+    return [
+      ...now.facts.map(([what, value]) => `${what}: ${value}`),
+      "",
+      "Requests in the last hour",
+      ...(now.requests.length ? now.requests.map((r) => cells(r).filter(Boolean).join("  ")) : ["None in the last hour."]),
+    ].join("\n");
   };
-  fresh.onclick = startFresh;
+  let said;
+  const label = (text) => {
+    copy.lastChild.textContent = text;
+    clearTimeout(said);
+    said = setTimeout(() => (copy.lastChild.textContent = "Copy report"), 2500);
+  };
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(await asText());
+      label("Copied");
+    } catch {
+      // where the browser doesn't allow the clipboard: select it, for the keyboard
+      label("Press Ctrl+C");
+      const area = Object.assign(document.createElement("textarea"), { value: await asText() });
+      area.style.cssText = "position: fixed; top: 0; left: -9999px";
+      dialog.append(area);
+      area.select();
+      area.addEventListener("blur", () => area.remove(), { once: true });
+    }
+  };
   dialog.addEventListener("close", () => {
     clearInterval(timer);
-    asked = false;
-    fresh.textContent = "Start fresh";
-    fresh.classList.remove("sure");
+    label("Copy report");
   });
   dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
   return () => {
