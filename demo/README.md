@@ -139,6 +139,20 @@ checks it, as CI does.
   once the machine has started.
 - The page remembers the theme, the text size, the tab and the panel's width.
 
+## Your own files
+
+The Examples menu offers **Open a folder…** in browsers with the File System Access
+API (Chrome, Edge; not Firefox or Safari yet). The visitor picks a folder, and the page
+mounts it in the machine at `~/<its name>`, so a workflow reads and writes their real
+files: `nextflow run ~/data/main.nf --input ~/data/reads.fq`. The bytes go straight from
+the disk to the machine in that tab, and nothing is uploaded.
+
+`web/folder.js` serves the folder to the machine as an unkernel `Fs` over 9p. The
+handlers run on the page's thread, even though the kernel is in a worker. A file the
+guest writes is held in the page until it closes or syncs it, and then written out in
+one go, because the browser's writable files only reach the disk at close. Closing the
+folder from the menu unmounts it.
+
 ## DRS
 
 `drs-lite` serves each file under `/home/user/drs` as a DRS 1.4 object, at
