@@ -1168,26 +1168,33 @@ async function main() {
   let atPrompt = false;
   let folder = HOME, tail = ""; // the shell's folder, which its prompt has
   let running = null; // the command the page typed, while it runs: for how long it takes
-  // The terminal starts empty, which says nothing about what it is for: under the
-  // first prompt it shows two commands in grey, cleared as soon as anything runs.
-  const HINTS = [
-    ["nextflow run hello.nf", "two tasks, over the GA4GH TES API"],
-    ["curl -s localhost:8000/v1/tasks | jq", "the tasks it made"],
-  ];
-  let hinted = false;
+  // The terminal starts empty, which says nothing about what it is for. Under its
+  // first prompt it shows the block the diagram and the task list show when they
+  // have nothing yet: a line, and the workflows, each one a click away. It goes as
+  // soon as anything runs.
   function hint(on) {
-    if (!term || hinted === on) return;
-    const row = term.buffer.active.cursorY;
-    if (on && (term.cols < 30 || row + HINTS.length + 1 >= term.rows)) return;
-    const wide = term.cols >= 64;
-    const pad = Math.max(...HINTS.map(([command]) => command.length)) + 3;
-    let out = "\x1b7"; // the cursor stays where the prompt is
-    HINTS.forEach(([command, about], i) => {
-      const line = wide ? `  ${command.padEnd(pad)}${about}` : `  ${command}`;
-      out += `\x1b[${i + 2}B\r` + (on ? `\x1b[90m${line}\x1b[0m` : "\x1b[2K") + `\x1b[${i + 2}A\r`;
-    });
-    term.write(out + "\x1b8");
-    hinted = on;
+    const box = $("term-start");
+    if (!on) {
+      box.hidden = true;
+      return;
+    }
+    if (!box.childElementCount) {
+      const says = document.createElement("p"), row = document.createElement("div");
+      says.innerHTML = "<b>Nothing has run yet.</b> Try one, or type a command of your own:";
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", "Workflows to run");
+      box.append(says, row);
+      pills(row, EXAMPLES.filter((e) => e.run.command.startsWith("nextflow run ")), ({ run: { command } }) => {
+        hint(false);
+        run(command);
+      });
+    }
+    box.hidden = false;
+    // under the prompt, wherever the terminal's own text starts and whatever its size
+    const rows = term?.element?.querySelector(".xterm-rows"), under = box.offsetParent;
+    if (!rows || !under) return;
+    const line = rows.firstElementChild?.getBoundingClientRect().height || 18;
+    box.style.top = `${Math.round(rows.getBoundingClientRect().top - under.getBoundingClientRect().top + line * 1.9)}px`;
   }
 
   // A command typed by hand, kept as it is typed: the page knows the commands it sends
@@ -1483,13 +1490,7 @@ async function main() {
     const res = await vm.fetch(tes.endpoint + path);
     if (!res.ok) throw new Error(`${path}: ${res.status}`);
     return res.json();
-  });
-  // the examples, over the list too
-  const more = Object.assign(document.createElement("div"), { className: "pill-line" });
-  more.setAttribute("role", "group");
-  more.setAttribute("aria-label", "Examples to run");
-  pills(more, EXAMPLES, (example) => run(example.run.command));
-  $("tasks-list").prepend(more);
+  }, run);
   let dashboard = startDashboard();
   const direct = await dashboardReady ? null : setUpDirectDashboard($("dashboard"), vm, tes.endpoint);
   let opened = false;

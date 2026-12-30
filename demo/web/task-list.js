@@ -1,6 +1,8 @@
 // The tasks of any TES server, from GET /v1/tasks alone: newest first, and each
 // one opens to show what it ran and printed (its FULL view).
 import { tes } from "./tes.js";
+import { EXAMPLES } from "./examples.js";
+import { pills } from "./example-files.js";
 
 const WAITING = /^(QUEUED|INITIALIZING|RUNNING|PAUSED|CANCELING|UNKNOWN)$/;
 export const busy = (task) => !task.state || WAITING.test(task.state);
@@ -44,11 +46,20 @@ function fill(box, task) {
   box.replaceChildren(...parts);
 }
 
-// `get` fetches a path under tes.endpoint. Returns what shows a list of tasks.
-export function setUpTasks(box, get) {
+const NONE = "<b>No tasks yet.</b> Run a workflow to see them here:";
+
+// `get` fetches a path under tes.endpoint, and `run` runs a command in the terminal.
+// Returns what shows a list of tasks.
+export function setUpTasks(box, get, run) {
   const rows = new Map(); // by the task's ID
-  const list = make("div", "task-list"), none = make("p", "hint", "No tasks yet. Run a workflow, and they show here.");
-  box.replaceChildren(none, list);
+  const list = make("div", "task-list");
+  // nothing has run yet: the same block the diagram shows, with the same workflows
+  const pick = make("div", "pick"), says = make("p"), row = make("div");
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", "Workflows to run");
+  pick.append(says, row);
+  pills(row, EXAMPLES.filter((e) => e.run.command.startsWith("nextflow run ")), ({ run: { command } }) => run(command));
+  box.replaceChildren(pick, list);
   const read = async (row) => {
     try {
       fill(row.body, await get(`/v1/tasks/${encodeURIComponent(row.id)}?view=FULL`));
@@ -58,7 +69,9 @@ export function setUpTasks(box, get) {
     }
   };
   return (tasks) => {
-    none.hidden = tasks.length > 0;
+    const some = tasks.length > 0;
+    pick.classList.toggle("middle", !some);
+    says.innerHTML = some ? "Run another:" : NONE;
     const now = new Set(tasks.map((t) => t.id));
     for (const [id, row] of rows) if (!now.has(id)) { row.el.remove(); rows.delete(id); }
     // by when they were made, where the server says so, else as it lists them
