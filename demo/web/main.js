@@ -671,6 +671,9 @@ function run(command) {
 
 function setUpAbout() {
   const about = $("about");
+  // the card's heading is the plugin's name and a link to it: the link opens the
+  // repository, the rest of the line still folds the diagram away
+  about.querySelector("summary .repo-link")?.addEventListener("click", (e) => e.stopPropagation());
   const open = () => {
     about.showModal();
     drawDiagram();
