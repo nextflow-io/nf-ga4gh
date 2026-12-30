@@ -169,9 +169,9 @@ export const TEXTS = {
   "or Sprocket,": () => "",
   "py-tes, …": () => "",
   "or TESK, Poiesis, …": () => "",
-  "drs-lite": (r) => server(r.host),
-  ":5000": (r) => (r.host === LOCAL ? ":5000" : "public"),
-  "each file in ~/drs is an object": (r, max, text) => (r.host === LOCAL ? text : "outside this tab"),
+  "drs-lite": (r) => server(r.shown),
+  ":5000": (r) => (r.shown === LOCAL ? ":5000" : "public"),
+  "each file in ~/drs is an object": (r, max, text) => (r.shown === LOCAL ? text : "outside this tab"),
   "run main.nf": (r) => (r.file ? `run ${cut(r.file, 16)}` : ""),
   "file('drs://localhost:5000/data/input.txt')": (r) => (r.usesDrs ? `file('drs://${cut(`${r.host}/${r.object}`, 41)}')` : "no drs:// inputs in this run"),
   "asks the server for the object, then for the URL of its file,": (r, max, text) => (r.usesDrs ? text : ""),
@@ -307,8 +307,10 @@ export function setUpLive(box, type, shown, news) {
     const read = event && [1, 2].includes(event.step) ? event.object : task?.inputs.find((f) => f.from)?.from;
     const object = read ?? events.find((e) => e.object && !e.fresh)?.object ?? objects[0]?.id ?? "";
     const o = objects.find((x) => x.id === object);
+    const host = events.find((e) => e.object === object && e.host)?.host ?? LOCAL;
     return {
-      file: run?.script ?? "", usesDrs: usesDrs(), host: events.find((e) => e.object === object && e.host)?.host ?? LOCAL, direct: events.some((e) => e.direct && e.object === object), task, object, size: o?.size ?? 0, sum: o?.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "",
+      shown: event?.step === 7 ? LOCAL : host, // it publishes to the machine's own
+      file: run?.script ?? "", usesDrs: usesDrs(), host, direct: events.some((e) => e.direct && e.object === object), task, object, size: o?.size ?? 0, sum: o?.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "",
       published: (event?.fresh ? event : events.findLast((e) => e.fresh))?.object ?? "",
       input: task?.inputs[0]?.name ?? "", output: task?.outputs[0]?.name ?? "",
       script: (scripts.get(task?.folder) ?? "").split("\n"),
@@ -332,6 +334,7 @@ export function setUpLive(box, type, shown, news) {
     });
     story.over = Boolean(run.end);
     $(".chapters").classList.toggle("many", story.chapters.length > 10);
+    $(".chapters").classList.toggle("crowded", story.chapters.length > 12);
     $(".chapters").classList.toggle("most", story.chapters.length > 18);
     if (another || story.legs.length !== before) tour?.changed(another, story.legs.findIndex((leg) => leg.event.id === playing));
     else tour?.redrawn();
