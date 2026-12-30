@@ -51,19 +51,20 @@
               <div class="chapters"></div>
             </div>
             <button id="diagram-back" class="diagram-back icon-button" type="button" aria-label="Show the whole diagram" title="Show the whole diagram" hidden>
-              <svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg></button>
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#arrows-minimize"/></svg></button>
           </figcaption>
         </figure>
       </details>
 
       <!-- guide.md -->
 
-      <p id="about-versions" class="hint" hidden>
-        <span id="about-runs"></span>
+      <!-- credits.js fills these in -->
+      <h3>Credits <span aria-hidden="true">🤝</span></h3>
+      <p class="hint">This demo is made possible by the following projects and teams:</p>
+      <ul id="about-runs"></ul>
+      <p id="about-versions" class="hint">
         <span id="about-updated"></span>
       </p>
-      <p class="hint"><button id="stats-open" type="button" class="link">Performance and network</button>: how long the start took, and what it downloaded.</p>
-      <p class="hint reopens"><svg class="icon" aria-hidden="true"><use href="icons.svg#info-circle"/></svg> opens this again</p>
     </div>
   </dialog>
   <script>
@@ -75,35 +76,49 @@
     }
   </script>
 
-  <!-- the examples in the machine's home folder, from examples.js -->
-  <dialog id="examples" aria-labelledby="examples-title">
-    <div class="dialog-body">
-      <form method="dialog" class="dialog-close">
-        <button class="icon-button" aria-label="Close" title="Close (Esc)">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
-      </form>
-      <h2 id="examples-title" tabindex="-1" autofocus>Examples</h2>
-      <p class="hint">Each one is a file in the machine's home folder, to run, read and change.</p>
-      <ul id="examples-list"></ul>
-    </div>
-  </dialog>
-
   <!-- how the page is doing: stats.js -->
-  <dialog id="stats" aria-labelledby="stats-title">
+
+  <dialog id="stats" class="bubble" aria-labelledby="stats-title">
+    <svg class="point" viewBox="0 0 14 14" aria-hidden="true"><path class="edge" d="M.5 .5L13.5 13.5V-1"/><path class="face" d="M.5 .5L13.5 13.5V-1H2Z"/></svg>
     <div class="dialog-body">
       <form method="dialog" class="dialog-close">
         <button class="icon-button" aria-label="Close" title="Close (Esc)">
           <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
       </form>
       <h2 id="stats-title" tabindex="-1" autofocus>Performance and network</h2>
+      <div class="stats-buttons">
+        <button id="report-ask" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#clipboard-list"/></svg>Report a problem</button>
+        <button id="stats-fresh" type="button" title="Remove the files and settings this site keeps in your browser, and load it again"><svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg>Start fresh</button>
+      </div>
       <dl></dl>
-      <div class="stats-head"><h3>Requests in the last hour</h3>
-        <button id="stats-copy" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg><span>Copy as text</span></button></div>
+      <h3>Requests in the last hour</h3>
       <p class="hint">GitHub limits how much a network may ask for, so everyone on yours counts, not only this browser. This list stays in the browser.</p>
       <div class="stats-table"><table>
         <thead><tr><th scope="col">Time</th><th scope="col">File</th><th scope="col">Status</th><th scope="col">Size</th><th scope="col">Took</th></tr></thead>
         <tbody></tbody>
       </table></div>
+    </div>
+  </dialog>
+
+  <!-- what to paste into an issue (report.js) -->
+  <dialog id="report" aria-labelledby="report-title">
+    <div class="dialog-body">
+      <form method="dialog" class="dialog-close">
+        <button class="icon-button" aria-label="Close" title="Close (Esc)">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      </form>
+      <h2 id="report-title" tabindex="-1" autofocus>Report a problem</h2>
+      <p>Open an issue on GitHub with this, or copy it to paste there. It has nothing about who you are, but issues are public, so look through it first.</p>
+      <div class="report-box">
+        <pre id="report-text" tabindex="0" aria-label="The report"></pre>
+        <button id="report-corner" class="icon-button" type="button" aria-label="Copy the report" title="Copy"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg></button>
+      </div>
+      <label><input id="report-logs" type="checkbox"> <span>Add the logs of Nextflow and Funnel. <span class="hint">They help if a workflow failed, but can have what you typed.</span></span></label>
+      <div class="report-buttons">
+        <button id="report-copy" class="primary" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg>Copy</button>
+        <a id="report-open" class="icon-button" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg>Open an issue</a>
+        <span id="report-said" role="status"></span>
+      </div>
     </div>
   </dialog>
 
@@ -113,14 +128,14 @@
       <header class="bar">
         <h1>nf-ga4gh <span class="demo">demo</span> <span class="zap" aria-hidden="true">⚡</span></h1>
         <div class="actions commands">
-          <button id="run-hello" class="primary" type="button" disabled title="Type nextflow run hello.nf">
+          <button id="run-hello" class="primary" type="button" title="Type nextflow run hello.nf">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span class="label">Run hello.nf</span></button>
-          <button id="examples-open" type="button" title="Workflows to run, and their code">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#apps"/></svg><span class="label">Examples</span></button>
-          <button id="list-tasks" type="button" disabled title="Ask the server for its tasks over the TES API">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg><span class="label">List TES tasks</span></button>
           <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
+          <button id="menu-open" type="button" aria-label="Commands" aria-expanded="false" aria-controls="menu" title="Examples, commands and the queue">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#playlist"/></svg><span class="label">Commands</span><span id="queue-count" class="count" hidden></span></button>
+          <button class="stats-open phone" type="button" aria-label="Debug: performance and network">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
         </div>
         <span class="sep" aria-hidden="true"></span>
         <div class="actions tools">
@@ -130,14 +145,18 @@
             <svg class="icon" aria-hidden="true"><use href="icons.svg#text-increase"/></svg></button>
           <button id="about-open" class="icon-only" type="button" aria-label="About this demo" title="About this demo">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#info-circle"/></svg></button>
-          <button id="share-open" class="icon-only not-phone" type="button" aria-label="Copy a link to this view" title="Copy a link to this view"><svg class="icon" aria-hidden="true"><use href="icons.svg#share"/></svg></button>
+          <button id="share-open" class="icon-only" type="button" aria-label="Copy a link to this view" title="Copy a link to this view"><svg class="icon" aria-hidden="true"><use href="icons.svg#share"/></svg></button>
           <button id="theme" class="icon-only" type="button" aria-label="Switch to the dark theme" title="Switch to the dark theme">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#moon"/></svg></button>
           <button id="panel" class="icon-only" type="button" aria-controls="tasks" aria-expanded="true"
             aria-label="Hide the dashboard panel" title="Hide the dashboard panel">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#layout-sidebar-right-collapse"/></svg></button>
+          <span id="copied" role="status"></span>
         </div>
       </header>
+
+      <!-- every example, from its button above (menu.js) -->
+      <div id="menu" role="group" aria-label="Examples" hidden></div>
 
       <div id="terminal" class="waiting"></div>
 
@@ -147,6 +166,7 @@
         <div id="error" role="alert" hidden>
           <p id="error-text"></p>
           <button id="try-again" class="primary" type="button" hidden>Try again</button>
+          <button id="report-failure" type="button">Report this</button>
         </div>
       </div>
 
@@ -161,6 +181,16 @@
         <button type="button" data-key="right" aria-label="Right">→</button>
         <button type="button" data-key="done">Done</button>
       </div>
+
+      <!-- while a command runs: that it is still going, and for how long (main.js) -->
+      <div id="busy" aria-hidden="true"><span id="busy-spin">⠋</span> <span id="busy-time"></span></div>
+
+      <!-- what runs in the machine, with links (credits.js) -->
+      <footer id="runs"><p class="credit"></p></footer>
+
+      <!-- how the page is doing (stats.js) -->
+      <button class="stats-open icon-button not-phone" type="button" aria-label="Debug: performance and network" title="Debug: how long the start took, and what the page downloaded">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
 
       <!-- how far the machine has got, and later, short messages -->
       <div id="toast" class="loading opening">
@@ -178,11 +208,11 @@
           <button id="tab-tes" class="pane-tab" type="button" role="tab" aria-selected="true" aria-controls="tes-view">TES tasks</button>
           <button id="tab-drs" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="drs-view">
             DRS objects <span id="drs-count" class="count" hidden></span></button>
-          <button id="tab-live" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="live-view">Diagram</button>
+          <button id="tab-live" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="live-view">
+            Diagram <span id="live-count" class="count" hidden></span></button>
+          <button id="tab-examples" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="examples-view">Examples</button>
         </div>
         <div class="pane-actions">
-          <button id="tasks-as" class="icon-button" type="button" hidden>
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg></button>
           <a id="dashboard-tab" class="icon-button" href="tasks" target="_blank" rel="noopener" hidden
             aria-label="Open the dashboard in a new tab" title="Open the dashboard in a new tab">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg></a>
@@ -192,25 +222,42 @@
         </div>
       </div>
       <div id="tes-view" class="view" role="tabpanel" aria-labelledby="tab-tes">
+        <div id="tasks-as" class="choice" role="group" aria-label="What to show of the TES server">
+          <button type="button" data-as="dashboard" aria-pressed="true">Dashboard</button>
+          <button type="button" data-as="list" aria-pressed="false">Task list</button>
+          <button type="button" data-as="compliance" aria-pressed="false">Compliance</button>
+        </div>
         <div id="dashboard-box">
           <iframe id="dashboard" title="The TES server's dashboard"></iframe>
           <p id="dashboard-wait">The tasks appear here once the machine has started.</p>
         </div>
         <div id="tasks-list" hidden></div>
+        <!-- compliance.js -->
+        <div id="compliance" hidden>
+          <p class="hint">Does this server follow the TES standard? These are GA4GH's own tests, sent to it by the <span data-project="runner">OpenAPI test runner</span>. They check the API, not everything that a server does.</p>
+          <div id="compliance-results"></div>
+        </div>
+        <footer id="tes-credit"><p class="credit"></p></footer>
       </div>
       <div id="drs-view" class="view" role="tabpanel" aria-labelledby="tab-drs" hidden>
-        <p class="hint">
+        <div id="drs-servers" class="choice" role="group" aria-label="DRS server"></div>
+        <p class="hint" id="drs-hint">
           The files under <code>~/drs</code>, which <code>drs-lite</code>, a
           <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
           server, serves at <code>drs://localhost:5000/</code>. <code>drs.nf</code> reads one and publishes
           another. Pick one to fetch it over the DRS API.
         </p>
         <table>
-          <thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">SHA-256</th></tr></thead>
-          <tbody id="drs-body"><tr><td colspan="3">The objects appear here once the machine has started.</td></tr></tbody>
+          <thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">Checksum</th></tr></thead>
+          <tbody id="drs-body"></tbody>
         </table>
+        <button id="drs-more" type="button" hidden>Show more</button>
       </div>
       <div id="live-view" class="view" role="tabpanel" aria-labelledby="tab-live" hidden></div>
+      <!-- the examples in the machine's home folder, from examples.js -->
+      <div id="examples-view" class="view" role="tabpanel" aria-labelledby="tab-examples" hidden>
+        <ul id="examples-list"></ul>
+      </div>
     </aside>
 
     <!-- on phones: one view at a time -->
@@ -224,7 +271,10 @@
         <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg><span>DRS objects</span>
         <span id="drs-badge" class="count" hidden></span></button>
       <button type="button" data-view="live">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#sitemap"/></svg><span>Diagram</span></button>
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#sitemap"/></svg><span>Diagram</span>
+        <span id="live-badge" class="count" hidden></span></button>
+      <button type="button" data-view="examples">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#apps"/></svg><span>Examples</span></button>
     </nav>
   </main>
 

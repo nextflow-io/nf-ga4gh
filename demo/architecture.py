@@ -1,4 +1,4 @@
-# Draws the diagram of drs.nf going through the two GA4GH APIs:
+# Draws the diagram of a workflow going through the two GA4GH APIs:
 #   python3 architecture.py
 # writes architecture.svg, for README.md, and web/diagram.json, from which
 # web/diagram.js draws the same diagram in the page, where selecting a part
@@ -114,7 +114,7 @@ class Figure:
             self.group("nextflow", pad, 27, txt(0, 0, "WORKFLOW", "tag amber"))
         self.group("nextflow", pad, 46 if tag and n else 50 if tag else 27, txt(0, 0, "Nextflow", title))
         if L >= 200:
-            self.group("nextflow", L - pad, (46 if n else 50) if tag else 27, txt(0, 0, "run drs.nf", "small mono", "end"))
+            self.group("nextflow", L - pad, (46 if n else 50) if tag else 27, txt(0, 0, "run main.nf", "small mono", "end"))
         big = v == "nextflow"
         py = Y1 + ((56 if n else 66) if tall else 36)
         ph = ((90 if big else 54) if n else (112 if big else 78)) if tall else h1 - 40
@@ -130,8 +130,8 @@ class Figure:
                 self.group(key, p, 42 if n else 48, txt(0, 0, "in nf-ga4gh", "small"))
             if big:
                 code = {
-                    ("DRS", False): ["file('drs://localhost:5000/inputs/sequences.fa')"],
-                    ("DRS", True): ["drs://localhost:5000/", "  inputs/sequences.fa"],
+                    ("DRS", False): ["file('drs://localhost:5000/data/input.txt')"],
+                    ("DRS", True): ["drs://localhost:5000/", "  data/input.txt"],
                     ("TES", False): ["process.executor = 'tes'", "tes.endpoint = 'http://localhost:8000'"],
                     ("TES", True): ["process.executor = 'tes'", "tes.endpoint =", "  'http://localhost:8000'"],
                 }[api, n]
@@ -171,47 +171,47 @@ class Figure:
         dw, tw = d[2], t[2]
         if small:
             self.group("work", pad if dw > 90 else 8, h3 / 2 + 5, txt(0, 0, "Work directory" if dw >= 150 else "Work dir", "name"))
-            self.group("task", pad if tw > 80 else 7, h3 / 2 + 5, txt(0, 0, "GC_CONTENT", "name mono") if tw >= 120 else txt(0, 0, "Task", "name"))
+            self.group("task", pad if tw > 80 else 7, h3 / 2 + 5, txt(0, 0, "MY_TASK", "name mono") if tw >= 120 else txt(0, 0, "Task", "name"))
         else:
             self.group("work", pad, 27, txt(0, 0, "WORK DIRECTORY" if dw >= 150 else "WORK DIR", "tag amber"))
             self.group("task", pad, 27, txt(0, 0, "TASK", "tag blue"))
-            self.group("task", pad, 46 if n else 50, txt(0, 0, "GC_CONTENT", "name mono"))
+            self.group("task", pad, 46 if n else 50, txt(0, 0, "MY_TASK", "name mono"))
 
         # ---- the details of the parts that have room for them
         if v == "overview" and not n:
             self.group("drs", 18, 74, txt(0, 0, "each file in ~/drs is an object", "small"))
             self.rect("drs-screen", "pill", RX + 12, Y1 + 88, RW - 24, 72, 9)
-            self.group("drs-screen", 14, 21, lines(["inputs/sequences.fa", "results/"], "small mono", 19))
-            self.group("drs-screen", 14, 59, txt(0, 0, "  sequences.gc.tsv", "small mono"), made=7)
+            self.group("drs-screen", 14, 21, lines(["data/input.txt", "results/"], "small mono", 19))
+            self.group("drs-screen", 14, 59, txt(0, 0, "  output.txt", "small mono"), made=7)
             # the APIs are standards: these work in their place
             self.group("tes", 18, 74, txt(0, 0, "or TESK, Poiesis, …", "small"))
             self.group("tes-client", 14, -8, txt(0, 0, "or Sprocket, py-tes, …", "small"))
-            self.group("task", 18, 70, txt(0, 0, "awk … > sequences.gc.tsv", "small mono"))
-            self.group("work", 18, 50, txt(0, 0, "sequences.fa", "small mono") + txt(0, 20, "staged by Nextflow", "small"), made=2)
-            self.group("work", 214, 50, txt(0, 0, "sequences.gc.tsv", "small mono") + txt(0, 20, "written by the task", "small"), made=5)
+            self.group("task", 18, 70, txt(0, 0, "command … > output.txt", "small mono"))
+            self.group("work", 18, 50, txt(0, 0, "input.txt", "small mono") + txt(0, 20, "staged by Nextflow", "small"), made=2)
+            self.group("work", 214, 50, txt(0, 0, "output.txt", "small mono") + txt(0, 20, "written by the task", "small"), made=5)
         if v == "overview" and n:
             self.group("tes", pad, 61, txt(0, 0, "or TESK, Poiesis, …", "small"))
             self.group("tes-client", 8, -24, lines(["or Sprocket,", "py-tes, …"], "small", 14))
-            self.group("task", pad, 68, txt(0, 0, "awk … > sequences.gc.tsv", "code mono muted"))
-            self.group("work", pad, 50, txt(0, 0, "sequences.fa", "code mono") + txt(0, 16, "from Nextflow", "small"), made=2)
-            self.group("work", pad, 90, txt(0, 0, "sequences.gc.tsv", "code mono") + txt(0, 16, "from the task", "small"), made=5)
+            self.group("task", pad, 68, txt(0, 0, "command … > output.txt", "code mono muted"))
+            self.group("work", pad, 50, txt(0, 0, "input.txt", "code mono") + txt(0, 16, "from Nextflow", "small"), made=2)
+            self.group("work", pad, 90, txt(0, 0, "output.txt", "code mono") + txt(0, 16, "from the task", "small"), made=5)
         if v == "drs":
             self.group("drs", pad, 66 if n else 74, txt(0, 0, "what step 1 returns, shortened", "small"))
             self.rect("drs-screen", "pill", RX + inset, Y1 + (78 if n else 88), RW - 2 * inset, h1 - (86 if n else 100), 9)
             self.group("drs-screen", 8 if n else 11, 20 if n else 22, lines([
-                "{", ' "id":', '   "inputs/sequences.fa",', ' "size": 373,', ' "checksums": [{', '   "type": "sha-256", … }],',
+                "{", ' "id":', '   "data/input.txt",', ' "size": 373,', ' "checksums": [{', '   "type": "sha-256", … }],',
                 ' "access_methods": [{', '   "type": "https",', '   "access_id": "https" }]', "}"] if n else [
-                "{", '  "id": "inputs/sequences.fa",', '  "self_uri": "drs://localhost:5000/inputs/sequences.fa",', '  "size": 373,',
+                "{", '  "id": "data/input.txt",', '  "self_uri": "drs://localhost:5000/data/input.txt",', '  "size": 373,',
                 '  "checksums": [{ "type": "sha-256", "checksum": "4d446d…" }],',
                 '  "access_methods": [{ "type": "https", "access_id": "https" }]', "}"], "code mono", 18 if n else 19))
         if v == "tes":
             self.group("tes", pad, 66 if n else 74, txt(0, 0, "what step 3 sends, shortened", "small"))
             self.rect("tes-screen", "pill", RX + inset, Y2 + (78 if n else 86), RW - 2 * inset, 132 if n else 90, 9)
             self.group("tes-screen", 8 if n else 14, 20, lines([
-                '{ "name": "GC_CONTENT (1)",', '  "executors": [{', '    "image": "none", … }],', '  "inputs": [{ "path":',
-                '    "/work/sequences.fa" }, …],', '  "outputs": [ …, { "path":', '  "/work/sequences.gc.tsv" }]}'] if n else [
-                '{ "name": "GC_CONTENT (1)",', '  "executors": [{ "image": "none", "command": ["bash", …] }],',
-                '  "inputs":  [{ "path": "/work/sequences.fa", … }, …],', '  "outputs": [{ "path": "/work/sequences.gc.tsv", … }, …] }'],
+                '{ "name": "MY_TASK (1)",', '  "executors": [{', '    "image": "none", … }],', '  "inputs": [{ "path":',
+                '    "/work/input.txt" }, …],', '  "outputs": [ …, { "path":', '  "/work/output.txt" }]}'] if n else [
+                '{ "name": "MY_TASK (1)",', '  "executors": [{ "image": "none", "command": ["bash", …] }],',
+                '  "inputs":  [{ "path": "/work/input.txt", … }, …],', '  "outputs": [{ "path": "/work/output.txt", … }, …] }'],
                 "code mono", 17))
             if n:
                 self.group("tes", pad, 230, lines(["QUEUED → INITIALIZING", "→ RUNNING → COMPLETE"], "code mono blue", 17))
@@ -225,20 +225,20 @@ class Figure:
         if v == "task":
             if n:
                 self.rect("task-screen", "pill", t[0] + 6, t[1] + 56, t[2] - 12, 54, 9)
-                self.group("task-screen", 8, 21, lines(["awk -v OFS='\\t' '…' sequences.fa \\", "  > sequences.gc.tsv"], "code mono", 18))
+                self.group("task-screen", 8, 21, lines(["command input.txt \\", "  > output.txt"], "code mono", 18))
                 self.group("task", tw - pad, 46, txt(0, 0, "on the machine itself", "small", "end"))
                 self.group("work", 130, 27, txt(0, 0, "as the task sees it, at /work", "small"))
                 step, y0 = 15.5, 45
             else:
                 self.rect("task-screen", "pill", t[0] + 12, t[1] + 62, t[2] - 24, 104, 9)
-                self.group("task-screen", 14, 22, lines(["#!/bin/bash -ue", "awk -v OFS='\\t' '", "  { n += length($0); gc += gsub(…) } …",
-                    "' sequences.fa > sequences.gc.tsv"], "code mono", 20))
+                self.group("task-screen", 14, 22, lines(["#!/bin/bash -ue", "# the script of the process", "command \\",
+                    "  input.txt > output.txt"], "code mono", 20))
                 self.group("task", 18, 189, txt(0, 0, "run by nocontainer, on the machine itself", "small"))
                 self.rect("work-screen", "pill", d[0] + 12, d[1] + 62, d[2] - 24, 136, 9)
                 self.group("work", 18, 50, txt(0, 0, "as the task sees it, at /work", "small"))
                 step, y0 = 23, 86
-            files = [(".command.sh", "the script", 0), (".command.run", "Nextflow's wrapper", 0), ("sequences.fa", "the input, staged", 2),
-                     ("sequences.gc.tsv", "the result", 5), (".exitcode", "0: it worked", 5)]
+            files = [(".command.sh", "the script", 0), (".command.run", "Nextflow's wrapper", 0), ("input.txt", "the input, staged", 2),
+                     ("output.txt", "the result", 5), (".exitcode", "0: it worked", 5)]
             for i, (a, b, made) in enumerate(files):
                 self.group("work", pad if n else 26, y0 + i * step, txt(0, 0, a, "code mono") + txt(126, 0, b, "small"), made=made)
 
@@ -330,7 +330,7 @@ W, H = wide.W, wide.H
 
 head = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="title desc">
   <title id="title">How the demo runs a workflow over the GA4GH TES and DRS APIs</title>
-  <desc id="desc">Nextflow runs drs.nf with the nf-ga4gh plugin. 1: the plugin's DRS client asks drs-lite, a GA4GH DRS server on port 5000, for the object behind a drs:// input. 2: it reads the file from the object's access URL, and Nextflow copies it into the task's work directory. 3: the plugin's TES client posts the task to Funnel, a GA4GH TES server on port 8000. 4: Funnel runs it with nocontainer; it reads sequences.fa from the work directory. 5: it writes its output, sequences.gc.tsv, there too. 6: the plugin asks Funnel for the task until it is done. 7: Nextflow publishes the result to ~/drs/results, a folder that drs-lite serves, so it is a DRS object too. All of it runs in a browser tab, in unkernel.wasm: Alpine Linux on an emulated aarch64 CPU.</desc>
+  <desc id="desc">Nextflow runs a workflow with the nf-ga4gh plugin. 1: the plugin's DRS client asks drs-lite, a GA4GH DRS server on port 5000, for the object behind a drs:// input. 2: it reads the file from the object's access URL, and Nextflow copies it into the task's work directory. 3: the plugin's TES client posts the task to Funnel, a GA4GH TES server on port 8000. 4: Funnel runs it with nocontainer; it reads input.txt from the work directory. 5: it writes its output, output.txt, there too. 6: the plugin asks Funnel for the task until it is done. 7: Nextflow publishes the result to ~/drs/results, a folder that drs-lite serves, so it is a DRS object too. All of it runs in a browser tab, in unkernel.wasm: Alpine Linux on an emulated aarch64 CPU.</desc>
   <style>
     svg {{ --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }}
     @media (prefers-color-scheme: dark) {{ svg {{ --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; }} }}

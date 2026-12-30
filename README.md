@@ -38,6 +38,10 @@ process.executor = 'tes'
 > 
 > For example, if your TES endpoint is located in Azure and uses Azure Blob storage to store the work directory, you still need to provide the necessary Azure credentials for Nextflow to access the Blob storage.
 
+> [!TIP]
+>
+> Declare directory outputs with `type: 'dir'`, for example `path 'results', type: 'dir'`. A TES task has to say before it runs whether each output is a file or a directory, so the plugin sends outputs of the default type (`any`) as files. TES servers that upload outputs to object storage, such as S3, can then fail on outputs that turn out to be directories (see [#11](https://github.com/nextflow-io/nf-ga4gh/issues/11)).
+
 ## Configuration
 
 ```groovy
@@ -115,11 +119,13 @@ tes {
 
 ### Output globs
 
-TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin sends them as they are, and declares one TES output for each alternative of a brace group, for example `*.bam` and `*.bai` for `*.{bam,bai}`. In a wildcard path, it sends an escaped `*`, `?`, `[` or `\` as a bracket expression (`[*]`, `[?]`, `[[]`, `[\\]`), because servers handle backslash escapes differently. Three things can differ from other executors:
+TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin sends them as they are, apart from the first directory (see below), and declares one TES output for each alternative of a brace group, for example `*.bam` and `*.bai` for `*.{bam,bai}`. In a wildcard path, it sends an escaped `*`, `?`, `[` or `\` as a bracket expression (`[*]`, `[?]`, `[[]`, `[\\]`), because servers handle backslash escapes differently. What to know about outputs:
 
 - `**` isn't supported by TES. The plugin sends it unchanged and logs a warning: how many directory levels it matches depends on the server, so files in subdirectories may be missing.
 - Some servers only support part of the wildcards. Funnel v0.12.3 only expands paths that contain `*`, so it takes `[ab].txt` and `a?.txt` for file names, and it doesn't support `[!ab]`. Poiesis takes a path with `[ ]` for a wildcard even without a path prefix, so it doesn't find a file whose name has brackets, for example `a[1].txt`. Funnel v0.11.8 also percent-encodes spaces and other special characters in the names of files that match a wildcard, for example `a%20b.txt`; Funnel v0.12.3 doesn't. TES on Azure only supports `*` and `?`, so the plugin doesn't add the wildcards described below when the work directory is in Azure Blob storage.
 - Servers may fail a task when an output file is missing, but not when a wildcard matches nothing. The plugin therefore declares file names that may be missing, those of `optional` outputs and alternatives such as `x.txt` in `{x,y}.txt`, as wildcards that only match this name, for example `x.tx[*t]`.
+- Servers create the directories of an output before the task runs, up to the first wildcard, so a script that creates them with `mkdir` would fail. The plugin therefore declares an output's first directory, or an output with `type: 'dir'`, as a wildcard that only matches this name, for example `chunk[*s]/*.txt` for `chunks/*.txt`.
+- Funnel creates an empty directory with the name of such a wildcard, for example `chunk[*s]`, which the script sees in its work directory. If an output without `type: 'dir'` also matches this name, such as `path 'chunk*'`, Funnel v0.11.8 returns the empty directory too or fails the task, and Funnel v0.12.3 fails the task, as it does for any directory that such an output matches.
 
 ### Task metrics
 
@@ -155,7 +161,7 @@ funnel server run
 
 ## DRS (Data Repository Service)
 
-`drs://` URIs can be used directly as process inputs or outputs, without any extra configuration:
+`drs://` URIs can be used directly as process inputs, without any extra configuration:
 
 ```groovy
 workflow {
@@ -163,7 +169,9 @@ workflow {
 }
 ```
 
-Under the TES executor, the `drs://` URI is passed straight through to the TES backend as the task input `url` — resolution is left entirely to the TES server. For the local executor (or when Nextflow itself needs to read a DRS object, e.g. staging into a shared work directory), the plugin resolves the URI via the standard two-hop DRS protocol and streams the object over HTTPS.
+The plugin resolves each URI with the DRS API: `GET /ga4gh/drs/v1/objects/{id}`, then, when the chosen access method has an `access_id`, `GET .../access/{access_id}` for its URL. It prefers `https` access methods, then `s3`, `gs` and `ftp`. It reads the object from the URL it gets: over HTTP(S) with any headers the DRS server returns, from `ftp://` and `file://` URLs directly, and from `s3://`, `gs://` or `az://` URLs through Nextflow's own file systems, which need the matching plugin in your config (`nf-amazon`, `nf-google` or `nf-azure`).
+
+As with other remote files, Nextflow copies a `drs://` input into the pipeline's work directory before the task runs (`stage-*` directories), and the task reads that copy. With the TES executor, the TES server therefore receives the copy in the work directory, not the `drs://` URI, and doesn't need to support DRS itself.
 
 ### Configuration
 
@@ -186,7 +194,7 @@ drs {
 
 > [!NOTE]
 >
-> The DRS filesystem is read-only — write operations (`newOutputStream`, `delete`, `copy`, `move`, etc.) are not supported.
+> The DRS filesystem is read-only — write operations (`newOutputStream`, `delete`, `copy`, `move`, etc.) are not supported, so `drs://` URIs can't be used as `publishDir` targets or process outputs.
 
 ## Resources
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 728 496" width="728" height="496" role="img" aria-labelledby="title desc">
   <title id="title">How the demo runs a workflow over the GA4GH TES and DRS APIs</title>
-  <desc id="desc">Nextflow runs drs.nf with the nf-ga4gh plugin. 1: the plugin's DRS client asks drs-lite, a GA4GH DRS server on port 5000, for the object behind a drs:// input. 2: it reads the file from the object's access URL, and Nextflow copies it into the task's work directory. 3: the plugin's TES client posts the task to Funnel, a GA4GH TES server on port 8000. 4: Funnel runs it with nocontainer; it reads sequences.fa from the work directory. 5: it writes its output, sequences.gc.tsv, there too. 6: the plugin asks Funnel for the task until it is done. 7: Nextflow publishes the result to ~/drs/results, a folder that drs-lite serves, so it is a DRS object too. All of it runs in a browser tab, in unkernel.wasm: Alpine Linux on an emulated aarch64 CPU.</desc>
+  <desc id="desc">Nextflow runs a workflow with the nf-ga4gh plugin. 1: the plugin's DRS client asks drs-lite, a GA4GH DRS server on port 5000, for the object behind a drs:// input. 2: it reads the file from the object's access URL, and Nextflow copies it into the task's work directory. 3: the plugin's TES client posts the task to Funnel, a GA4GH TES server on port 8000. 4: Funnel runs it with nocontainer; it reads input.txt from the work directory. 5: it writes its output, output.txt, there too. 6: the plugin asks Funnel for the task until it is done. 7: Nextflow publishes the result to ~/drs/results, a folder that drs-lite serves, so it is a DRS object too. All of it runs in a browser tab, in unkernel.wasm: Alpine Linux on an emulated aarch64 CPU.</desc>
   <style>
     svg { --card: #ffffff; --stroke: #e2e8f0; --text: #0f172a; --muted: #64748b; --pill: #f8fafc; --pillstroke: #e2e8f0; --line: #94a3b8; --mod1: #ecfdf5; --mod2: #f0fdfa; --modstroke: #a7f3d0; --green: #16a34a; --amber: #d97706; --blue: #2563eb; --dot: #0d9488; --shadow: 0.07; }
     @media (prefers-color-scheme: dark) { svg { --card: #161b22; --stroke: #30363d; --text: #e6edf3; --muted: #9198a1; --pill: #0d1117; --pillstroke: #30363d; --line: #6e7681; --mod1: #0f2a24; --mod2: #102a2a; --modstroke: #1f6f5c; --green: #3fb950; --amber: #f0b429; --blue: #79c0ff; --dot: #5eead4; --shadow: 0; } }
@@ -61,7 +61,7 @@
   <rect class="pill" x="496" y="144" width="192" height="72" rx="9"/>
   <g transform="translate(46 83)"><text class="tag amber" x="0" y="0" xml:space="preserve">WORKFLOW</text></g>
   <g transform="translate(46 106)"><text class="title" x="0" y="0" xml:space="preserve">Nextflow</text></g>
-  <g transform="translate(226 106)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">run drs.nf</text></g>
+  <g transform="translate(226 106)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">run main.nf</text></g>
   <g transform="translate(54 148)"><text class="name" x="0" y="0" xml:space="preserve">DRS client</text></g>
   <g transform="translate(218 148)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">nf-ga4gh</text></g>
   <g transform="translate(54 170)"><text class="sub" x="0" y="0" xml:space="preserve">turns drs:// inputs</text><text class="sub" x="0" y="18" xml:space="preserve">into files</text></g>
@@ -76,15 +76,15 @@
   <g transform="translate(682 290)"><text class="small mono" x="0" y="0" text-anchor="end" xml:space="preserve">:8000</text></g>
   <g transform="translate(46 409)"><text class="tag amber" x="0" y="0" xml:space="preserve">WORK DIRECTORY</text></g>
   <g transform="translate(502 409)"><text class="tag blue" x="0" y="0" xml:space="preserve">TASK</text></g>
-  <g transform="translate(502 432)"><text class="name mono" x="0" y="0" xml:space="preserve">GC_CONTENT</text></g>
+  <g transform="translate(502 432)"><text class="name mono" x="0" y="0" xml:space="preserve">MY_TASK</text></g>
   <g transform="translate(502 130)"><text class="small" x="0" y="0" xml:space="preserve">each file in ~/drs is an object</text></g>
-  <g transform="translate(510 165)"><text class="small mono" x="0" y="0" xml:space="preserve">inputs/sequences.fa</text><text class="small mono" x="0" y="19" xml:space="preserve">results/</text></g>
-  <g transform="translate(510 203)"><text class="small mono" x="0" y="0" xml:space="preserve">  sequences.gc.tsv</text></g>
+  <g transform="translate(510 165)"><text class="small mono" x="0" y="0" xml:space="preserve">data/input.txt</text><text class="small mono" x="0" y="19" xml:space="preserve">results/</text></g>
+  <g transform="translate(510 203)"><text class="small mono" x="0" y="0" xml:space="preserve">  output.txt</text></g>
   <g transform="translate(502 314)"><text class="small" x="0" y="0" xml:space="preserve">or TESK, Poiesis, …</text></g>
   <g transform="translate(54 232)"><text class="small" x="0" y="0" xml:space="preserve">or Sprocket, py-tes, …</text></g>
-  <g transform="translate(502 452)"><text class="small mono" x="0" y="0" xml:space="preserve">awk … &gt; sequences.gc.tsv</text></g>
-  <g transform="translate(46 432)"><text class="small mono" x="0" y="0" xml:space="preserve">sequences.fa</text><text class="small" x="0" y="20" xml:space="preserve">staged by Nextflow</text></g>
-  <g transform="translate(242 432)"><text class="small mono" x="0" y="0" xml:space="preserve">sequences.gc.tsv</text><text class="small" x="0" y="20" xml:space="preserve">written by the task</text></g>
+  <g transform="translate(502 452)"><text class="small mono" x="0" y="0" xml:space="preserve">command … &gt; output.txt</text></g>
+  <g transform="translate(46 432)"><text class="small mono" x="0" y="0" xml:space="preserve">input.txt</text><text class="small" x="0" y="20" xml:space="preserve">staged by Nextflow</text></g>
+  <g transform="translate(242 432)"><text class="small mono" x="0" y="0" xml:space="preserve">output.txt</text><text class="small" x="0" y="20" xml:space="preserve">written by the task</text></g>
   <g transform="translate(264 135)"><circle class="green" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">1</text></g>
   <g transform="translate(278 139)"><text class="small mono" x="0" y="0" xml:space="preserve">GET /ga4gh/drs/v1/objects/…</text></g>
   <g transform="translate(264 167)"><circle class="green" r="8"/><text class="num" x="0" y="3.8" text-anchor="middle" xml:space="preserve">2</text></g>

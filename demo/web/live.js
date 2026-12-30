@@ -2,11 +2,13 @@
 // what the machine says of it. Nextflow's log has the DRS objects it asked for and the tasks it
 // sent; the TES server has the tasks' states, times and files; drs-lite has what was
 // published. What happened is played in order, slowly enough to follow, on the
-// guide's diagram (diagram.js), with this run's names in place of those of drs.nf.
+// guide's diagram (diagram.js), with this run's names in place of the guide's.
 import { showDiagram } from "./diagram.js";
 import { name } from "./tour.js";
 import { tes } from "./tes.js";
 import { EXAMPLES } from "./examples.js";
+import { pills } from "./example-files.js";
+import { LOCAL, serverName } from "./drs.js";
 
 const NEXTFLOW = {
   started: /Launcher - \$> (.*)/,
@@ -25,6 +27,7 @@ const NEXTFLOW = {
 const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
 const base = (path) => path.split("/").pop();
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
+const server = (host) => serverName(host) ?? cut(host, 16);
 const FAILED = /ERROR|CANCEL|PREEMPT/;
 
 export const RUNS = 10; // to choose from: Nextflow keeps this many logs in a folder
@@ -78,23 +81,24 @@ export function whatHappened(lines, allTasks, objects, running = false) {
   const events = [{ id: "start", at: start.at, step: 0, text: "Nextflow starts" }];
   const add = (id, at, step, text, more = {}) => events.push({ id, at, step, text, ...more });
   const object = (uri) => uri.replace(/^drs:\/\/[^/]*\//, "");
+  const host = (uri) => uri.split("/")[2];
   for (const { kind, at, found } of lines) {
     if (kind === "copied" || kind === "kept") run.origins[found[2]] = object(found[1]);
     if (kind === "kept") add(`kept ${found[1]}`, at, 0, `Already has ${object(found[1])} from an earlier run`, { object: object(found[1]) });
     if (kind === "copied") {
       const asked = lines.find((l) => l.kind === "asked" && l.found[1] === found[1] && l.at >= at);
       if (!asked) continue;
-      add(`ask ${found[1]}`, asked.at, 1, `The DRS client asks drs-lite for ${object(found[1])}`, { object: object(found[1]) });
+      add(`ask ${found[1]}`, asked.at, 1, `The DRS client asks ${server(host(found[1]))} for ${object(found[1])}`, { object: object(found[1]), host: host(found[1]) });
       // the log doesn't say when the file has arrived: it is before a task that reads it is sent
       const reader = allTasks.find((t) => t.inputs?.some((f) => f.url === found[2]));
       const sent = reader && lines.find((l) => l.kind === "sent" && l.found[1] === reader.id);
-      if (sent) add(`get ${found[1]}`, Math.min(asked.at + 50, sent.at - 1), 2, `drs-lite sends the file, ${base(found[2])}`, { object: object(found[1]) });
+      if (sent) add(`get ${found[1]}`, Math.min(asked.at + 50, sent.at - 1), 2, `${server(host(found[1]))} sends the file, ${base(found[2])}`, { object: object(found[1]), host: host(found[1]) });
     }
     if (kind === "opened" && !events.some((e) => e.id === `ask ${found[1]}`)) {
-      const about = { object: object(found[1]), direct: true };
+      const about = { object: object(found[1]), host: host(found[1]), direct: true };
       const sent = lines.find((l) => l.kind === "sent" && l.at >= at);
-      add(`ask ${found[1]}`, at, 1, `The DRS client asks drs-lite for ${about.object}`, about);
-      add(`get ${found[1]}`, Math.min(at + 50, sent ? sent.at - 1 : Infinity), 2, `drs-lite sends ${base(about.object)}, which Nextflow reads itself`, about);
+      add(`ask ${found[1]}`, at, 1, `The DRS client asks ${server(about.host)} for ${about.object}`, about);
+      add(`get ${found[1]}`, Math.min(at + 50, sent ? sent.at - 1 : Infinity), 2, `${server(about.host)} sends ${base(about.object)}, which Nextflow reads itself`, about);
     }
     if (kind === "reused") add(`reuse ${found[1]}`, at, 0, `${found[2]} is reused from an earlier run`);
     if (kind !== "sent") continue;
@@ -142,10 +146,10 @@ const title = (file) => (file === ".command.out" ? "its output" : file);
 
 const CLIENTS = { drs: ["drs-client", "drs"], tes: ["tes-client", "tes"] };
 const LEGS = {
-  1: (e) => ({ color: "green", icon: "search", label: `${base(e.object)}?`, between: CLIENTS.drs, say: `The ${G("DRS client")} asks ${G("drs-lite")} for ${G(e.object)}.` }),
+  1: (e) => ({ color: "green", icon: "search", label: `${base(e.object)}?`, between: CLIENTS.drs, say: `The ${G("DRS client")} asks ${G(server(e.host))} for ${G(cut(e.object, 28))}.` }),
   2: (e) => ({ color: "green", icon: "file-text", label: base(e.object), between: CLIENTS.drs, ...(e.direct
-    ? { say: `${G("drs-lite")} sends the file, which Nextflow reads itself.` }
-    : { also: ["work", "files"], say: `${G("drs-lite")} sends the file, and Nextflow stages it for the task.` }) }),
+    ? { say: `${G(server(e.host))} sends the file, which Nextflow reads itself.` }
+    : { also: ["work", "files"], say: `${G(server(e.host))} sends the file, and Nextflow stages it for the task.` }) }),
   3: (e, t) => ({ color: "blue", icon: "clipboard-list", label: t.name, between: CLIENTS.tes, say: `The ${B("TES client")} posts ${B(t.name)} to ${B(tes.name)}.` }),
   4: (e, t) => ({ color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], say: `${B(tes.name)} runs ${B(t.name)}${t.inputs.length ? `, which reads ${esc(cut(t.inputs[0].name, 28))}` : ""}.` }),
   5: (e, t) => ({ color: "blue", icon: "file-plus", label: "write", between: ["task", "work"], say: `${B(t.name)} writes ${esc(cut(title(t.outputs[0].name), 28))} to the ${A("work directory")}.` }),
@@ -155,7 +159,7 @@ const LEGS = {
 };
 const CHAPTER = ["", "Ask", "Get", "Submit", "Run", "Write", "Check", "Publish"];
 
-// What the diagram's texts about drs.nf say of another run: `r` has the run, and the
+// What the names in the guide's diagram are in a run: `r` has the run, and the
 // task, files and object of the step. site.mjs checks that none is left out.
 const json = (s) => JSON.stringify(s).slice(1, -1);
 const line = (r, i, max) => start(r.script[i] ?? "", max);
@@ -165,43 +169,46 @@ export const TEXTS = {
   "or Sprocket,": () => "",
   "py-tes, …": () => "",
   "or TESK, Poiesis, …": () => "",
-  "run drs.nf": (r) => (r.file ? `run ${cut(r.file, 16)}` : ""),
-  "file('drs://localhost:5000/inputs/sequences.fa')": (r) => (r.usesDrs ? `file('drs://localhost:5000/${cut(r.object, 26)}')` : "no drs:// inputs in this run"),
+  "drs-lite": (r) => server(r.shown),
+  ":5000": (r) => (r.shown === LOCAL ? ":5000" : "public"),
+  "each file in ~/drs is an object": (r, max, text) => (r.shown === LOCAL ? text : "outside this tab"),
+  "run main.nf": (r) => (r.file ? `run ${cut(r.file, 16)}` : ""),
+  "file('drs://localhost:5000/data/input.txt')": (r) => (r.usesDrs ? `file('drs://${cut(`${r.host}/${r.object}`, 41)}')` : "no drs:// inputs in this run"),
   "asks the server for the object, then for the URL of its file,": (r, max, text) => (r.usesDrs ? text : ""),
   "which Nextflow stages for the task": (r, max, text) => (r.usesDrs ? (r.direct ? "which Nextflow reads itself" : text) : ""),
   "becomes a file for the task": (r, max, text) => (r.usesDrs ? (r.direct ? "is read by Nextflow itself" : text) : ""),
-  "drs://localhost:5000/": (r) => (r.usesDrs ? "drs://localhost:5000/" : "no drs:// inputs in this run"),
-  "  inputs/sequences.fa": (r) => (r.usesDrs ? `  ${cut(r.object, 28)}` : ""),
-  "inputs/sequences.fa": (r) => cut(r.object, 24),
+  "drs://localhost:5000/": (r) => (r.usesDrs ? `drs://${cut(r.host, 26)}/` : "no drs:// inputs in this run"),
+  "  data/input.txt": (r) => (r.usesDrs ? `  ${cut(r.object, 28)}` : ""),
+  "data/input.txt": (r) => cut(r.object, 24),
   "results/": (r) => (r.published ? `${cut(r.published.replace(/\/?[^/]*$/, ""), 22)}/` : ""),
-  "  sequences.gc.tsv": (r) => (r.published ? `  ${cut(base(r.published), 22)}` : ""),
-  "GC_CONTENT": (r) => cut(r.task ? short(r.task.name) : "none yet", 17),
-  "awk … > sequences.gc.tsv": (r) => line(r, 0, 25),
-  "sequences.fa": (r, max) => cut(r.input, max),
+  "  output.txt": (r) => (r.published ? `  ${cut(base(r.published), 22)}` : ""),
+  "MY_TASK": (r) => cut(r.task ? short(r.task.name) : "none yet", 17),
+  "command … > output.txt": (r) => line(r, 0, 25),
+  "input.txt": (r, max) => cut(r.input, max),
   "staged by Nextflow": (r) => (r.input ? more(r.task.inputs, "staged by Nextflow") : ""),
   "from Nextflow": (r) => (r.input ? more(r.task.inputs, "from Nextflow") : ""),
   "the input, staged": (r) => (r.input ? more(r.task.inputs, "the input, staged") : ""),
-  "sequences.gc.tsv": (r, max) => cut(r.output, max),
+  "output.txt": (r, max) => cut(r.output, max),
   "written by the task": (r) => (r.output ? more(r.task.outputs, "written by the task") : ""),
   "from the task": (r) => (r.output ? more(r.task.outputs, "from the task") : ""),
   "the result": (r) => (r.output ? more(r.task.outputs, r.output === ".command.out" ? "what it printed" : "the result") : ""),
   "0: it worked": (r) => (r.task?.exit === undefined ? "" : `${r.task.exit}: it ${r.task.exit ? "failed" : "worked"}`),
-  '  "id": "inputs/sequences.fa",': (r) => `  "id": "${json(cut(r.object, 34))}",`,
-  '   "inputs/sequences.fa",': (r) => `   "${json(cut(r.object, 24))}",`,
-  '  "self_uri": "drs://localhost:5000/inputs/sequences.fa",': (r) => `  "self_uri": "drs://localhost:5000/${json(cut(r.object, 24))}",`,
-  '  "size": 373,': (r) => `  "size": ${r.size},`,
-  ' "size": 373,': (r) => ` "size": ${r.size},`,
+  '  "id": "data/input.txt",': (r) => `  "id": "${json(cut(r.object, 34))}",`,
+  '   "data/input.txt",': (r) => `   "${json(cut(r.object, 24))}",`,
+  '  "self_uri": "drs://localhost:5000/data/input.txt",': (r) => `  "self_uri": "drs://${json(cut(`${r.host}/${r.object}`, 39))}",`,
+  '  "size": 373,': (r) => `  "size": ${r.size || "…"},`,
+  ' "size": 373,': (r) => ` "size": ${r.size || "…"},`,
   '  "checksums": [{ "type": "sha-256", "checksum": "4d446d…" }],': (r) => `  "checksums": [{ "type": "sha-256", "checksum": "${r.sum.slice(0, 6)}…" }],`,
-  '{ "name": "GC_CONTENT (1)",': (r) => (r.task ? `{ "name": "${json(cut(r.task.name, 22))}",` : "{"),
-  '  "inputs":  [{ "path": "/work/sequences.fa", … }, …],': (r) => `  "inputs":  [{ "path": "/work/${json(cut(r.input || ".command.sh", 24))}", … }, …],`,
-  '  "outputs": [{ "path": "/work/sequences.gc.tsv", … }, …] }': (r) => `  "outputs": [{ "path": "/work/${json(cut(r.output || ".command.out", 24))}", … }, …] }`,
-  '    "/work/sequences.fa" }, …],': (r) => `    "/work/${json(cut(r.input || ".command.sh", 16))}" }, …],`,
-  '  "/work/sequences.gc.tsv" }]}': (r) => `  "/work/${json(cut(r.output || ".command.out", 17))}" }]}`,
-  "awk -v OFS='\\t' '": (r) => line(r, 0, 40),
-  "  { n += length($0); gc += gsub(…) } …": (r) => line(r, 1, 40),
-  "' sequences.fa > sequences.gc.tsv": (r) => (r.script.length > 3 ? "…" : line(r, 2, 40)),
-  "awk -v OFS='\\t' '…' sequences.fa \\": (r) => line(r, 0, 50),
-  "  > sequences.gc.tsv": (r) => (r.script.length > 2 ? "…" : line(r, 1, 50)),
+  '{ "name": "MY_TASK (1)",': (r) => (r.task ? `{ "name": "${json(cut(r.task.name, 22))}",` : "{"),
+  '  "inputs":  [{ "path": "/work/input.txt", … }, …],': (r) => `  "inputs":  [{ "path": "/work/${json(cut(r.input || ".command.sh", 24))}", … }, …],`,
+  '  "outputs": [{ "path": "/work/output.txt", … }, …] }': (r) => `  "outputs": [{ "path": "/work/${json(cut(r.output || ".command.out", 24))}", … }, …] }`,
+  '    "/work/input.txt" }, …],': (r) => `    "/work/${json(cut(r.input || ".command.sh", 16))}" }, …],`,
+  '  "/work/output.txt" }]}': (r) => `  "/work/${json(cut(r.output || ".command.out", 17))}" }]}`,
+  "# the script of the process": (r) => line(r, 0, 40),
+  "command \\": (r) => line(r, 1, 40),
+  "  input.txt > output.txt": (r) => (r.script.length > 3 ? "…" : line(r, 2, 40)),
+  "command input.txt \\": (r) => line(r, 0, 50),
+  "  > output.txt": (r) => (r.script.length > 2 ? "…" : line(r, 1, 50)),
 };
 const more = (files, text) => (files.length > 1 ? `and ${files.length - 1} more` : text);
 const unescape = (s) => s.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
@@ -213,8 +220,9 @@ const UNUSED = new Set(["drs-client", "drs"]);
 // Draws in `box`; until a workflow has been run, there is only a choice of them.
 // `type` runs a command in the terminal. The page calls update() with what it
 // polls, and a way to run a command
-// in the machine out of sight. `shown` says whether it can be seen.
-export function setUpLive(box, type, shown) {
+// in the machine out of sight. `shown` says whether it can be seen, and `news` is told
+// how many runs haven't been, and whether one is under way.
+export function setUpLive(box, type, shown, news) {
   box.innerHTML = `
     <div class="flow-head" hidden><code></code><select aria-label="Run to show" title="Run to show" hidden></select><span class="flow-state" role="status"></span>
       <span class="flow-save" hidden><button class="icon-button" type="button" aria-expanded="false" aria-label="Save this diagram" title="Save this diagram"><svg class="icon" aria-hidden="true"><use href="icons.svg#download"/></svg></button>
@@ -229,27 +237,22 @@ export function setUpLive(box, type, shown) {
           <div class="chapters"></div>
         </div>
         <button class="diagram-back icon-button" type="button" aria-label="Show the whole diagram" title="Show the whole diagram" hidden>
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg></button>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#arrows-minimize"/></svg></button>
       </figcaption>
     </figure>
     <ol class="flow-events"></ol>
     <div class="flow-pick"><p>${PICK}</p><div role="group" aria-label="Workflows to run"></div></div>`;
   const $ = (selector) => box.querySelector(selector);
-  for (const { file, about, run: { command } } of EXAMPLES.filter((e) => e.run.command.startsWith("nextflow run "))) {
-    const pill = document.createElement("button");
-    pill.type = "button";
-    pill.title = about;
-    pill.innerHTML = `<svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg>${file}`;
-    pill.onclick = () => {
-      starting(command);
-      type(command);
-    };
-    $(".flow-pick div").append(pill);
-  }
+  // those that aren't Nextflow's have no log to draw
+  pills($(".flow-pick div"), EXAMPLES.filter((e) => e.run.command.startsWith("nextflow run ")), ({ run: { command } }) => {
+    starting(command);
+    type(command);
+  });
   let run = null, events = [], objects = []; // the run that is shown
   let runs = [];          // the last ones, newest first: { run, events, objects, log: the time its log starts with }
   let earlier = false;    // one was picked that isn't the last: it stays until another starts
   let tour = null, drawing = false, again = false; // again: it has been played to its end
+  let looked = 0;         // when the last run that was looked at started
   let waiting = "";       // a run that a button has started, until Nextflow's log has it
   const scripts = new Map(); // of each task's folder
 
@@ -298,8 +301,10 @@ export function setUpLive(box, type, shown) {
     const read = event && [1, 2].includes(event.step) ? event.object : task?.inputs.find((f) => f.from)?.from;
     const object = read ?? events.find((e) => e.object && !e.fresh)?.object ?? objects[0]?.id ?? "";
     const o = objects.find((x) => x.id === object);
+    const host = events.find((e) => e.object === object && e.host)?.host ?? LOCAL;
     return {
-      file: run?.script ?? "", usesDrs: usesDrs(), direct: events.some((e) => e.direct && e.object === object), task, object, size: o?.size ?? 0, sum: o?.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "",
+      shown: event?.step === 7 ? LOCAL : host, // it publishes to the machine's own
+      file: run?.script ?? "", usesDrs: usesDrs(), host, direct: events.some((e) => e.direct && e.object === object), task, object, size: o?.size ?? 0, sum: o?.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "",
       published: (event?.fresh ? event : events.findLast((e) => e.fresh))?.object ?? "",
       input: task?.inputs[0]?.name ?? "", output: task?.outputs[0]?.name ?? "",
       script: (scripts.get(task?.folder) ?? "").split("\n"),
@@ -323,6 +328,7 @@ export function setUpLive(box, type, shown) {
     });
     story.over = Boolean(run.end);
     $(".chapters").classList.toggle("many", story.chapters.length > 10);
+    $(".chapters").classList.toggle("crowded", story.chapters.length > 12);
     $(".chapters").classList.toggle("most", story.chapters.length > 18);
     if (another || story.legs.length !== before) tour?.changed(another, story.legs.findIndex((leg) => leg.event.id === playing));
     else tour?.redrawn();
@@ -408,14 +414,20 @@ export function setUpLive(box, type, shown) {
     return /^[\w.~*/-]+$/.test(s) ? s : quote(p);
   };
   function lookAt(e) {
-    if (e.step === 1 || e.step === 7) return `curl -s localhost:5000/ga4gh/drs/v1/objects/${/^[\w./-]+$/.test(e.object) ? e.object : quote(encodeURI(e.object))} | jq`;
+    if (e.step === 1 || e.step === 7) return `curl -s ${e.host ?? LOCAL}/ga4gh/drs/v1/objects/${/^[\w./-]+$/.test(e.object) ? e.object : quote(encodeURI(e.object))} | jq`;
     const task = taskOf(e.task);
     if (e.step === 3 && task.folder) return `cat ${path(`${task.folder}/.command.sh`)}`;
     if (e.step === 5) return `head ${path(task.outputs[0].url)}`;
   }
 
+  function tell() {
+    if (shown() && runs.length) looked = runs[0].run.start;
+    news(runs.filter((r) => r.run.start > looked).length, runs.length > 0 && !runs[0].run.end);
+  }
+
   // the diagram, the first time that it is looked at
   async function open() {
+    tell();
     if (drawing || !shown() || !(waiting || run)) return;
     drawing = true;
     try {
@@ -437,6 +449,11 @@ export function setUpLive(box, type, shown) {
 
   let reading = false;
   return {
+    // for web/stats.js: the last run that has ended, as [its command, how many ms it took]
+    get last() {
+      const done = runs.find((r) => r.run.end)?.run;
+      return done && [done.command.replace(/^nextflow run /, ""), done.end - done.start];
+    },
     get over() { return !runs.length || Boolean(runs[0].run.end); },
     open,
     starting,

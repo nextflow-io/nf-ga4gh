@@ -31,6 +31,7 @@ async function main() {
   // The names have a hash of what is in the files: a browser that has kept some
   // of them from an older machine can't mix them with this one's.
   const hash = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 10);
+  Object.assign(info, await clients());
   info.commit = commit() ?? info.commit; // the page's, which can be newer than the machine
   info.disk = await writeDisk(site, out, hash);
   Object.assign(info, await writeSnapshot(site, join(out, "demo.snap.zst"), "demo.snap", hash));
@@ -46,6 +47,16 @@ async function main() {
   await writeFile(join(site, "demo.json"), JSON.stringify(info, null, 2) + "\n");
   await bundle(site);
   console.log(`site in ${site}`);
+}
+
+// The versions of the other TES clients in the machine, from where they are pinned
+async function clients() {
+  const pinned = async (file, version) => {
+    const found = version.exec(await readFile(join(here, file), "utf8"));
+    if (!found) throw new Error(`no version in ${file}: update clients() in site.mjs`);
+    return found[1];
+  };
+  return { sprocket: await pinned("fetch-assets.sh", /sprocket:v([0-9.]+)/), pyTes: await pinned("compliance/requirements.txt", /^py-tes==([0-9.]+)/m) };
 }
 
 // A saved machine, in parts. Returns what the page needs to know of them.
@@ -128,7 +139,7 @@ export async function assemble(site) {
   // the worker that unpacks the machine: one file, as it can't import (startUnzstd in web/main.js)
   await writeFile(join(site, "unpack.js"), (await Promise.all([join(mods, "fzstd/esm/index.mjs"), join(here, "web/unzstd.js")].map((file) => readFile(file, "utf8")))).join("\n"));
   await rm(join(site, "unzstd.js"));
-  // the examples' code, for the Examples menu: the same files as in the machine
+  // the examples' code, for the Examples menu: the page puts them in the machine too
   await cp(join(here, "examples"), join(site, "examples"), { recursive: true });
   for (const file of ["hello.nf", "drs.nf"]) await cp(join(here, file), join(site, "examples", file));
   await writeFile(join(site, "index.html"), await withGuide(join(here, "web")));
@@ -192,7 +203,7 @@ async function checkTexts() {
   const { TEXTS, textsOf } = await import("./web/live.js");
   const { wide, narrow } = JSON.parse(await readFile(join(here, "web/diagram.json"), "utf8"));
   const left = [...wide.items, ...narrow.items].flatMap((item) => textsOf(item.svg ?? ""))
-    .filter((text) => /sequences|GC_CONTENT|drs\.nf|awk|gsub|373/.test(text) && !TEXTS[text]);
+    .filter((text) => /input\.txt|output\.txt|MY_TASK|main\.nf|^command |the process$|373/.test(text) && !TEXTS[text]);
   if (left.length) throw new Error(`web/live.js has no text for: ${left.join(" | ")}`);
 }
 
@@ -239,8 +250,8 @@ async function patchUnkernel(site) {
 async function writeIcons(site) {
   const tabler = join(mods, "@tabler/icons");
   const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
-    "external-link", "download", "player-play", "player-stop", "file-code", "list-details", "layout-dashboard", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "sitemap",
-    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "message-report", "apps", "copy", "check", "share", "brand-python", "settings", "activity"];
+    "external-link", "download", "player-play", "player-stop", "list-details", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "arrows-minimize", "sitemap",
+    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "bulb", "apps", "copy", "check", "folder", "share", "brand-python", "settings", "bug", "menu-2", "server", "cpu", "terminal-2", "playlist", "grip-vertical"];
   const inner = async (name) => (await readFile(join(tabler, "icons/outline", `${name}.svg`), "utf8"))
     .replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, "").replace(/<\/svg>\s*$/, "").trim();
   // on each symbol: an icon drawn through <use> doesn't inherit from the sprite's root

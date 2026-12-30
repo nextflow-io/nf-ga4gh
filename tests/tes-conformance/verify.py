@@ -78,6 +78,7 @@ def main():
                       ("COMPLETED", 0, "COMPLETE")],
         "brace":     [("COMPLETED", 0, "COMPLETE")],
         "optional":  [("COMPLETED", 0, "COMPLETE")],
+        "directory": [("COMPLETED", 0, "COMPLETE")],
         # outputs written to its storeDir; Nextflow fails it if they aren't there
         "store":     [("COMPLETED", 0, "COMPLETE")],
     }

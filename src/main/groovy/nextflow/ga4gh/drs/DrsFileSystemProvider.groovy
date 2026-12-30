@@ -20,8 +20,11 @@ import groovy.transform.CompileStatic
 import groovy.util.logging.Slf4j
 import nextflow.Global
 import nextflow.Session
+import nextflow.file.FileHelper
 
 import java.nio.ByteBuffer
+import java.nio.channels.Channels
+import java.nio.channels.ReadableByteChannel
 import java.nio.channels.SeekableByteChannel
 import java.nio.file.AccessDeniedException
 import java.nio.file.AccessMode
@@ -30,6 +33,7 @@ import java.nio.file.DirectoryStream
 import java.nio.file.FileStore
 import java.nio.file.FileSystem
 import java.nio.file.FileSystemNotFoundException
+import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.OpenOption
 import java.nio.file.Path
@@ -43,18 +47,15 @@ import java.nio.file.spi.FileSystemProvider
 /**
  * Read-only JSR-203 {@link FileSystemProvider} for the {@code drs://} scheme.
  *
- * <h3>TES pass-through</h3>
- * When a {@link DrsPath} is used as a task input under the TES executor,
- * {@link DrsPath#toUri()} returns the original {@code drs://} URI, which is
- * placed verbatim into {@code TesInput.url}. Resolution to a concrete download
- * URL therefore never happens on the Nextflow side; the TES backend is
- * responsible for fetching the object.
- *
- * <h3>Local execution</h3>
- * When Nextflow itself needs to read a DRS object (e.g. local executor, or
- * staging to a shared work directory), {@link #newByteChannel} resolves the
- * {@code drs://} URI via {@link DrsClient} and streams the bytes from the
- * returned HTTPS URL.
+ * <h3>Reading objects</h3>
+ * When Nextflow reads a DRS object, {@link #newByteChannel} and
+ * {@link #newInputStream} resolve the {@code drs://} URI via {@link DrsClient}
+ * and stream the bytes from the access URL it returns (see
+ * {@link #openAccessUrl}). That includes staging a {@code drs://} task input
+ * into a work directory on another file system: Nextflow copies foreign
+ * files into the work directory before the task runs, so with a local work
+ * directory the TES server receives a local copy rather than the
+ * {@code drs://} URI.
  *
  * <h3>Authentication</h3>
  * A Bearer token may be configured via {@code drs.accessToken} in
@@ -141,25 +142,18 @@ class DrsFileSystemProvider extends FileSystemProvider {
         final accessUrl = newDrsClient().resolve(drsUri)
         log.debug "[DRS] Resolved to: ${accessUrl.url}"
 
-        final conn = new URL(accessUrl.url).openConnection() as HttpURLConnection
-        accessUrl.headers.each { k, v -> conn.setRequestProperty(k, v) }
-        conn.connect()
-
-        final stream = new BufferedInputStream(conn.inputStream)
+        final stream = openAccessUrl(accessUrl)
+        final ReadableByteChannel channel = Channels.newChannel(stream)
 
         return new SeekableByteChannel() {
             private long _position = 0
 
             @Override
             int read(ByteBuffer buffer) throws IOException {
-                int len = 0
-                int data
-                while (buffer.hasRemaining() && (data = stream.read()) != -1) {
-                    buffer.put((byte) data)
-                    len++
-                }
-                _position += len
-                return len ?: -1
+                final len = channel.read(buffer)
+                if (len > 0)
+                    _position += len
+                return len
             }
 
             @Override int write(ByteBuffer src) { throw new UnsupportedOperationException('Write not supported') }
@@ -169,7 +163,7 @@ class DrsFileSystemProvider extends FileSystemProvider {
             @Override long size() { 8192L }
             @Override SeekableByteChannel truncate(long size) { throw new UnsupportedOperationException('Truncate not supported') }
             @Override boolean isOpen() { true }
-            @Override void close() { stream.close(); conn.disconnect() }
+            @Override void close() { channel.close() }
         }
     }
 
@@ -180,10 +174,53 @@ class DrsFileSystemProvider extends FileSystemProvider {
         log.debug "[DRS] Opening input stream for: $drsUri"
 
         final accessUrl = newDrsClient().resolve(drsUri)
-        final conn = new URL(accessUrl.url).openConnection() as HttpURLConnection
-        accessUrl.headers.each { k, v -> conn.setRequestProperty(k, v) }
-        conn.connect()
-        return conn.inputStream
+        return openAccessUrl(accessUrl)
+    }
+
+    /**
+     * Open the bytes behind a resolved access URL: over HTTP(S) with the
+     * headers the DRS server gave, through the JDK for {@code ftp://} and
+     * {@code file://}, and through Nextflow's file systems for anything else,
+     * such as {@code s3://}, {@code gs://} or {@code az://}, which needs the
+     * matching plugin (nf-amazon, nf-google, nf-azure).
+     */
+    protected InputStream openAccessUrl(DrsClient.AccessUrl access) throws IOException {
+        final URI uri
+        try {
+            uri = new URI(access.url)
+        }
+        catch (URISyntaxException e) {
+            throw new IOException("DRS server returned an invalid access URL: ${redact(access.url)}", e)
+        }
+        final scheme = uri.scheme?.toLowerCase()
+        if (scheme == 'http' || scheme == 'https') {
+            final conn = uri.toURL().openConnection() as HttpURLConnection
+            access.headers.each { k, v -> conn.setRequestProperty(k, v) }
+            final status = conn.responseCode
+            if (status < 200 || status >= 300) {
+                final body = conn.errorStream?.text?.take(500) ?: '(no body)'
+                conn.disconnect()
+                throw new IOException("DRS download from '${redact(access.url)}' failed with HTTP ${status}: ${body}")
+            }
+            return conn.inputStream
+        }
+        if (scheme == 'ftp' || scheme == 'file')
+            return uri.toURL().openStream()
+        final Path target
+        try {
+            target = FileHelper.asPath(access.url)
+        }
+        catch (Exception e) {
+            throw new IOException("Can't read DRS access URL '${redact(access.url)}': Nextflow has no file system for `${scheme}://` -- " +
+                "add the plugin for it to your config, e.g. nf-amazon for s3://, nf-google for gs://, nf-azure for az://", e)
+        }
+        return Files.newInputStream(target)
+    }
+
+    /** An access URL for messages: presigned URLs carry credentials in their query. */
+    protected static String redact(String url) {
+        final q = url == null ? -1 : url.indexOf('?')
+        return q >= 0 ? url.substring(0, q) + '?...' : url
     }
 
     // -------------------------------------------------------------------------

@@ -1,17 +1,27 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
+import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
-import { EXAMPLES } from "./examples.js";
+import { EXAMPLES, HOME, aboutTime, remember, takesFor } from "./examples.js";
+import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
+import { setUpDrs } from "./drs.js";
+import { setUpQueue } from "./queue.js";
+import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
+import { setUpMenu } from "./menu.js";
+import { askForFolder, canOpenFolder, folderFs, placeFor } from "./folder.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
 import { copyLink, linked, unlink } from "./share.js";
-import { highlight } from "./code.js";
+import { COMPLIANCE, setUpCompliance } from "./compliance.js";
+import { credits, line, link, named, projects } from "./credits.js";
+import { editor } from "./editor.js";
 import { text as fileText } from "./files.js";
 import { startLoading } from "./loading.js";
-import { mark, noteRequest, reloading, setUpStats } from "./stats.js";
+import { setUpDirectDashboard } from "./dashboard.js";
+import { mark, noteRequest, noteStart, reloading, setUpStats, statsFor } from "./stats.js";
 import { steady } from "./steady.js";
-import { onTheMove, setUpSheet } from "./sheet.js";
-import { checkSupport, createKernel, decodeSnapshot } from "./unkernel/web.mjs";
+import { setUpSheet } from "./sheet.js";
+import { checkSupport, createKernel, decodeSnapshot, loadKernelModule } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
 import { WebLinksAddon } from "./xterm/addon-web-links.mjs";
@@ -71,7 +81,6 @@ function failed(text) {
   $("animation").hidden = true;
   $("toast").hidden = true;
   $("about").close(); // these would be over the message
-  $("examples").close();
   $("stats").close();
   $("error-text").textContent = text;
   $("error").hidden = false;
@@ -81,8 +90,8 @@ function animate() {
   loading = startLoading($("animation"), covered);
 }
 
-// Whether the guide or the examples are over the page.
-const covered = () => ["about", "examples", "stats"].some((id) => $(id).open && !onTheMove.has($(id)));
+// Whether the guide or its numbers are over the page.
+const covered = () => $("about").open;
 
 // Something is being asked for again: until the machine is there the page says so where
 // it says the rest, and after that only if the server wants fewer requests.
@@ -188,13 +197,31 @@ async function openKept(parts, kernel) {
 async function getKernel({ kernel }, kept) {
   const wasm = { headers: { "content-type": "application/wasm" } };
   const had = kernel && await kept?.match(kernel).catch(() => null);
-  if (had) return had;
+  if (had) return had.arrayBuffer();
   const bytes = await get(kernel ?? "unkernel/unkernel.wasm", (res) => res.arrayBuffer());
   if (kernel) kept?.put(kernel, new Response(bytes, wasm)).catch(() => {}); // a copy
-  return new Response(bytes, wasm);
+  return bytes;
 }
 
-async function download(parts, { compressedBytes }, kept) {
+// Compiles it. Firefox gives all of a site's tabs one limit for compiled code, and
+// that of a closed tab, or of the page before a reload, can count until it is cleaned
+// up. So this waits, and tries again.
+async function compileKernel(info, kept) {
+  const bytes = new Uint8Array(await getKernel(info, kept));
+  for (const wait of [2000, 5000, 0]) {
+    try {
+      return await loadKernelModule(bytes, { smp: info.cpus > 1 });
+    } catch (err) {
+      if (!wait || !outOfMemory(err)) throw err;
+      console.warn(`${err.message}: trying again in ${wait / 1000} s`);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+const outOfMemory = (err) => err.stage === "memory" || /out of memory|allocat/i.test(err.message);
+
+// `ready` settles when the workers may start, and the machine take its memory
+async function download(parts, { compressedBytes }, kept, ready) {
   const decompressed = [];
   const workers = await startUnzstd(Math.min(4, navigator.hardwareConcurrency || 1));
   let got = 0;
@@ -254,7 +281,7 @@ async function download(parts, { compressedBytes }, kept) {
     }, { headers: { range: `bytes=${from}-${to - 1}` } }); // so that steady() can go on where it was cut
   };
   // Each worker decompresses one part at a time, in the order they arrive.
-  const queues = workers.map(() => Promise.resolve());
+  const queues = workers.map(() => ready);
   let turn = 0;
   const unzstd = (part, bytes) => {
     const i = turn++ % workers.length;
@@ -292,9 +319,10 @@ async function download(parts, { compressedBytes }, kept) {
   return snapshotFrom(decompressed);
 }
 
-// The machine was saved with a network device, so a restore needs one. This
-// one points at a Wisp proxy that is never there: the demo has no network.
-const offline = { kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/" } };
+// The machine was saved with a network device, so a restore needs one. This one has no
+// proxy to the internet behind it -- the Wisp server it names is never there -- so the
+// machine reaches the hosts in `hostRoutes()`, which the page asks for, and nothing else.
+const network = (viaWorker) => ({ kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/", routes: hostRoutes(viaWorker) } });
 
 // The light and dark toggle: the page's colours, and the terminal's to match.
 // It shows a sun on the dark theme (click for light) and a moon on the light.
@@ -400,11 +428,11 @@ function setUpPanel() {
 
 // The terminal's text size: 15 px to start with (14 on phones), 8 to 28 with the buttons
 // (or ?font=N in a link, see share.js); the page remembers it.
-// The panel's views: the TES tasks, the DRS objects drs-lite serves, and the
-// diagram of the last run.
-const TABS = ["tes", "drs", "live"];
+// The panel's views: the TES tasks, the DRS objects drs-lite serves, the
+// diagram of the last run, and the examples.
+const TABS = ["tes", "drs", "live", "examples"];
 function setUpPanelTabs() {
-  const tabs = [$("tab-tes"), $("tab-drs"), $("tab-live")];
+  const tabs = TABS.map((view) => $(`tab-${view}`));
   const select = (tab, focus = false, keep = true) => {
     for (const t of tabs) {
       const on = t === tab;
@@ -419,6 +447,7 @@ function setUpPanelTabs() {
     }
     document.dispatchEvent(new Event("viewchange"));
     if (focus) tab.focus();
+    tab.scrollIntoView({ block: "nearest", inline: "nearest" }); // in a narrow panel
   };
   for (const t of tabs) {
     t.onclick = () => select(t);
@@ -450,6 +479,12 @@ function setUpViews() {
   showView(share || "terminal", false);
 }
 let showView;
+
+// Shows one of the panel's views, with the panel if it is hidden
+function openView(view) {
+  if (root.dataset.panel === "hidden") $("panel").click();
+  showView(view);
+}
 
 // Whether one of the panel's views is on the screen.
 const shown = (view) => $("tasks").dataset.view === view &&
@@ -570,45 +605,6 @@ async function askToTryAgain(what) {
   status("Getting ready…");
 }
 
-const human = (n) => n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 2 ** 20).toFixed(1)} MiB`;
-let drsSeen = null; // the object ids last shown; null before the first look
-
-function showDrsObjects(objects) {
-  const body = $("drs-body");
-  const now = objects.map((o) => `${o.id}:${o.checksums?.[0]?.checksum}`);
-  if (drsSeen && now.join() === drsSeen.join()) return; // nothing changed
-  body.replaceChildren();
-  if (!objects.length) {
-    const cell = body.insertRow().insertCell();
-    cell.colSpan = 3;
-    cell.textContent = "No objects: ~/drs is empty.";
-  }
-  objects.forEach((o, i) => {
-    const row = body.insertRow();
-    if (drsSeen && !drsSeen.includes(now[i])) {
-      row.className = "fresh";
-      row.onanimationend = () => row.classList.remove("fresh"); // once, not on every return to the tab
-    }
-    const link = document.createElement("button");
-    link.type = "button";
-    link.className = "object";
-    link.textContent = o.id;
-    link.title = `${o.self_uri}: fetch it over the DRS API`;
-    link.onclick = () => run(`curl -s localhost:5000/ga4gh/drs/v1/objects/${o.id} | jq`);
-    row.insertCell().append(link);
-    row.insertCell().textContent = human(o.size);
-    const sum = o.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "";
-    const cell = row.insertCell();
-    cell.textContent = sum.slice(0, 12);
-    cell.title = sum;
-  });
-  for (const badge of [$("drs-count"), $("drs-badge")]) {
-    badge.textContent = objects.length;
-    badge.hidden = false;
-  }
-  drsSeen = now;
-}
-
 const FONT = { default: phone.matches ? 14 : 15, min: 8, max: 28 };
 
 function fontSize() {
@@ -648,11 +644,25 @@ function setUpFontSize(fit) {
 let runCommand = null; // set once the terminal takes commands
 let pending = null;
 const isRun = (command) => command.startsWith("nextflow run ");
+const queue = setUpQueue({ badge: $("queue-count"), opener: $("menu-open") });
+let proxied = false; // whether sw.js answers for the kernel's workers (workerIsAnswered)
+let compliance; // setUpCompliance()
+let examples; // setUpExamples()
 
 function run(command) {
+  // some browsers in apps have no service worker, which these need (sw.js)
+  const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
+  const { gone } = resolve(command);
+  if (gone) return toast(`${gone} has been removed from the machine. The Examples tab can put it back.`);
+  if (needs && !proxied) return toast(`${needs} is not supported by this browser. ${WHY[needs]} It runs in Chrome and Edge.`, 6);
   // on phones, a workflow that is run from the Diagram tab is followed there
-  if (root.dataset.view !== "live" || !isRun(command)) showView("terminal");
-  if (runCommand) runCommand(command);
+  if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
+    openView("tes");
+    showTasksAs("compliance");
+    compliance.asked();
+  } else if (root.dataset.view !== "live" || !isRun(command)) showView("terminal");
+  if (runCommand && examples.unsaved) examples.save().then(() => runCommand(command));
+  else if (runCommand) runCommand(command);
   else {
     pending = command;
     status();
@@ -667,7 +677,6 @@ function setUpAbout() {
   };
   about.addEventListener("close", () => loading && !$("toast").hidden && showToast(true)); // it was under the guide
   $("about-open").onclick = open;
-  setUpSheet(about);
   about.addEventListener("close", focusTerminal);
   // the dialog element is only its backdrop and frame: its content is in .dialog-body
   about.addEventListener("click", (e) => {
@@ -685,8 +694,7 @@ function setUpAbout() {
       // after the listener above, which gives the terminal the focus
       about.addEventListener("close", () => $(`tab-${view}`).focus(), { once: true });
       about.close();
-      if (root.dataset.panel === "hidden") $("panel").click();
-      showView(view);
+      openView(view);
     });
   }
   let drawn = false;
@@ -711,64 +719,48 @@ function setUpAbout() {
   return () => (shown ? drawDiagram() : open());
 }
 
-// A button that opens and closes an example's code, and the code, which is
-// fetched the first time.
-function codeOf(file) {
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.innerHTML = '<svg class="icon" aria-hidden="true"><use href="icons.svg#file-code"/></svg><span>Show the code</span>';
-  const box = document.createElement("div");
-  Object.assign(box, { className: "code", id: `code-${file}`, hidden: true });
-  box.innerHTML = `<pre tabindex="0" aria-label="The code of ${file}"><code>Loading…</code></pre>
-    <button class="icon-button" type="button" aria-label="Copy the code" title="Copy the code" hidden><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg></button>`;
-  toggle.setAttribute("aria-controls", box.id);
-  toggle.ariaExpanded = "false";
-  const code = box.querySelector("code"), copy = box.querySelector("button"), icon = copy.querySelector("use");
-  let text;
-  toggle.onclick = async () => {
-    box.hidden = !box.hidden;
-    toggle.ariaExpanded = String(!box.hidden);
-    toggle.lastChild.textContent = box.hidden ? "Show the code" : "Hide the code";
-    if (box.hidden || text) return;
-    try {
-      text = await fileText(`examples/${file}`);
-      code.innerHTML = highlight(text.trimEnd(), file);
-      copy.hidden = !navigator.clipboard;
-    } catch {
-      code.textContent = "The code could not be loaded. Close this and open it to try again.";
-    }
-  };
-  copy.onclick = async () => {
-    await navigator.clipboard.writeText(text);
-    icon.setAttribute("href", "icons.svg#check");
-    copy.title = copy.ariaLabel = "Copied";
-    setTimeout(() => {
-      icon.setAttribute("href", "icons.svg#copy");
-      copy.title = copy.ariaLabel = "Copy the code";
-    }, 1500);
-  };
-  return [toggle, box];
-}
-
-// The Examples menu. Like the guide's, its commands wait for the machine if they must.
+// The Examples tab. Like the guide's, its commands wait for the machine if they must.
+// The code can be edited: a change is saved in the machine as it is made, and before a
+// command runs. What is changed in the terminal shows here.
 function setUpExamples() {
-  const examples = $("examples");
-  setUpSheet(examples);
-  const button = (icon, label, command, className = "") => {
+  const button = (icon, label, command, about, className = "") => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = className;
-    b.title = `Type ${command}`;
+    b.title = `${about} Types ${command}`;
     b.innerHTML = `<svg class="icon" aria-hidden="true"><use href="icons.svg#${icon}"/></svg>`;
     b.append(label);
     b.onclick = () => {
-      examples.close();
       run(command);
+      focusTerminal();
     };
     return b;
   };
+  const editors = new Map(), unsaved = new Set();
+  let saving = Promise.resolve(), soon;
+  const save = () => (saving = saving.then(async () => {
+    clearTimeout(soon);
+    for (const file of connected() ? [...unsaved] : []) {
+      unsaved.delete(file);
+      try {
+        await write(file, editors.get(file).text);
+      } catch (err) {
+        console.error(err);
+        unsaved.add(file);
+        toast(`Your change to ${file} could not be saved in the machine.`);
+      }
+    }
+  }));
+  // each one's code opens as it comes into view
+  const opening = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add("open");
+      opening.unobserve(target);
+    }
+  }, { rootMargin: "0px 0px -10%", threshold: 0.05 });
   let last;
-  for (const { file, about, group, client, run: first, then } of EXAMPLES) {
+  for (const { file, about, group, client, project, run: main, then } of EXAMPLES) {
     if (group !== last) {
       last = group;
       const heading = document.createElement("li");
@@ -778,38 +770,71 @@ function setUpExamples() {
       $("examples-list").append(heading);
     }
     const item = document.createElement("li");
-    const title = document.createElement("h4");
-    title.textContent = file;
-    if (client) title.append(Object.assign(document.createElement("span"), { className: "client", textContent: client }));
+    item.className = "example";
+    const title = document.createElement("h4"), path = document.createElement("span");
+    title.append(path);
+    if (client) {
+      const whose = Object.assign(document.createElement("span"), { className: "client", textContent: client });
+      if (project) whose.dataset.project = project; // showVersions makes it a link
+      title.append(whose);
+    }
     title.id = `example-${file}`;
-    const text = document.createElement("p");
-    text.className = "hint";
-    text.textContent = about;
+    const moved = Object.assign(document.createElement("p"), { className: "hint moved" });
     const buttons = document.createElement("div");
     buttons.className = "example-buttons";
     buttons.setAttribute("role", "group");
     buttons.setAttribute("aria-labelledby", title.id);
-    const [toggle, code] = codeOf(file);
-    buttons.append(button("player-play", "Run", first.command, "primary"), toggle);
-    item.append(title, text, buttons, code);
-    if (then) {
-      const next = document.createElement("p");
-      next.className = "hint example-then";
-      next.append("Then: ", button("refresh", then.label, then.command), ` ${then.about}.`);
-      item.append(next);
-    }
+    const runs = [button("player-play", "Run", main.command, about, "primary")];
+    if (then) runs.push(button("refresh", then.label, then.command, then.about));
+    const code = editor(file, () => {
+      unsaved.add(file);
+      clearTimeout(soon);
+      soon = setTimeout(save, 500);
+    });
+    editors.set(file, code);
+    const back = Object.assign(document.createElement("button"), { type: "button", textContent: "Put it back" });
+    back.onclick = () => {
+      unsaved.add(file);
+      save();
+    };
+    buttons.append(...runs, back, code.tools);
+    firstText(file).then(code.first, (err) => {
+      console.error(err);
+      if (!code.ready) code.failed();
+    });
+    onMoved(() => {
+      const at = whereIs(file);
+      path.textContent = shortPath(at ?? `${HOME}/${file}`);
+      path.title = at ?? "";
+      item.classList.toggle("gone", !at);
+      for (const b of runs) b.hidden = !at;
+      back.hidden = Boolean(at);
+      moved.textContent = !at ? "It has been removed from the machine." : nameOf(file) !== file ? `It was ${file}.` : "";
+      moved.hidden = !moved.textContent;
+    });
+    item.append(title, moved, buttons, code.box);
     $("examples-list").append(item);
+    opening.observe(item);
   }
-  const open = () => examples.showModal();
-  $("examples-open").onclick = open;
-  $("more-examples").onclick = () => {
-    $("about").close();
-    open();
+  return {
+    get unsaved() { return unsaved.size > 0; },
+    save,
+    put,
+    connect(exec) {
+      connect(exec);
+      return save();
+    },
+    // what the machine has now
+    async look() {
+      await saving;
+      for (const [file, text] of await look()) if (!unsaved.has(file)) editors.get(file).text = text;
+    },
+    // opens the tab at one of them
+    show(file) {
+      openView("examples");
+      $(`example-${file}`).scrollIntoView({ block: "start" });
+    },
   };
-  examples.addEventListener("close", focusTerminal);
-  examples.addEventListener("click", (e) => {
-    if (e.target === examples) examples.close();
-  });
 }
 
 function toast(text, seconds = 6) {
@@ -830,11 +855,33 @@ function toast(text, seconds = 6) {
 // The TES server's own web dashboard in a frame, if it has one (Funnel does), through
 // sw.js: the worker passes the dashboard's requests here, and this page fetches them
 // from the server in the VM. The worker starts while the machine downloads; the frame
-// opens once the machine is running (startDashboard). The list of tasks (task-list.js) is
-// for every server, and where there are no service workers (Firefox in a private
-// window, for one). A button switches between the two; the page remembers which.
+// opens once the machine is running (startDashboard). Without a service worker, as in the
+// browsers inside some apps, dashboard.js does it. The list of tasks (task-list.js) is for
+// every server.
 let machineStarted;
 const machine = new Promise((resolve) => (machineStarted = resolve));
+
+// Whether sw.js answers for a worker made the way unkernel makes the kernel's: from a
+// blob: URL. Chromium hands such a worker its page's service worker; Firefox does not,
+// and the machine's requests then leave the page, where the hosts that need sw.js answer
+// 404. Asked once, before the machine starts.
+async function workerIsAnswered() {
+  if (!navigator.serviceWorker?.controller) return false;
+  const url = new URL("answers", location.href).href;
+  const code = `fetch(${JSON.stringify(url)}).then((r) => r.text()).then((t) => postMessage(t), () => postMessage(""));`;
+  const blob = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+  const worker = new Worker(blob);
+  try {
+    return await new Promise((done) => {
+      const timer = setTimeout(() => done(false), 5_000);
+      worker.onmessage = (e) => { clearTimeout(timer); done(e.data === "yes"); };
+      worker.onerror = () => { clearTimeout(timer); done(false); };
+    });
+  } finally {
+    worker.terminate();
+    URL.revokeObjectURL(blob);
+  }
+}
 
 // The service worker (sw.js): cross-origin isolation where the host doesn't
 // send the headers for it, and the dashboard's requests. Resolves to whether
@@ -922,31 +969,32 @@ async function setUpDashboard(worker) {
   return true;
 }
 
-// Returns the dashboard's frame, or null where there is only the list.
-const TASKS_AS = ["list", "dashboard"];
-async function startDashboard(ready) {
-  const has = (await ready) && tes.dashboard, button = $("tasks-as");
-  const show = (list) => {
-    $("dashboard-box").hidden = list;
-    $("tasks-list").hidden = !list;
-    $("dashboard-tab").hidden = button.hidden = !has;
-    if (list) delete root.dataset.dashboard;
-    else root.dataset.dashboard = "";
-    setIcon(button, list ? "layout-dashboard" : "list-details");
-    setLabel(button, list ? `Show ${tes.name}'s dashboard` : "Show the tasks as a list");
-    document.dispatchEvent(new Event("viewchange"));
-  };
-  show(!has || (linked("tasks", TASKS_AS) ?? localStorage.getItem("tasksAs")) === "list");
-  // phones have no row of buttons over the panel: there it is in the view's corner
-  const place = () => (phone.matches ? $("tes-view").append(button) : $("dashboard-tab").before(button));
-  phone.addEventListener("change", place);
-  place();
-  button.onclick = () => {
-    const list = $("tasks-list").hidden;
-    localStorage.setItem("tasksAs", list ? "list" : "dashboard");
+// What the TES tasks tab shows: the server's dashboard, the list, or the compliance
+// tests (compliance.js). The page remembers which of the first two.
+const TASKS_AS = ["dashboard", "list", "compliance"];
+const rememberedAs = () => (localStorage.getItem("tasksAs") === "list" ? "list" : "dashboard");
+function showTasksAs(as) {
+  const at = { dashboard: "dashboard-box", list: "tasks-list", compliance: "compliance" };
+  for (const button of $("tasks-as").children) button.setAttribute("aria-pressed", String(button.dataset.as === as));
+  for (const [name, id] of Object.entries(at)) $(id).hidden = name !== as;
+  $("tes-credit").hidden = as === "compliance"; // it is of the test runner
+  root.dataset.tasksAs = as;
+  document.dispatchEvent(new Event("viewchange"));
+}
+function setUpTasksAs() {
+  for (const button of $("tasks-as").children) button.onclick = () => {
+    const { as } = button.dataset;
+    if (as !== "compliance") localStorage.setItem("tasksAs", as);
     unlink("tasks");
-    show(list);
+    showTasksAs(as);
   };
+  showTasksAs(linked("tasks", TASKS_AS) ?? rememberedAs());
+}
+
+// Returns the dashboard's frame, or null where there is only the list.
+function startDashboard(has = Boolean(tes.dashboard)) {
+  $("tasks-as").querySelector("[data-as=dashboard]").hidden = !has;
+  if (!has && root.dataset.tasksAs === "dashboard") showTasksAs("list");
   return has ? $("dashboard") : null;
 }
 
@@ -956,7 +1004,7 @@ function setup() {
   const width = root.style.getPropertyValue("--panel") && !phone.matches ? Math.round(100 * $("tasks").getBoundingClientRect().width / innerWidth) : null;
   return {
     tab: set($("tasks").dataset.view, TABS[0]),
-    tasks: tes.dashboard && (linked("tasks", TASKS_AS) ?? localStorage.getItem("tasksAs")) === "list" ? "list" : null,
+    tasks: root.dataset.tasksAs === "compliance" ? "compliance" : tes.dashboard && root.dataset.tasksAs === "list" ? "list" : null,
     panel: root.dataset.panel === "hidden" ? "hidden" : width || null,
     theme: set(root.dataset.theme, "light"),
     font: set(term.options.fontSize, FONT.default),
@@ -964,28 +1012,125 @@ function setup() {
 }
 const linkedExample = () => EXAMPLES.find((e) => e.file === linked("run", EXAMPLES.map((x) => x.file)));
 function setUpSharing() {
-  const copy = () => copyLink(setup(), (text) => toast(text, 3));
-  $("share-open").onclick = copy;
-  $("share-this").onclick = () => {
-    $("about").close();
-    copy();
-  };
+  const button = $("share-open"), copied = $("copied");
+  let over;
+  button.onclick = () => copyLink(setup(), () => {
+    clearTimeout(over);
+    setIcon(button, "check");
+    copied.style.setProperty("--under", `${button.offsetLeft + button.offsetWidth / 2}px`);
+    copied.textContent = "Copied!";
+    over = setTimeout(() => {
+      setIcon(button, "share");
+      copied.textContent = "";
+    }, 2000);
+  });
 }
 
 async function main() {
+  // iPhones zoom in on a text field with small text, as the examples' code is, and stay so.
+  // This stops that, and not zooming by hand there, which it would elsewhere.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+    document.querySelector("meta[name=viewport]").content += ", maximum-scale=1";
+  }
   setUpThemes();
   setUpPanel();
   setUpPanelTabs();
   setUpViews();
-  const live = setUpLive($("live-view"), run, () => shown("live") && !covered() && !document.hidden);
+  setUpTasksAs();
+  compliance = setUpCompliance($("compliance-results"), run);
+  const live = setUpLive($("live-view"), run, () => shown("live") && !covered() && !document.hidden, (count, running) => {
+    for (const badge of [$("live-count"), $("live-badge")]) {
+      badge.textContent = count;
+      badge.title = `${count} new ${count === 1 ? "diagram" : "diagrams"}`;
+      badge.hidden = !count;
+      badge.classList.toggle("busy", running);
+    }
+  });
   document.addEventListener("viewchange", () => live.open().catch(console.debug));
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
-  setUpExamples();
-  const openStats = setUpStats($("stats"), () => `nf-ga4gh demo: ${$("about-versions").innerText.replace(/\s+/g, " ")}`);
-  setUpSheet($("stats"));
-  $("stats-open").onclick = () => {
+  examples = setUpExamples();
+  $("run-hello").onclick = () => run("nextflow run hello.nf");
+  onMoved(() => {
+    $("run-hello").disabled = !whereIs("hello.nf");
+    $("run-hello").querySelector(".label").textContent = `Run ${nameOf("hello.nf")}`;
+  });
+  const drsChanged = setUpDrs({ choice: $("drs-servers"), hint: $("drs-hint"), body: $("drs-body"), more: $("drs-more") }, run);
+  const openStats = setUpStats($("stats"), () => live.last);
+  let machine = null; // a way to run a command in it, once it is up
+  let host = null; // the machine itself, for mounting a folder
+
+  // A folder on their computer, mounted in the machine (folder.js). Nothing leaves the tab.
+  const folders = {
+    can: canOpenFolder(),
+    at: null, // where it is in the machine, while one is open
+    name: "",
+    watchers: new Set(),
+    watch(fn) {
+      folders.watchers.add(fn);
+      fn();
+    },
+    tell: () => folders.watchers.forEach((fn) => fn()),
+    ready: () => Boolean(host && machine),
+    async open() {
+      const handle = await askForFolder();
+      if (!handle || !folders.ready()) return null;
+      if (folders.at) await folders.close();
+      const place = placeFor(handle, HOME);
+      await machine("mkdir", ["-p", place]);
+      await host.mount(place, folderFs(handle));
+      folders.at = place;
+      folders.name = handle.name;
+      folders.tell();
+      run(`ls -l ${place.replace(HOME, "~")}`);
+      return place;
+    },
+    async close() {
+      const mount = folders.at && host?.mounts.get(folders.at);
+      folders.at = null;
+      folders.name = "";
+      folders.tell();
+      await mount?.unmount().catch(console.warn);
+    },
+  };
+  setUpMenu($("menu"), $("menu-open"), {
+    run, code: examples.show, folders, queue, say: (words) => toast(words, 2),
+    away: () => (proxied ? [] : NEEDS_WORKER),
+    why: (file) => ({ words: WHY[file], sources: SOURCES }),
+    commands: () => {
+      const host = tes.endpoint.replace("http://", "");
+      return [
+        { title: "List tasks", icon: "list-details", about: "What the TES server has been asked to run.", command: `curl -s '${host}/v1/tasks?view=MINIMAL' | jq` },
+        { title: "The last task in full", icon: "file-text", about: "Its command, its inputs and what it wrote.", command: `curl -s '${host}/v1/tasks?view=FULL' | jq '.tasks[0]'` },
+        { title: "What the TES server says it is", icon: "server", about: "The service-info every GA4GH server answers with.", command: `curl -s '${host}/v1/service-info' | jq` },
+        { title: "What the DRS server says it is", icon: "database", about: "drs-lite, which publishes the files in ~/drs.", command: "curl -s localhost:5000/ga4gh/drs/v1/service-info | jq" },
+        { title: "The objects drs-lite is serving", icon: "folder", about: "Each file in ~/drs is an object with an id.", command: "ls -R ~/drs" },
+        { title: "What this machine has", icon: "cpu", about: "Its processors, its memory and its disk.", command: "nproc && free -h && df -h /" },
+      ];
+    },
+  });
+  const openReport = setUpReport($("report"), {
+    stats: () => statsFor(() => live.last), failure: () => !$("error").hidden && $("error-text").textContent, machine: () => machine,
+    versions: () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`,
+  });
+  setUpSheet($("report"));
+  $("report").addEventListener("close", focusTerminal);
+  for (const id of ["report-ask", "report-failure"]) $(id).onclick = () => {
+    $("stats").close();
+    openReport();
+  };
+  // A bubble grows out of the button that opens it, over the side of the page it is on
+  const anchor = (bubble, button) => {
+    const { left, top, bottom, width } = button.getBoundingClientRect();
+    const middle = left + width / 2, onLeft = middle < innerWidth / 2, below = top < innerHeight / 2;
+    bubble.dataset.side = onLeft ? "left" : "right";
+    bubble.dataset.place = below ? "below" : "above";
+    bubble.style.setProperty("--from", `${Math.round(below ? bottom : innerHeight - top)}px`);
+    bubble.style.setProperty("--to", `${Math.round(onLeft ? middle : innerWidth - middle)}px`);
+  };
+  for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
+    anchor($("stats"), button);
     openStats();
   };
   $("stats").addEventListener("close", focusTerminal);
@@ -1014,16 +1159,50 @@ async function main() {
 
   let pty = null;
   let atPrompt = false;
-  const send = (data) => {
-    if (data.includes("\r")) setTimeout(busy, 300); // unless the prompt is back by then
+  let folder = HOME, tail = ""; // the shell's folder, which its prompt has
+  let running = null; // the command the page typed, while it runs: for how long it takes
+  const send = (data, ours = false) => {
+    if (data.includes("\r")) {
+      if (!ours) running = null; // typed by hand: the page doesn't know what it is
+      setTimeout(busy, 300); // unless the prompt is back by then
+    }
     if (ctrl && data.length === 1) {
       data = String.fromCharCode(data.toUpperCase().charCodeAt(0) & 31);
       setCtrl(false);
     }
     pty?.write(data);
   };
+  // The spinner in the terminal's corner: a command can be quiet for minutes (a first
+  // `nextflow run` unpacks its plugins), and nothing else says that it is still going.
+  const FRAMES = [..."\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f"];
+  let spinning = 0, spinFrom = 0;
+  const spent = (ms) => (ms < 60_000 ? `${Math.floor(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}s`);
+  function spin(on) {
+    if (on === Boolean(spinning)) return;
+    if (!on) {
+      clearInterval(spinning);
+      spinning = 0;
+      return;
+    }
+    spinFrom = performance.now();
+    const takes = running ? takesFor(running) : undefined; // seconds, where it is known
+    let frame = 0;
+    const show = () => {
+      const ms = performance.now() - spinFrom;
+      const over = takes !== undefined && ms > takes * 1000;
+      $("busy-spin").textContent = FRAMES[frame++ % FRAMES.length];
+      $("busy-time").textContent = takes === undefined ? spent(ms)
+        : over ? `${spent(ms)}, longer than usual` : `${spent(ms)} of ~${aboutTime(takes)}`;
+      $("busy").style.setProperty("--done", takes === undefined ? "0%" : `${Math.min(100, ms / (takes * 10))}%`);
+      $("busy").classList.toggle("over", over);
+    };
+    show();
+    spinning = setInterval(show, 90);
+  }
   const busy = () => { // is a command running?
+    if (atPrompt && running && spinning) remember(running, (performance.now() - spinFrom) / 1000);
     root.toggleAttribute("data-busy", !atPrompt);
+    spin(!atPrompt);
     if (atPrompt) clearNote();
     else note("running a command");
   };
@@ -1054,15 +1233,21 @@ async function main() {
     return;
   }
 
+  proxied = await workerIsAnswered(); // before the machine: its network goes by this
+  if (!proxied && navigator.serviceWorker?.controller) {
+    console.info("The service worker does not answer for the page's workers: the machine asks GitHub itself, and tcga.nf is not offered");
+  }
+
   if (closed) await askToTryAgain(closed);
   const example = linkedExample();
   unlink("run"); // once, not after every reload
   if (example) run(example.run.command);
   note("starting the machine");
   const kept = await openKept(info.snapshotParts, info.kernel);
-  const kernel = getKernel(info, kept);
-  kernel.catch(() => {}); // it is waited for below
-  const snapshot = await download(info.snapshotParts, info, kept);
+  // The kernel is compiled before the machine is unpacked, while there is the most memory
+  const kernel = compileKernel(info, kept);
+  const compiled = kernel.catch(() => {}); // it is waited for below
+  const snapshot = await download(info.snapshotParts, info, kept, compiled);
   mark("Downloaded and unpacked");
   status("Starting the machine…");
   progress(0.9);
@@ -1078,7 +1263,7 @@ async function main() {
     memoryMiB: info.memoryMiB,
     cpus: info.cpus,
     restore: snapshot,
-    net: offline,
+    net: network(proxied),
     // Several CPUs need a cross-origin isolated page. One doesn't, in a worker
     // either: patchUnkernel in site.mjs changes only the worker's code.
     worker: true,
@@ -1089,9 +1274,11 @@ async function main() {
     jit: !touch.matches,
     log: () => {},
   }).catch((err) => {
-    throw new Error(`the machine did not start (${err.message})`, { cause: err });
+    throw Object.assign(new Error(`the machine did not start (${err.message})`, { cause: err }), { stage: err.stage });
   });
   mark("Machine started");
+  // its memory is free sooner for the page that comes next
+  window.addEventListener("pagehide", ({ persisted }) => persisted || vm.stop());
   machineStarted(vm);
 
   // The buttons and the About dialog's commands type into the shell, but only
@@ -1103,7 +1290,6 @@ async function main() {
   const HALF = /\x1b(\](1(3(3(;B?)?)?)?)?)?$/; // of the mark: the rest is in the next chunk
   let prompted;
   const prompt = new Promise((resolve) => (prompted = resolve));
-  let queued = null;
   let echoed = null; // gets the output while `enter` types a command
   let entered = null; // called at the next new line, while `enter` waits for one
   const plain = (text) => text.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b./g, "");
@@ -1129,17 +1315,18 @@ async function main() {
         if (echoed) return echoed(text);
         if (text.includes("\n")) entered?.();
         const mark = raw.lastIndexOf(PROMPT);
+        tail = (tail + raw).slice(-400);
+        // only ~ is sure: of another folder it has the name alone
+        if (tail.includes(PROMPT)) folder = /➜ ~ $/.test(plain(tail.slice(0, tail.lastIndexOf(PROMPT)))) ? HOME : null;
         if (NEW_LINE.test(raw.slice(mark + 1))) atPrompt = false;
         else if (mark >= 0) {
           atPrompt = true;
           prompts++;
           prompted();
           busy();
-          if (queued) {
-            const line = queued;
-            queued = null;
-            type(line);
-          } else live.idle();
+          const next = queue.take();
+          if (next !== null) type(next);
+          else live.idle();
         }
       },
     })).catch(() => {});
@@ -1179,33 +1366,39 @@ async function main() {
   }
   term.onData(send);
   term.onResize(({ cols, rows }) => pty?.resize(cols, rows));
+  await examples.put(vm.exec.bind(vm)).catch(console.error);
   await startShell();
 
   await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))]);
 
   // The machine is up: the terminal comes to life.
   mark("Ready for commands");
+  noteStart();
   clearNote();
   $("loading").hidden = true;
   $("terminal").classList.remove("waiting");
   term.options.disableStdin = false;
   term.options.cursorBlink = true;
-  for (const id of ["run-hello", "list-tasks", "stop"]) $(id).disabled = false;
+  $("stop").disabled = false;
   progress(1);
   loading?.stop();
   loading = null;
   if (!pending) toast.timer = setTimeout(hideToast, 300); // once it has filled up
   focusTerminal();
 
-  function type(line) {
+  function type(command) {
     focusTerminal();
+    const { line } = resolve(command, folder);
     if (!atPrompt) {
-      queued = line;
-      toast(`“${line}” will run when the current command finishes.`, 4);
+      const waiting = queue.add(line);
+      toast(waiting === 1
+        ? `“${line}” will run when this command finishes.`
+        : `“${line}” is ${waiting} in the queue, under Example commands.`, 4);
       return;
     }
     atPrompt = false;
     hideToast();
+    running = line;
     if (isRun(line)) live.starting(line);
     enter(line);
   }
@@ -1234,15 +1427,16 @@ async function main() {
         entered = () => resolve(true);
         setTimeout(() => resolve(false), 1000);
       });
-      send("\r");
+      send("\r", true);
       if (await taken) break;
     }
     entered = null;
   }
+  machine = vm.exec.bind(vm);
+  host = vm;
+  await examples.connect(vm.exec.bind(vm));
   runCommand = type;
   if (pending) type(pending);
-  $("run-hello").onclick = () => run("nextflow run hello.nf");
-  $("list-tasks").onclick = () => run(`curl -s '${tes.endpoint.replace("http://", "")}/v1/tasks?view=MINIMAL' | jq`);
   $("stop").onclick = () => {
     pty?.write("\x03"); // Ctrl-C
     focusTerminal();
@@ -1254,19 +1448,40 @@ async function main() {
     if (!res.ok) throw new Error(`${path}: ${res.status}`);
     return res.json();
   });
-  const dashboard = await startDashboard(dashboardReady);
+  // the examples, over the list too
+  const more = Object.assign(document.createElement("div"), { className: "pill-line" });
+  more.setAttribute("role", "group");
+  more.setAttribute("aria-label", "Examples to run");
+  pills(more, EXAMPLES, (example) => run(example.run.command));
+  $("tasks-list").prepend(more);
+  let dashboard = startDashboard();
+  const direct = await dashboardReady ? null : setUpDirectDashboard($("dashboard"), vm, tes.endpoint);
+  let opened = false;
+  const openDashboard = () => {
+    if (!direct) opened ? dashboard.contentWindow?.location.reload() : (dashboard.src = "tasks"); // beside this page, in the worker's scope
+    else direct().catch((err) => {
+      console.warn("No dashboard:", err);
+      dashboard = startDashboard(false);
+    });
+    opened = true;
+  };
   let seen = "";
   let reloaded = 0;
   let current = ""; // the tasks and their states
   // The dashboard loads when it is first looked at, and doesn't refresh
   // itself: reload it when a task has changed, at most every 2 seconds.
+  // room at its end for the version, which is over it (#tes-credit)
+  dashboard?.addEventListener("load", () => {
+    const style = dashboard.contentDocument?.createElement("style");
+    if (!style) return;
+    style.textContent = "main::after { content: ''; display: block; flex: none; height: 2rem; }";
+    dashboard.contentDocument.head.append(style);
+  });
   const showDashboard = () => {
     if (!dashboard || !shown("tes") || $("dashboard-box").hidden) return;
-    if (!dashboard.src) {
-      dashboard.src = "tasks"; // beside this page, in the worker's scope
-      $("dashboard-wait").hidden = true;
-    } else if (current !== seen && Date.now() - reloaded > 2000) dashboard.contentWindow?.location.reload();
-    else return;
+    if (opened && (current === seen || Date.now() - reloaded <= 2000)) return;
+    openDashboard();
+    $("dashboard-wait").hidden = true;
     seen = current;
     reloaded = Date.now();
   };
@@ -1293,10 +1508,18 @@ async function main() {
   poll();
 
   // The DRS side: what drs-lite serves, every 2 seconds.
+  let drsSeen = null;
   const pollDrs = async () => {
     try {
       const res = await vm.fetch("http://localhost:5000/ga4gh/drs/v1/objects");
-      if (res.ok) showDrsObjects((await res.json()).objects ?? []);
+      if (res.ok) {
+        const objects = (await res.json()).objects ?? [], now = drsChanged(objects);
+        if (now) drsSeen = now;
+        for (const badge of [$("drs-count"), $("drs-badge")]) {
+          badge.textContent = objects.length;
+          badge.hidden = false;
+        }
+      }
     } catch {
       // drs-lite is busy; try again on the next tick.
     }
@@ -1306,14 +1529,14 @@ async function main() {
 
   // The diagram of the last run, while it is looked at: every second during a
   // run, else when it comes into view, a task has changed or a command has ended.
-  // Out of sight, only after a run, for the list of earlier ones: the next run
-  // may publish the same objects again.
+  // Out of sight, when a run has sent its first task, for the badge on the tab, and
+  // after it, for the list of earlier ones: the next may publish the same objects again.
   let drew = null;
   let drawing = false;
   const drawLive = async () => {
     const now = `${current} ${drsSeen} ${prompts}`;
     const running = root.hasAttribute("data-busy");
-    if (drawing || (shown("live") ? !running && live.over && drew === now : running || document.hidden || drew === now || !current)) return;
+    if (drawing || (shown("live") ? !running && live.over && drew === now : (running && !live.over) || document.hidden || drew === now || !current)) return;
     drawing = true;
     try {
       const get = async (url) => (await vm.fetch(url)).json();
@@ -1332,34 +1555,70 @@ async function main() {
     drawLive();
   });
   drawLive();
+
+  // The examples, when a command has ended, which may have changed or moved one, and
+  // while one runs, such as an editor, every 3 seconds if they are looked at
+  let read = null, reading = false, readAt = 0;
+  const readExamples = async () => {
+    const running = root.hasAttribute("data-busy");
+    if (reading || document.hidden || (running ? !shown("examples") || performance.now() - readAt < 3000 : read === prompts)) return;
+    reading = true;
+    try {
+      const now = prompts;
+      await examples.look();
+      read = running ? null : now;
+      readAt = performance.now();
+    } catch (err) {
+      console.debug("examples:", err); // busy; try again on the next tick
+    }
+    reading = false;
+  };
+  setInterval(readExamples, 1000);
+  readExamples();
+
+  // The compliance tests, while they are looked at: every second while a command
+  // runs, else when they come into view or a command has ended
+  let checked = null, checking = false;
+  const checkCompliance = async () => {
+    const running = root.hasAttribute("data-busy");
+    if (checking || document.hidden || !shown("tes") || root.dataset.tasksAs !== "compliance" || (checked === prompts && !running)) return;
+    checking = true;
+    try {
+      const now = prompts;
+      await compliance.look(async (command) => (await vm.exec("sh", ["-c", command])).stdout, running);
+      checked = running ? null : now;
+    } catch (err) {
+      console.debug("compliance:", err); // busy; try again on the next tick
+    }
+    checking = false;
+  };
+  setInterval(checkCompliance, 1000);
+  document.addEventListener("viewchange", () => {
+    checked = null;
+    checkCompliance();
+  });
+  checkCompliance();
   window.demo = { vm, term, get pty() { return pty; } };
 }
 
 main().catch((err) => {
   console.error(err);
   clearNote(); // it failed, but the browser didn't close the page
-  failed(`Something went wrong: ${err.message}`);
-  offerReload(err.download);
+  const memory = outOfMemory(err);
+  failed(memory ? "The browser ran out of memory while starting the machine. Close any other tabs with this demo, then try again. " +
+    "If that doesn't help, quit the browser and open it again, or try another one." : `Something went wrong: ${err.message}`);
+  offerReload(err.download || memory);
 });
 
 // The About dialog's footer: what the machine runs, and the commit the page is from
 // (both in demo.json, from versions.mjs). Snapshots built before it have neither.
+// What the machine runs, and whose it is, wherever the page shows it
 function showVersions(info) {
-  const link = (href, text) => {
-    const a = document.createElement("a");
-    Object.assign(a, { href, textContent: text, target: "_blank", rel: "noopener" });
-    return a;
-  };
-  const runs = [
-    info.nextflow && ["Nextflow", info.nextflow, `https://github.com/nextflow-io/nextflow/releases/tag/v${info.nextflow}`],
-    info.nfGa4gh && ["nf-ga4gh", info.nfGa4gh, info.commit ? info.commit.url.replace("/commit/", "/tree/") : "https://github.com/nextflow-io/nf-ga4gh"],
-    info.tes ? [info.tes.name, info.tes.version, info.tes.link]
-      : info.funnel && ["Funnel", info.funnel, `https://github.com/calypr/funnel/releases/tag/v${info.funnel}`],
-    // its builds have a date and a commit after the version
-    info.unkernel && ["unkernel", info.unkernel.split("-")[0], `https://www.npmjs.com/package/unkernel/v/${info.unkernel}`],
-  ].filter(Boolean);
-  const el = $("about-runs");
-  runs.forEach(([name, version, href], i) => el.append(i ? " · " : "", `${name} `, link(href, version)));
+  const all = projects(info);
+  $("runs").firstChild.append(...line([all.nextflow, all["nf-ga4gh"]]));
+  $("tes-credit").firstChild.append(...line([all.tes]), " · ", link(all.tes.home, "Website"));
+  $("about-runs").append(...credits(Object.values(all)));
+  for (const el of document.querySelectorAll("[data-project]")) el.replaceChildren(link(all[el.dataset.project].home, named(all[el.dataset.project])));
 
   const c = info.commit;
   if (c) {
@@ -1370,5 +1629,4 @@ function showVersions(info) {
     shaLink.append(sha);
     $("about-updated").append("Last updated on ", link(c.url, date), " (", shaLink, c.dirty ? ", with local changes)" : ")");
   }
-  $("about-versions").hidden = !runs.length && !c;
 }
