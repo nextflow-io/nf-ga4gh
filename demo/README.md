@@ -64,7 +64,7 @@ is used; `out/` keeps it) and serves `web/` as it is. Edit a file and reload.
 | To change | Edit |
 | --- | --- |
 | The guide that opens with the page | `web/guide.md` |
-| The Examples tab | `web/examples.js` |
+| The Examples tab | `web/examples.js`, and the code in `examples/` |
 | The credits | `web/credits.js` |
 | The comparison of TES servers, at `matrix/` | `web/matrix/matrix.js` |
 | The diagram | `architecture.py`, which writes `architecture.svg` and `web/diagram.json` |
@@ -72,7 +72,7 @@ is used; `out/` keeps it) and serves `web/` as it is. Edit a file and reload.
 
 ## Building the machine
 
-A change to what is in the machine, such as an example's code, needs a build. For
+A change to what is in the machine, such as a setting or a version, needs a build. For
 that you need Node 24.20 or newer, curl, git, Python 3 with pip, Go 1.27 or newer,
 Java 17 or newer for Gradle, and a JDK 21 for the plugin (on macOS,
 `brew install --cask temurin@21`).
@@ -81,7 +81,7 @@ Java 17 or newer for Gradle, and a JDK 21 for the plugin (on macOS,
 cd demo
 npm ci &&
 ./fetch-assets.sh &&        # about 2 minutes, the first time
-node build.mjs &&           # 7 to 11 minutes, 4 to 7 the next time; also makes the one-CPU machine
+node build.mjs &&           # 6 to 10 minutes, 4 or 5 the next time; also makes the one-CPU machine
 node run.mjs --examples &&  # check every example: 2 minutes
 node site.mjs &&            # assemble the page in out/site: 1 or 2 minutes
 node serve.mjs              # then open http://localhost:8080/
@@ -96,7 +96,9 @@ Each step needs the one before it.
 - Behind a proxy that intercepts TLS, use `node build.mjs --ca proxy-ca.pem`.
 
 **To add an example,** put its file in `examples/`, and what to run and what it should
-print in `web/examples.js`. Then build. `node run.mjs --examples` checks it, as CI does.
+print in `web/examples.js`. It needs no build, except for `hello.nf` and `drs.nf`, which warm
+Nextflow up: the page puts them in the machine as it starts. `node run.mjs --examples`
+checks it, as CI does.
 
 ### The files
 
@@ -108,6 +110,7 @@ print in `web/examples.js`. Then build. `node run.mjs --examples` checks it, as 
 | `run.mjs` | Runs commands or the examples on the saved machine, in Node |
 | `site.mjs` | Assembles the page and the machine in `out/site/` |
 | `guide.mjs` | Turns `web/guide.md` into HTML |
+| `reuse.sh` | Lets a merge use the machine that its pull request built, in GitHub Actions |
 | `preview.mjs`, `serve.mjs` | Serve the page while you edit it, and the assembled site |
 | `web/` | The page. Each file starts with what it does |
 | `hello.nf`, `drs.nf`, `examples/` | The examples |
@@ -235,9 +238,11 @@ The host needs to:
 publishes it from `main`. To turn publishing on, set **Settings → Pages → Source** to
 **GitHub Actions**.
 
-- A full build takes about 15 minutes. The machine is kept in the repository's Actions
-  cache until the plugin or something in the machine changes, so a change to the page is
-  online in a couple of minutes.
+- A full build takes about 9 minutes. The machine is kept in the repository's Actions
+  cache until the plugin or something in the machine changes, and so is that the examples
+  passed on it. So a change to the page is online in a few minutes.
+- A merge uses the machine that its pull request built, if nothing else has changed since
+  and it was built in the last 7 days (`reuse.sh`). Pull requests from forks don't hand theirs over.
 - GitHub drops caches that go unused for 7 days. To force a new machine, delete the
   `demo-machine-…` caches under **Actions → Caches**. Delete the `demo-base-…` ones too
   for Alpine's newest packages, which are otherwise updated each month.

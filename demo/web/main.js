@@ -1,6 +1,6 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { showDiagram } from "./diagram.js";
-import { EXAMPLES } from "./examples.js";
+import { EXAMPLES, putExamples } from "./examples.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
@@ -772,7 +772,7 @@ function setUpExamples() {
     };
     return b;
   };
-  const editors = new Map(), unsaved = new Set();
+  const editors = new Map(), unsaved = new Set(), first = []; // `first`: each one's code, as it comes
   let exec = null; // once the machine is up
   let saving = Promise.resolve(), soon;
   const save = () => (saving = saving.then(async () => {
@@ -799,7 +799,7 @@ function setUpExamples() {
     }
   }, { rootMargin: "0px 0px -10%", threshold: 0.05 });
   let last;
-  for (const { file, about, group, client, project, run: first, then } of EXAMPLES) {
+  for (const { file, about, group, client, project, run: main, then } of EXAMPLES) {
     if (group !== last) {
       last = group;
       const heading = document.createElement("li");
@@ -822,7 +822,7 @@ function setUpExamples() {
     buttons.className = "example-buttons";
     buttons.setAttribute("role", "group");
     buttons.setAttribute("aria-labelledby", title.id);
-    buttons.append(button("player-play", "Run", first.command, about, "primary"));
+    buttons.append(button("player-play", "Run", main.command, about, "primary"));
     if (then) buttons.append(button("refresh", then.label, then.command, then.about));
     const code = editor(file, () => {
       unsaved.add(file);
@@ -831,7 +831,9 @@ function setUpExamples() {
     });
     editors.set(file, code);
     buttons.append(code.tools);
-    fileText(`examples/${file}`).then(code.first, (err) => {
+    const text = fileText(`examples/${file}`);
+    first.push(text.then((it) => [file, it], () => null));
+    text.then(code.first, (err) => {
       console.error(err);
       if (!code.ready) code.failed();
     });
@@ -843,6 +845,7 @@ function setUpExamples() {
   return {
     get unsaved() { return unsaved.size > 0; },
     save,
+    async put(exec) { await putExamples(exec, (await Promise.all(first)).filter(Boolean)); },
     connect(run) {
       exec = run;
       return save();
@@ -1254,6 +1257,7 @@ async function main() {
   }
   term.onData(send);
   term.onResize(({ cols, rows }) => pty?.resize(cols, rows));
+  await examples.put(vm.exec.bind(vm)).catch(console.error);
   await startShell();
 
   await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))]);

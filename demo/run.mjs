@@ -5,6 +5,7 @@
 //   node run.mjs nextflow run hello.nf
 //   node run.mjs sh -c 'wget -qO- localhost:8000/v1/tasks'
 //   node run.mjs --examples   # every command of the page's Examples menu
+//   node run.mjs --cold       # drs.nf without the warm JVM, which all of those use
 //
 // --fallback takes the machine with one CPU. --examples also notes which pieces of the disk are read, in which order, in
 // reads.json, but not with --fallback: site.mjs lays the page's disk out by it.
@@ -14,7 +15,7 @@ import { open, readFile, writeFile } from "node:fs/promises";
 import { zstdDecompressSync } from "node:zlib";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXAMPLES } from "./web/examples.js";
+import { EXAMPLES, putExamples } from "./web/examples.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // [--out DIR] first, then the command and its arguments, passed through as they are
@@ -24,7 +25,8 @@ if (argv[0] === "--out") [outArg, argv] = [argv[1], argv.slice(2)];
 const fallback = argv[0] === "--fallback";
 if (fallback) argv = argv.slice(1);
 const out = resolve(outArg), saved = join(out, fallback ? "demo-1cpu" : "demo");
-const command = argv.length ? argv : ["nextflow", "run", "hello.nf"];
+const cold = argv[0] === "--cold";
+const command = cold ? ["sh", "-c", `cd ~ && NXF_WARM=false nextflow run drs.nf && grep '^gc_rich.*100.0%' drs/results/sequences.gc.tsv`] : argv.length ? argv : ["nextflow", "run", "hello.nf"];
 if (!existsSync(`${saved}.json`) || !existsSync(`${saved}.snap.zst`)) {
   console.error(`No snapshot in ${out}. Run node build.mjs first (with the same --out).`);
   process.exit(1);
@@ -51,6 +53,10 @@ console.error(`[restored] ${secs(t)}`);
 
 // the guest's default account, as on the page
 const options = { env: { NXF_ANSI_LOG: "false" }, timeout: 1_800_000 };
+
+// as the page does
+await putExamples(vm.exec.bind(vm), await Promise.all(EXAMPLES.map(async ({ file }) =>
+  [file, await readFile(join(here, ["hello.nf", "drs.nf"].includes(file) ? file : `examples/${file}`), "utf8")])));
 
 if (examples) {
   let failed = 0;
@@ -95,4 +101,8 @@ const r = await vm.exec(command[0], command.slice(1), options);
 process.stdout.write(r.stdout ?? "");
 process.stderr.write(r.stderr ?? "");
 console.error(`[ran] ${command.join(" ")}: exit ${r.exitCode} in ${secs(t)}`);
+if (cold && !/Initialized TES executor/.test(r.stdout)) {
+  console.error("It did not use the TES executor.");
+  process.exit(1);
+}
 process.exit(r.exitCode ?? 1);

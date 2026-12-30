@@ -3,7 +3,7 @@
 //
 //   npm ci && node preview.mjs [--port 8080] [--live URL]
 //
-// Changes to what is in the machine (the examples' code, Nextflow, the plugin) need
+// Changes to what is in the machine (hello.nf, drs.nf, Nextflow, the plugin) need
 // build.mjs, as the machine is the published one.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";

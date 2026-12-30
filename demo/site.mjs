@@ -139,7 +139,7 @@ export async function assemble(site) {
   // the worker that unpacks the machine: one file, as it can't import (startUnzstd in web/main.js)
   await writeFile(join(site, "unpack.js"), (await Promise.all([join(mods, "fzstd/esm/index.mjs"), join(here, "web/unzstd.js")].map((file) => readFile(file, "utf8")))).join("\n"));
   await rm(join(site, "unzstd.js"));
-  // the examples' code, for the Examples menu: the same files as in the machine
+  // the examples' code, for the Examples menu: the page puts them in the machine too
   await cp(join(here, "examples"), join(site, "examples"), { recursive: true });
   for (const file of ["hello.nf", "drs.nf"]) await cp(join(here, file), join(site, "examples", file));
   await writeFile(join(site, "index.html"), await withGuide(join(here, "web")));

@@ -1,6 +1,5 @@
-// The examples in the machine's home folder, for the page's Examples tab
-// (setUpExamples in main.js) and for `node run.mjs --examples`, which runs every
-// command here and looks for what it `prints`.
+// The examples, for the page's Examples tab (setUpExamples in main.js) and for
+// `node run.mjs --examples`, which runs every command here and looks for what it `prints`.
 // `online`: it reads from a public site, so run.mjs leaves it out.
 const NEXTFLOW = "Nextflow, with nf-ga4gh", REAL = "Real data, from public sites", CLIENTS = "The same server, other TES clients", MORE = "More with Nextflow", SERVER = "Test the server";
 export const EXAMPLES = [
@@ -29,3 +28,11 @@ export const EXAMPLES = [
   { file: "compliance.sh", group: SERVER, client: "OpenAPI test runner", project: "runner", about: "GA4GH's own tests for TES servers, run against this one. About a minute. The results are in the TES tasks tab.",
     run: { command: "sh compliance.sh", prints: /\b(\d+) of \1 tests passed/ } },
 ];
+
+// Puts them in the machine's home folder as it starts: they aren't saved in it, so that a
+// change to one doesn't need a new machine. `files` is [name, text] of each.
+export async function putExamples(exec, files) {
+  const { exitCode, stderr } = await exec("sh", ["-c", `cd && awk 'BEGIN { RS = "\\001"; ORS = "" } $0 != "" { at = index($0, "\\n"); file = substr($0, 1, at - 1); print substr($0, at + 1) > file; close(file) }'`],
+    { input: files.map(([name, text]) => `\x01${name}\n${text}`).join("") });
+  if (exitCode) throw new Error(`the examples could not be put in the machine: ${stderr}`);
+}
