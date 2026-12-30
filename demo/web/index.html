@@ -66,6 +66,10 @@
       <p id="about-versions" class="hint">
         <span id="about-updated"></span>
       </p>
+      <p id="about-debug">
+        <button class="stats-open" type="button" title="How long the start took, and what the page downloaded">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg><span>Debug report</span></button>
+      </p>
     </div>
   </dialog>
   <script>
@@ -135,10 +139,8 @@
             <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg></button>
           <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
-          <button id="menu-open" type="button" aria-label="Commands" aria-expanded="false" aria-controls="menu" title="Examples and commands">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#playlist"/></svg><span class="label">Commands</span></button>
-          <button class="stats-open phone" type="button" aria-label="Debug: performance and network">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
+          <button id="menu-open" type="button" aria-label="Examples" aria-expanded="false" aria-controls="menu" title="Examples: workflows and commands">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#playlist"/></svg><span class="label">Examples</span></button>
         </div>
         <span class="sep" aria-hidden="true"></span>
         <div class="actions tools">
@@ -189,10 +191,6 @@
 
       <!-- what runs in the machine, with links (credits.js) -->
       <footer id="runs"><p class="credit"></p></footer>
-
-      <!-- how the page is doing (stats.js) -->
-      <button class="stats-open icon-button not-phone" type="button" aria-label="Debug: performance and network" title="Debug: how long the start took, and what the page downloaded">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
 
       <!-- how far the machine has got, and later, short messages -->
       <div id="toast" class="loading opening">

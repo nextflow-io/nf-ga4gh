@@ -1168,6 +1168,28 @@ async function main() {
   let atPrompt = false;
   let folder = HOME, tail = ""; // the shell's folder, which its prompt has
   let running = null; // the command the page typed, while it runs: for how long it takes
+  // The terminal starts empty, which says nothing about what it is for: under the
+  // first prompt it shows two commands in grey, cleared as soon as anything runs.
+  const HINTS = [
+    ["nextflow run hello.nf", "two tasks, over the GA4GH TES API"],
+    ["curl -s localhost:8000/v1/tasks | jq", "the tasks it made"],
+  ];
+  let hinted = false;
+  function hint(on) {
+    if (!term || hinted === on) return;
+    const row = term.buffer.active.cursorY;
+    if (on && (term.cols < 30 || row + HINTS.length + 1 >= term.rows)) return;
+    const wide = term.cols >= 64;
+    const pad = Math.max(...HINTS.map(([command]) => command.length)) + 3;
+    let out = "\x1b7"; // the cursor stays where the prompt is
+    HINTS.forEach(([command, about], i) => {
+      const line = wide ? `  ${command.padEnd(pad)}${about}` : `  ${command}`;
+      out += `\x1b[${i + 2}B\r` + (on ? `\x1b[90m${line}\x1b[0m` : "\x1b[2K") + `\x1b[${i + 2}A\r`;
+    });
+    term.write(out + "\x1b8");
+    hinted = on;
+  }
+
   // A command typed by hand, kept as it is typed: the page knows the commands it sends
   // itself, and this is how it knows the rest, for the runner's history and its times.
   // The screen can't be read for it, since the machine's echo is behind the typing.
@@ -1188,6 +1210,7 @@ async function main() {
       // typed by hand: what was typed, or what the screen says where that is unknown
       if (!ours) running = typed.trim() || atTheLine();
       typed = "";
+      hint(false);
       setTimeout(busy, 300); // unless the prompt is back by then
     } else if (!ours) keep(data);
     if (ctrl && data.length === 1) {
@@ -1339,7 +1362,10 @@ async function main() {
           busy();
           const next = queue.take();
           if (next !== null) type(next);
-          else live.idle();
+          else {
+            live.idle();
+            if (prompts === 1) hint(true); // an empty terminal says what to type
+          }
         }
       },
     })).catch(() => {});

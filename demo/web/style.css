@@ -84,10 +84,6 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #tes-credit[hidden] { display: none; }
 /* the button for stats.js, under the terminal's last line */
 /* in whole pixels, so that its lines are sharp */
-.term-box > .stats-open { position: absolute; z-index: 1; left: 6px; bottom: 3px; padding: 4px; border-color: var(--bar-line); border-radius: 50%; color: var(--bar-fg); }
-.term-box > .stats-open:is(:hover, :focus-visible) { color: var(--bar-fg); background: var(--bar-hover); }
-button.stats-open .icon { width: 18px; height: 18px; }
-:root:has(#stats[open]) button.stats-open { border-color: var(--bar-fg); background: var(--bar-hover); }
 
 /* The menu of examples (menu.js), under its button; on phones, over it */
 #menu { position: absolute; z-index: 4; top: 3.1rem; right: .6rem; width: min(30rem, calc(100% - 1.2rem)); max-height: calc(100% - 5.5rem); box-sizing: border-box; padding: .6rem .8rem;
@@ -701,15 +697,12 @@ dialog details p { margin: .4rem 0; }
   .commands { grid-area: commands; z-index: 3; margin: 0; padding: 8px 10px; gap: 8px; min-width: 0; background: var(--term); } /* over the pill as it goes */
   .bar .commands button { flex: 1 1 auto; justify-content: center; min-height: 2.75rem; padding: 0 .4rem; font-size: .95rem; background: var(--term); }
   .bar .commands button.primary { background: var(--accent); }
-  .bar .commands .stats-open { flex: none; width: 2.75rem; padding: 0; }
   .bar .commands #menu-open { flex: 0 1 auto; padding: 0 .7rem; }
   #menu-open .label { display: inline; }
   @media (max-width: 400px) { .bar .commands #menu-open { padding: 0 .5rem; } #run-hello .label { font-size: .9rem; } }
   /* the narrowest phones have no room for the word beside List tasks and the rest */
   @media (max-width: 345px) { #menu-open .label { display: none; } }
-  .bar .commands .stats-open { border-radius: 50%; }
   .bar .commands .icon { width: 20px; height: 20px; }
-  .bar .commands .stats-open .icon { width: 24px; height: 24px; } /* the size that it was drawn for */
   @media (max-width: 360px) { :is(#run-hello, #stop) .icon { display: none; } }
   #menu { grid-area: term; align-self: end; position: relative; inset: auto; width: auto; max-height: calc(100% - 3.5rem); margin: 0 .6rem .1rem; transform-origin: 80% 100%; }
   .menu-run b { font-size: .9rem; } .menu-run small { font-size: .82rem; }
@@ -791,10 +784,9 @@ dialog details p { margin: .4rem 0; }
 
 /* The circle in the terminal's corner: its ring fills as the running command gets
    through the time that command usually takes, and it opens the panel below. */
-.runner { position: absolute; right: .85rem; bottom: 5.2rem; z-index: 3; } /* over the phone's debug button */
-@media (min-width: 761px) { .runner { bottom: 2.1rem; } }
+.runner { position: absolute; right: .85rem; bottom: 2.1rem; z-index: 3; }
 .runner-ring {
-  position: relative; display: grid; place-items: center; width: 5.5rem; height: 5.5rem; padding: 0;
+  position: relative; display: grid; place-items: center; width: 4rem; height: 4rem; padding: 0;
   border: 1px solid var(--bar-line); border-radius: 50%; background: var(--term); color: var(--bar-fg); cursor: pointer;
 }
 .runner-ring:hover { border-color: var(--bar-fg); }
@@ -802,11 +794,11 @@ dialog details p { margin: .4rem 0; }
 .runner-track { fill: none; stroke: var(--bar-hover); stroke-width: 1.8; }
 .runner-arc { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; transition: stroke-dashoffset .3s linear; }
 .runner.over .runner-arc { stroke: color-mix(in srgb, var(--accent) 45%, transparent); }
-.runner-face { font-family: var(--mono, monospace); font-size: 2rem; line-height: 1; }
-.runner-face .icon { width: 2.1rem; height: 2.1rem; }
-.runner-count { position: absolute; top: .1rem; right: .1rem; }
+.runner-face { font-family: var(--mono, monospace); font-size: 1.4rem; line-height: 1; }
+.runner-face .icon { width: 1.6rem; height: 1.6rem; }
+.runner-count { position: absolute; top: 0; right: 0; }
 .runner-panel {
-  position: absolute; right: 0; bottom: 6.1rem; z-index: 4; width: min(28rem, calc(100vw - 2rem)); max-height: min(60vh, 28rem);
+  position: absolute; right: 0; bottom: 4.6rem; z-index: 4; width: min(28rem, calc(100vw - 2rem)); max-height: min(60vh, 28rem);
   box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: .55rem .8rem .7rem;
   border: 1px solid var(--bar-line); border-radius: calc(var(--radius) * 2); background: var(--term); color: var(--bar-fg);
   box-shadow: 0 16px 48px rgb(0 0 0 / .45); font-size: .85rem;
@@ -848,3 +840,10 @@ dialog details p { margin: .4rem 0; }
 .menu-item .not-here b { font-family: inherit; color: var(--danger, #d64545); }
 .menu-item .not-here a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .menu-item .not-here a + a { margin-left: .5rem; }
+
+/* the debug report, at the foot of the card: a corner of the page no longer keeps a button of its own */
+#about-debug { margin: 1.2rem 0 0; }
+#about-debug button { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font: inherit; font-size: .85rem; cursor: pointer; }
+#about-debug button:hover, #about-debug button:focus-visible { color: var(--fg); border-color: var(--muted); }
+#about-debug .icon { width: 1.1rem; height: 1.1rem; }
+:root:has(#stats[open]) #about-debug button { color: var(--fg); border-color: var(--muted); }
