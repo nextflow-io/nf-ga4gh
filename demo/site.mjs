@@ -203,7 +203,7 @@ async function checkTexts() {
   const { TEXTS, textsOf } = await import("./web/live.js");
   const { wide, narrow } = JSON.parse(await readFile(join(here, "web/diagram.json"), "utf8"));
   const left = [...wide.items, ...narrow.items].flatMap((item) => textsOf(item.svg ?? ""))
-    .filter((text) => /sequences|GC_CONTENT|drs\.nf|awk|gsub|373/.test(text) && !TEXTS[text]);
+    .filter((text) => /input\.txt|output\.txt|MY_TASK|main\.nf|^command |the process$|373/.test(text) && !TEXTS[text]);
   if (left.length) throw new Error(`web/live.js has no text for: ${left.join(" | ")}`);
 }
 
@@ -250,7 +250,7 @@ async function patchUnkernel(site) {
 async function writeIcons(site) {
   const tabler = join(mods, "@tabler/icons");
   const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
-    "external-link", "download", "player-play", "player-stop", "file-code", "list-details", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "sitemap",
+    "external-link", "download", "player-play", "player-stop", "list-details", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "sitemap",
     "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "message-report", "apps", "copy", "check", "share", "brand-python", "settings", "bug"];
   const inner = async (name) => (await readFile(join(tabler, "icons/outline", `${name}.svg`), "utf8"))
     .replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, "").replace(/<\/svg>\s*$/, "").trim();

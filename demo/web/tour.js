@@ -1,4 +1,4 @@
-// The run of drs.nf, step by step, over the diagram: a message goes along the
+// The run of a workflow, step by step, over the diagram: a message goes along the
 // step's arrow, stops halfway to open into a caption, and goes on. The step's
 // parts are lit and the rest fade; a timeline under the diagram plays, pauses
 // and goes back and forth. One clock moves all of it.
@@ -9,19 +9,19 @@ export const name = (color) => (text) => `<b class="${color}">${text}</b>`;
 const [G, B, A] = [name("green"), name("blue"), name("amber")];
 // also: what else has a part in it
 const LEGS = [
-  { step: 1, color: "green", icon: "search", label: "sequences.fa?", between: ["drs-client", "drs"], say: `The ${G("DRS client")} asks ${G("drs-lite")} for the input object.` },
-  { step: 2, color: "green", icon: "file-text", label: "sequences.fa", between: ["drs-client", "drs"], also: ["work", "files"], say: `${G("drs-lite")} sends the file, and Nextflow stages it for the task.` },
-  { step: 3, color: "blue", icon: "clipboard-list", label: "GC_CONTENT", between: ["tes-client", "tes"], get say() { return `The ${B("TES client")} posts the task to ${B(tes.name)}.`; } },
-  { step: 4, color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], get say() { return `${B(tes.name)} runs ${B("GC_CONTENT")}, which reads sequences.fa.`; } },
-  { step: 5, color: "blue", icon: "file-plus", label: "write", between: ["task", "work"], say: `${B("GC_CONTENT")} writes sequences.gc.tsv to the ${A("work directory")}.` },
+  { step: 1, color: "green", icon: "search", label: "input.txt?", between: ["drs-client", "drs"], say: `The ${G("DRS client")} asks ${G("drs-lite")} for the input object.` },
+  { step: 2, color: "green", icon: "file-text", label: "input.txt", between: ["drs-client", "drs"], also: ["work", "files"], say: `${G("drs-lite")} sends the file, and Nextflow stages it for the task.` },
+  { step: 3, color: "blue", icon: "clipboard-list", label: "MY_TASK", between: ["tes-client", "tes"], get say() { return `The ${B("TES client")} posts the task to ${B(tes.name)}.`; } },
+  { step: 4, color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], get say() { return `${B(tes.name)} runs ${B("MY_TASK")}, which reads input.txt.`; } },
+  { step: 5, color: "blue", icon: "file-plus", label: "write", between: ["task", "work"], say: `${B("MY_TASK")} writes output.txt to the ${A("work directory")}.` },
   { step: 6, color: "blue", icon: "help", label: "done?", between: ["tes-client", "tes"], get say() { return `The ${B("TES client")} asks ${B(tes.name)} if the task is done.`; } },
   { step: 6, color: "blue", icon: "circle-check", label: "COMPLETE", answer: true, between: ["tes-client", "tes"], get say() { return `${B(tes.name)} answers: COMPLETE.`; } },
-  { step: 7, color: "amber", icon: "upload", label: "sequences.gc.tsv", between: ["nextflow", "drs"], also: ["work", "files"], say: `${A("Nextflow")} publishes the result, a new object in ${G("drs-lite")}.` },
+  { step: 7, color: "amber", icon: "upload", label: "output.txt", between: ["nextflow", "drs"], also: ["work", "files"], say: `${A("Nextflow")} publishes the result, a new object in ${G("drs-lite")}.` },
 ];
 const CHAPTERS = [["Ask", 0, 1], ["Get", 1, 1], ["Submit", 2, 1], ["Run", 3, 1], ["Write", 4, 1], ["Check", 5, 2], ["Publish", 7, 1]]; // name, first leg, how many
 // What a tour shows. Another one can also say what is in a label, when the legs
 // are not all there yet, and what has no part in it.
-export const DRS_NF = {
+export const ANY_RUN = {
   legs: LEGS, chapters: CHAPTERS, seconds: 3.4, // a leg takes
   over: true, loop: true,
   made: (item) => LEGS.findIndex((leg) => leg.step === item.made), // the leg that makes it

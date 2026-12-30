@@ -191,6 +191,8 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .pane-tab[aria-selected="true"] { color: var(--fg); border-color: var(--line); background: var(--line); }
 .count { min-width: 1.3em; padding: 0 .35em; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: .75rem; line-height: 1.4; text-align: center; }
 .count[hidden] { display: none; }
+@keyframes busy { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: no-preference) { .count.busy { animation: busy 1.2s infinite; } }
 .pane-actions { display: flex; gap: .35rem; }
 .pane-actions .icon-button { border-color: transparent; background: transparent; }
 .pane-actions .icon-button:hover { background: var(--line); }
@@ -379,9 +381,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .notice p + p { margin-top: .35rem; }
 /* the Examples tab */
 #examples-view { padding: .6rem .9rem .9rem; overflow: auto; }
-#examples-view .hint { font-size: .85rem; }
-#examples-view > .hint { margin: 0; }
-#examples-list { list-style: none; margin: .4rem 0 0; padding: 0; }
+#examples-list { list-style: none; margin: 0; padding: 0; }
 #examples-list li { margin: 0; padding: .75rem 0; border-top: 1px solid var(--line); }
 #examples-list h4 { margin: 0; font: 600 .95rem ui-monospace, SFMono-Regular, Menlo, monospace; }
 #examples-list .example-group { padding: 1.1rem 0 .45rem; border-top: 0; }
@@ -400,23 +400,33 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 #stats :is(th, td) { padding: .3rem .8rem .3rem 0; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
 #stats .refused { color: #cf222e; font-weight: 600; }
 :root:not([data-theme="light"]) #stats .refused { color: #ff7b72; }
-#examples-list p { margin: .15rem 0 0; }
 .example-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .example-buttons .primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
-/* an example's code, in GitHub's colours */
-.code { position: relative; margin-top: .6rem; --code: #f6f8fa; --code-fg: #1f2328; --code-line: #d1d9e0;
+/* an example's code, in GitHub's colours, which can be edited (editor.js) */
+.code { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: .6rem; border: 1px solid var(--code-line); border-radius: 6px;
+  background: var(--code); color: var(--code-fg); font: .78rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  --code: #f6f8fa; --code-fg: #1f2328; --code-line: #d1d9e0;
   --comment: #59636e; --keyword: #cf222e; --string: #0a3069; --constant: #0550ae; --variable: #953800; --function: #6639ba; }
 :root:not([data-theme="light"]) .code { --code: #151b23; --code-fg: #f0f6fc; --code-line: #3d444d;
   --comment: #9198a1; --keyword: #ff7b72; --string: #a5d6ff; --constant: #79c0ff; --variable: #ffa657; --function: #d2a8ff; }
-.code[hidden], .code [hidden] { display: none; }
-.code pre { margin: 0; padding: .8rem 1rem; max-height: 24rem; overflow: auto; border: 1px solid var(--code-line); border-radius: 6px;
-  background: var(--code); color: var(--code-fg); font-size: .78rem; line-height: 1.45; }
-.code code { font-size: 1em; }
-.code .icon-button { position: absolute; top: .4rem; right: .4rem; border-color: var(--code-line); background: var(--code); color: var(--comment); }
+.code:focus-within { border-color: var(--accent); }
+.code :is(pre, code, textarea) { margin: 0; font: inherit; tab-size: 4; }
+.code-lines { padding: .8rem .6rem .8rem .7rem; border-right: 1px solid var(--code-line); color: color-mix(in srgb, var(--comment) 60%, transparent); text-align: right; user-select: none; -webkit-user-select: none; }
+/* the field is over the text in colour, letter for letter; both scroll as one */
+.code-text { display: grid; grid-template-columns: minmax(max-content, 1fr); overflow-x: auto; overscroll-behavior-x: contain; }
+.code-text > * { grid-area: 1 / 1; box-sizing: border-box; padding: .8rem 1rem !important; white-space: pre; }
+.code textarea { width: 100%; height: 100%; border: 0; border-radius: 0; outline: 0; resize: none; overflow: hidden; background: none; color: transparent; caret-color: var(--code-fg); }
+.code textarea::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: transparent; }
+.code-tools { display: flex; gap: .3rem; margin-left: auto; }
+.code-tools [hidden] { display: none; }
+@media (forced-colors: active) { .code textarea { color: CanvasText; } .code-text > pre { visibility: hidden; } }
+/* it opens as it comes into view */
+@media (prefers-reduced-motion: no-preference) {
+  .example .code { opacity: 0; clip-path: inset(0 0 100% 0 round 6px); translate: 0 .8rem; transition: opacity .5s, clip-path .7s cubic-bezier(.2, .7, .2, 1), translate .5s; }
+  .example.open .code { opacity: 1; clip-path: inset(0 0 0 0 round 6px); translate: 0; }
+}
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
-#examples-list .example-then { margin-top: .55rem; }
-.example-then button { vertical-align: -.3em; padding: .15rem .5rem; font-size: .8rem; }
 /* how it works, which can be folded away */
 dialog details { margin-top: -.4rem; } /* its summary level with the × */
 dialog summary { cursor: pointer; font-weight: 600; }
@@ -538,7 +548,9 @@ dialog details p { margin: .4rem 0; }
 @media (max-width: 760px) {
   html, body { overscroll-behavior: none; }
   .term-box > .stats-open, #splitter, .pane-head, #panel { display: none; }
-  .bar .commands .stats-open { order: 2; }
+  /* faint, as it isn't one of the commands */
+  .bar .commands .stats-open { order: -2; margin: 0 -.35rem 0 -.6rem; padding: 0; width: 2.75rem; justify-content: center; border-color: transparent; color: var(--bar-fg); opacity: .5; }
+  .bar .commands .stats-open .icon { width: 1.15rem; height: 1.15rem; }
   #runs { grid-area: term; inset: auto .4rem .2rem; }
   :root[data-typing] #runs { display: none; }
   /* --visible: the height the keyboard leaves (main.js) */
@@ -605,8 +617,6 @@ dialog details p { margin: .4rem 0; }
   #views .icon { width: 1.4rem; height: 1.4rem; }
   #views [aria-current] { color: var(--link); font-weight: 600; box-shadow: inset 0 2px var(--accent); }
   #views .count { position: absolute; top: .25rem; left: calc(50% + .5rem); }
-  @keyframes busy { 50% { opacity: .35; } }
-  #views .count.busy { animation: busy 1.2s infinite; }
 
   /* the dialog is a sheet that comes up from the bottom */
   dialog {
@@ -626,4 +636,3 @@ dialog details p { margin: .4rem 0; }
 @media (min-width: 396px) and (max-width: 500px) {
   #dashboard { width: calc(100% / .9); height: calc(100% / .9); transform: scale(.9); }
 }
-@media (prefers-reduced-motion: reduce) { #views .count.busy { animation: none; } }

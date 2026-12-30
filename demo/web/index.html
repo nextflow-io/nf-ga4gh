@@ -102,6 +102,8 @@
       <header class="bar">
         <h1>nf-ga4gh <span class="demo">demo</span> <span class="zap" aria-hidden="true">⚡</span></h1>
         <div class="actions commands">
+          <button class="stats-open phone" type="button" aria-label="Debug: performance and network">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
           <button id="run-hello" class="primary" type="button" disabled title="Type nextflow run hello.nf">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span class="label">Run hello.nf</span></button>
           <button id="examples-open" type="button" title="Workflows to run, and their code">
@@ -110,8 +112,6 @@
             <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg><span class="label">List TES tasks</span></button>
           <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
-          <button class="stats-open phone" type="button">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg><span class="label">Debug</span></button>
         </div>
         <span class="sep" aria-hidden="true"></span>
         <div class="actions tools">
@@ -177,7 +177,8 @@
           <button id="tab-tes" class="pane-tab" type="button" role="tab" aria-selected="true" aria-controls="tes-view">TES tasks</button>
           <button id="tab-drs" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="drs-view">
             DRS objects <span id="drs-count" class="count" hidden></span></button>
-          <button id="tab-live" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="live-view">Diagram</button>
+          <button id="tab-live" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="live-view">
+            Diagram <span id="live-count" class="count" hidden></span></button>
           <button id="tab-examples" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="examples-view">Examples</button>
         </div>
         <div class="pane-actions">
@@ -222,7 +223,6 @@
       <div id="live-view" class="view" role="tabpanel" aria-labelledby="tab-live" hidden></div>
       <!-- the examples in the machine's home folder, from examples.js -->
       <div id="examples-view" class="view" role="tabpanel" aria-labelledby="tab-examples" hidden>
-        <p class="hint">Each one is a file in the machine's home folder, to run, read and change.</p>
         <ul id="examples-list"></ul>
       </div>
     </aside>
@@ -238,7 +238,8 @@
         <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg><span>DRS objects</span>
         <span id="drs-badge" class="count" hidden></span></button>
       <button type="button" data-view="live">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#sitemap"/></svg><span>Diagram</span></button>
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#sitemap"/></svg><span>Diagram</span>
+        <span id="live-badge" class="count" hidden></span></button>
       <button type="button" data-view="examples">
         <svg class="icon" aria-hidden="true"><use href="icons.svg#apps"/></svg><span>Examples</span></button>
     </nav>
