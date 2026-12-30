@@ -25,6 +25,9 @@ const NEXTFLOW = {
 const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
 const base = (path) => path.split("/").pop();
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
+// the DRS server on the machine, drs-lite, and what to call the others
+const LOCAL = "localhost:5000";
+const server = (host = LOCAL) => (host === LOCAL ? "drs-lite" : host === "nci-crdc.datacommons.io" ? "NCI CRDC" : cut(host, 16));
 const FAILED = /ERROR|CANCEL|PREEMPT/;
 
 export const RUNS = 10; // to choose from: Nextflow keeps this many logs in a folder
@@ -78,23 +81,24 @@ export function whatHappened(lines, allTasks, objects, running = false) {
   const events = [{ id: "start", at: start.at, step: 0, text: "Nextflow starts" }];
   const add = (id, at, step, text, more = {}) => events.push({ id, at, step, text, ...more });
   const object = (uri) => uri.replace(/^drs:\/\/[^/]*\//, "");
+  const host = (uri) => uri.split("/")[2];
   for (const { kind, at, found } of lines) {
     if (kind === "copied" || kind === "kept") run.origins[found[2]] = object(found[1]);
     if (kind === "kept") add(`kept ${found[1]}`, at, 0, `Already has ${object(found[1])} from an earlier run`, { object: object(found[1]) });
     if (kind === "copied") {
       const asked = lines.find((l) => l.kind === "asked" && l.found[1] === found[1] && l.at >= at);
       if (!asked) continue;
-      add(`ask ${found[1]}`, asked.at, 1, `The DRS client asks drs-lite for ${object(found[1])}`, { object: object(found[1]) });
+      add(`ask ${found[1]}`, asked.at, 1, `The DRS client asks ${server(host(found[1]))} for ${object(found[1])}`, { object: object(found[1]), host: host(found[1]) });
       // the log doesn't say when the file has arrived: it is before a task that reads it is sent
       const reader = allTasks.find((t) => t.inputs?.some((f) => f.url === found[2]));
       const sent = reader && lines.find((l) => l.kind === "sent" && l.found[1] === reader.id);
-      if (sent) add(`get ${found[1]}`, Math.min(asked.at + 50, sent.at - 1), 2, `drs-lite sends the file, ${base(found[2])}`, { object: object(found[1]) });
+      if (sent) add(`get ${found[1]}`, Math.min(asked.at + 50, sent.at - 1), 2, `${server(host(found[1]))} sends the file, ${base(found[2])}`, { object: object(found[1]), host: host(found[1]) });
     }
     if (kind === "opened" && !events.some((e) => e.id === `ask ${found[1]}`)) {
-      const about = { object: object(found[1]), direct: true };
+      const about = { object: object(found[1]), host: host(found[1]), direct: true };
       const sent = lines.find((l) => l.kind === "sent" && l.at >= at);
-      add(`ask ${found[1]}`, at, 1, `The DRS client asks drs-lite for ${about.object}`, about);
-      add(`get ${found[1]}`, Math.min(at + 50, sent ? sent.at - 1 : Infinity), 2, `drs-lite sends ${base(about.object)}, which Nextflow reads itself`, about);
+      add(`ask ${found[1]}`, at, 1, `The DRS client asks ${server(about.host)} for ${about.object}`, about);
+      add(`get ${found[1]}`, Math.min(at + 50, sent ? sent.at - 1 : Infinity), 2, `${server(about.host)} sends ${base(about.object)}, which Nextflow reads itself`, about);
     }
     if (kind === "reused") add(`reuse ${found[1]}`, at, 0, `${found[2]} is reused from an earlier run`);
     if (kind !== "sent") continue;
@@ -142,10 +146,10 @@ const title = (file) => (file === ".command.out" ? "its output" : file);
 
 const CLIENTS = { drs: ["drs-client", "drs"], tes: ["tes-client", "tes"] };
 const LEGS = {
-  1: (e) => ({ color: "green", icon: "search", label: `${base(e.object)}?`, between: CLIENTS.drs, say: `The ${G("DRS client")} asks ${G("drs-lite")} for ${G(e.object)}.` }),
+  1: (e) => ({ color: "green", icon: "search", label: `${base(e.object)}?`, between: CLIENTS.drs, say: `The ${G("DRS client")} asks ${G(server(e.host))} for ${G(cut(e.object, 28))}.` }),
   2: (e) => ({ color: "green", icon: "file-text", label: base(e.object), between: CLIENTS.drs, ...(e.direct
-    ? { say: `${G("drs-lite")} sends the file, which Nextflow reads itself.` }
-    : { also: ["work", "files"], say: `${G("drs-lite")} sends the file, and Nextflow stages it for the task.` }) }),
+    ? { say: `${G(server(e.host))} sends the file, which Nextflow reads itself.` }
+    : { also: ["work", "files"], say: `${G(server(e.host))} sends the file, and Nextflow stages it for the task.` }) }),
   3: (e, t) => ({ color: "blue", icon: "clipboard-list", label: t.name, between: CLIENTS.tes, say: `The ${B("TES client")} posts ${B(t.name)} to ${B(tes.name)}.` }),
   4: (e, t) => ({ color: "blue", icon: "player-play", label: "run", between: ["tes", "task"], say: `${B(tes.name)} runs ${B(t.name)}${t.inputs.length ? `, which reads ${esc(cut(t.inputs[0].name, 28))}` : ""}.` }),
   5: (e, t) => ({ color: "blue", icon: "file-plus", label: "write", between: ["task", "work"], say: `${B(t.name)} writes ${esc(cut(title(t.outputs[0].name), 28))} to the ${A("work directory")}.` }),
@@ -165,12 +169,15 @@ export const TEXTS = {
   "or Sprocket,": () => "",
   "py-tes, …": () => "",
   "or TESK, Poiesis, …": () => "",
+  "drs-lite": (r) => server(r.shown),
+  ":5000": (r) => (r.shown === LOCAL ? ":5000" : "public"),
+  "each file in ~/drs is an object": (r, max, text) => (r.shown === LOCAL ? text : "outside this tab"),
   "run main.nf": (r) => (r.file ? `run ${cut(r.file, 16)}` : ""),
-  "file('drs://localhost:5000/data/input.txt')": (r) => (r.usesDrs ? `file('drs://localhost:5000/${cut(r.object, 26)}')` : "no drs:// inputs in this run"),
+  "file('drs://localhost:5000/data/input.txt')": (r) => (r.usesDrs ? `file('drs://${cut(`${r.host}/${r.object}`, 41)}')` : "no drs:// inputs in this run"),
   "asks the server for the object, then for the URL of its file,": (r, max, text) => (r.usesDrs ? text : ""),
   "which Nextflow stages for the task": (r, max, text) => (r.usesDrs ? (r.direct ? "which Nextflow reads itself" : text) : ""),
   "becomes a file for the task": (r, max, text) => (r.usesDrs ? (r.direct ? "is read by Nextflow itself" : text) : ""),
-  "drs://localhost:5000/": (r) => (r.usesDrs ? "drs://localhost:5000/" : "no drs:// inputs in this run"),
+  "drs://localhost:5000/": (r) => (r.usesDrs ? `drs://${cut(r.host, 26)}/` : "no drs:// inputs in this run"),
   "  data/input.txt": (r) => (r.usesDrs ? `  ${cut(r.object, 28)}` : ""),
   "data/input.txt": (r) => cut(r.object, 24),
   "results/": (r) => (r.published ? `${cut(r.published.replace(/\/?[^/]*$/, ""), 22)}/` : ""),
@@ -188,9 +195,9 @@ export const TEXTS = {
   "0: it worked": (r) => (r.task?.exit === undefined ? "" : `${r.task.exit}: it ${r.task.exit ? "failed" : "worked"}`),
   '  "id": "data/input.txt",': (r) => `  "id": "${json(cut(r.object, 34))}",`,
   '   "data/input.txt",': (r) => `   "${json(cut(r.object, 24))}",`,
-  '  "self_uri": "drs://localhost:5000/data/input.txt",': (r) => `  "self_uri": "drs://localhost:5000/${json(cut(r.object, 24))}",`,
-  '  "size": 373,': (r) => `  "size": ${r.size},`,
-  ' "size": 373,': (r) => ` "size": ${r.size},`,
+  '  "self_uri": "drs://localhost:5000/data/input.txt",': (r) => `  "self_uri": "drs://${json(cut(`${r.host}/${r.object}`, 39))}",`,
+  '  "size": 373,': (r) => `  "size": ${r.size || "…"},`,
+  ' "size": 373,': (r) => ` "size": ${r.size || "…"},`,
   '  "checksums": [{ "type": "sha-256", "checksum": "4d446d…" }],': (r) => `  "checksums": [{ "type": "sha-256", "checksum": "${r.sum.slice(0, 6)}…" }],`,
   '{ "name": "MY_TASK (1)",': (r) => (r.task ? `{ "name": "${json(cut(r.task.name, 22))}",` : "{"),
   '  "inputs":  [{ "path": "/work/input.txt", … }, …],': (r) => `  "inputs":  [{ "path": "/work/${json(cut(r.input || ".command.sh", 24))}", … }, …],`,
@@ -300,8 +307,10 @@ export function setUpLive(box, type, shown, news) {
     const read = event && [1, 2].includes(event.step) ? event.object : task?.inputs.find((f) => f.from)?.from;
     const object = read ?? events.find((e) => e.object && !e.fresh)?.object ?? objects[0]?.id ?? "";
     const o = objects.find((x) => x.id === object);
+    const host = events.find((e) => e.object === object && e.host)?.host ?? LOCAL;
     return {
-      file: run?.script ?? "", usesDrs: usesDrs(), direct: events.some((e) => e.direct && e.object === object), task, object, size: o?.size ?? 0, sum: o?.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "",
+      shown: event?.step === 7 ? LOCAL : host, // it publishes to the machine's own
+      file: run?.script ?? "", usesDrs: usesDrs(), host, direct: events.some((e) => e.direct && e.object === object), task, object, size: o?.size ?? 0, sum: o?.checksums?.find((c) => c.type === "sha-256")?.checksum ?? "",
       published: (event?.fresh ? event : events.findLast((e) => e.fresh))?.object ?? "",
       input: task?.inputs[0]?.name ?? "", output: task?.outputs[0]?.name ?? "",
       script: (scripts.get(task?.folder) ?? "").split("\n"),
@@ -325,6 +334,7 @@ export function setUpLive(box, type, shown, news) {
     });
     story.over = Boolean(run.end);
     $(".chapters").classList.toggle("many", story.chapters.length > 10);
+    $(".chapters").classList.toggle("crowded", story.chapters.length > 12);
     $(".chapters").classList.toggle("most", story.chapters.length > 18);
     if (another || story.legs.length !== before) tour?.changed(another, story.legs.findIndex((leg) => leg.event.id === playing));
     else tour?.redrawn();
@@ -410,7 +420,7 @@ export function setUpLive(box, type, shown, news) {
     return /^[\w.~*/-]+$/.test(s) ? s : quote(p);
   };
   function lookAt(e) {
-    if (e.step === 1 || e.step === 7) return `curl -s localhost:5000/ga4gh/drs/v1/objects/${/^[\w./-]+$/.test(e.object) ? e.object : quote(encodeURI(e.object))} | jq`;
+    if (e.step === 1 || e.step === 7) return `curl -s ${e.host ?? LOCAL}/ga4gh/drs/v1/objects/${/^[\w./-]+$/.test(e.object) ? e.object : quote(encodeURI(e.object))} | jq`;
     const task = taskOf(e.task);
     if (e.step === 3 && task.folder) return `cat ${path(`${task.folder}/.command.sh`)}`;
     if (e.step === 5) return `head ${path(task.outputs[0].url)}`;

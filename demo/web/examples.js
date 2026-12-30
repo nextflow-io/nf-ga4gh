@@ -1,12 +1,17 @@
 // The examples in the machine's home folder, for the page's Examples tab
 // (setUpExamples in main.js) and for `node run.mjs --examples`, which runs every
 // command here and looks for what it `prints`.
-const NEXTFLOW = "Nextflow, with nf-ga4gh", CLIENTS = "The same server, other TES clients", MORE = "More with Nextflow", SERVER = "Test the server";
+// `online`: it reads from a public site, so run.mjs leaves it out.
+const NEXTFLOW = "Nextflow, with nf-ga4gh", REAL = "Real data, from public sites", CLIENTS = "The same server, other TES clients", MORE = "More with Nextflow", SERVER = "Test the server";
 export const EXAMPLES = [
   { file: "hello.nf", group: NEXTFLOW, about: "Two tasks, sent to a TES server over the GA4GH TES API.",
     run: { command: "nextflow run hello.nf", prints: /hello (wasm|linux) from a TES task[^]*hello (wasm|linux) from a TES task/ } },
   { file: "drs.nf", group: NEXTFLOW, about: "Reads a GA4GH DRS object and publishes a new one.",
     run: { command: "nextflow run drs.nf", prints: /published as drs:/ } },
+  { file: "tcga.nf", group: REAL, client: "NCI's DRS server", online: true, about: "Compares the mutations of four lung tumours, from the National Cancer Institute's DRS server.",
+    run: { command: "nextflow run tcga.nf", prints: /TCGA-55-8615 +- +G12C/ } },
+  { file: "genome.nf", group: REAL, client: "GitHub", online: true, about: "Reads the genome of SARS-CoV-2 from a public link.",
+    run: { command: "nextflow run genome.nf", prints: /29829 bases, [\d.]+% GC/ } },
   { file: "hello.wdl", group: CLIENTS, client: "Sprocket", project: "sprocket", about: "The two tasks of hello.nf as a WDL workflow, run by Sprocket.",
     run: { command: "sprocket run hello.wdl --target hello", prints: /hello wasm from a TES task, sent by Sprocket[^]*hello linux from a TES task, sent by Sprocket/ } },
   { file: "py-tes.py", group: CLIENTS, client: "py-tes", project: "py-tes", about: "A TES task sent with the py-tes library.",

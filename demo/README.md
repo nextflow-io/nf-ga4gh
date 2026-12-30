@@ -16,8 +16,11 @@ Its limits:
 
 - Tasks run directly on the machine, not in containers, so a process's
   `container` setting is ignored.
-- The machine has no network access: `s3://`, `https://` and outside `drs://`
-  files won't load. Sample files are in `~/drs`.
+- The machine reaches only a few public data sites, over plain `http://`: the page asks
+  them for it (`network` in `web/main.js`), so they must let web pages read them.
+  `tcga.nf` reads four tumours' mutations from the National Cancer Institute's DRS server.
+  Its storage doesn't let web pages in, so `web/sw.js` gets the file from the Genomic Data
+  Commons, which has the same one. Everything else, such as `s3://` and `https://`, fails.
 - Visitors work as an ordinary user. Funnel runs as root, because
   `nocontainer`, which stands in for Docker, needs it.
 - It needs nf-ga4gh 1.6.2 or later. Earlier versions could deadlock with
@@ -205,9 +208,10 @@ measurements, and what each step saved, are in this file's git history.
   can't, the service worker (`web/sw.js`) adds them, and the page reloads once.
 - **Without a service worker,** as in some private windows and in the browser inside
   apps such as LinkedIn on iPhones, the page starts the machine with one CPU. `hello.nf`
-  takes about 8 s there, and the page's own list of tasks takes the place of Funnel's
-  dashboard. `node serve.mjs --plain` serves the site without the headers, to try that.
-- **Funnel's dashboard** is answered by the service worker, which asks Funnel in the
+  takes about 8 s there, and the page writes Funnel's dashboard into its frame itself
+  (`web/dashboard.js`), without Back, or a tab of its own. If a new version of Funnel
+  breaks that, the page's own list of tasks takes its place. `node serve.mjs --plain` serves the site without the headers, to try that.
+- **Funnel's dashboard** is otherwise answered by the service worker, which asks Funnel in the
   machine. It leaves out the dashboard's links to Google Fonts, and makes it work under
   a path such as `/nf-ga4gh/`.
 - **Phones** show one view at a time, with tabs along the bottom, and a row of keys such

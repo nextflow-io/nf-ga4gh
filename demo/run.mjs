@@ -54,7 +54,11 @@ const options = { env: { NXF_ANSI_LOG: "false" }, timeout: 1_800_000 };
 
 if (examples) {
   let failed = 0;
-  for (const { file, run, then } of EXAMPLES) {
+  for (const { file, run, then, online } of EXAMPLES) {
+    if (online) {
+      console.log(`skipped ${run.command}: it reads from a public site, through the page`);
+      continue;
+    }
     for (const { command, prints } of [run, then].filter(Boolean)) {
       t = Date.now();
       const r = await vm.exec("sh", ["-c", `cd ~ && [ -f ${file} ] && ${command}`], options);

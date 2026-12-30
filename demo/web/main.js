@@ -10,6 +10,7 @@ import { credits, line, link, named, projects } from "./credits.js";
 import { editor } from "./editor.js";
 import { text as fileText } from "./files.js";
 import { startLoading } from "./loading.js";
+import { setUpDirectDashboard } from "./dashboard.js";
 import { mark, noteRequest, noteStart, reloading, setUpStats } from "./stats.js";
 import { steady } from "./steady.js";
 import { onTheMove, setUpSheet } from "./sheet.js";
@@ -312,8 +313,16 @@ async function download(parts, { compressedBytes }, kept, ready) {
 }
 
 // The machine was saved with a network device, so a restore needs one. This
-// one points at a Wisp proxy that is never there: the demo has no network.
-const offline = { kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/" } };
+// one points at a Wisp proxy that is never there, so the machine reaches only `routes`.
+const network = { kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/", routes: {
+  // the page asks these for what the machine asks them for, over plain HTTP. They let
+  // web pages read them, which is up to each site
+  ...Object.fromEntries(["1000genomes.s3.amazonaws.com", "ftp.sra.ebi.ac.uk", "hgdownload.soe.ucsc.edu",
+    "api.gdc.cancer.gov"].map((host) => [host, `https://${host}`])),
+  // sw.js answers for these
+  "nci-crdc.datacommons.io": new URL("crdc", location.href).href,
+  "raw.githubusercontent.com": new URL("github", location.href).href,
+} } };
 
 // The light and dark toggle: the page's colours, and the terminal's to match.
 // It shows a sun on the dark theme (click for light) and a moon on the light.
@@ -678,6 +687,9 @@ let compliance; // setUpCompliance()
 let examples; // setUpExamples()
 
 function run(command) {
+  // some browsers in apps have no service worker, which these need (sw.js)
+  const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
+  if (needs && !navigator.serviceWorker?.controller) return toast(`${needs} doesn't work in this browser. Open the page in Safari, Chrome or Firefox, not inside another app.`);
   // on phones, a workflow that is run from the Diagram tab is followed there
   if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
     openView("tes");
@@ -865,9 +877,9 @@ function toast(text, seconds = 6) {
 // The TES server's own web dashboard in a frame, if it has one (Funnel does), through
 // sw.js: the worker passes the dashboard's requests here, and this page fetches them
 // from the server in the VM. The worker starts while the machine downloads; the frame
-// opens once the machine is running (startDashboard). The list of tasks (task-list.js) is
-// for every server, and where there are no service workers (Firefox in a private
-// window, for one).
+// opens once the machine is running (startDashboard). Without a service worker, as in the
+// browsers inside some apps, dashboard.js does it. The list of tasks (task-list.js) is for
+// every server.
 let machineStarted;
 const machine = new Promise((resolve) => (machineStarted = resolve));
 
@@ -980,8 +992,7 @@ function setUpTasksAs() {
 }
 
 // Returns the dashboard's frame, or null where there is only the list.
-async function startDashboard(ready) {
-  const has = (await ready) && tes.dashboard;
+function startDashboard(has = Boolean(tes.dashboard)) {
   $("tasks-as").querySelector("[data-as=dashboard]").hidden = !has;
   if (!has && root.dataset.tasksAs === "dashboard") showTasksAs("list");
   return has ? $("dashboard") : null;
@@ -1140,7 +1151,7 @@ async function main() {
     memoryMiB: info.memoryMiB,
     cpus: info.cpus,
     restore: snapshot,
-    net: offline,
+    net: network,
     // Several CPUs need a cross-origin isolated page. One doesn't, in a worker
     // either: patchUnkernel in site.mjs changes only the worker's code.
     worker: true,
@@ -1320,7 +1331,17 @@ async function main() {
     if (!res.ok) throw new Error(`${path}: ${res.status}`);
     return res.json();
   });
-  const dashboard = await startDashboard(dashboardReady);
+  let dashboard = startDashboard();
+  const direct = await dashboardReady ? null : setUpDirectDashboard($("dashboard"), vm, tes.endpoint);
+  let opened = false;
+  const openDashboard = () => {
+    if (!direct) opened ? dashboard.contentWindow?.location.reload() : (dashboard.src = "tasks"); // beside this page, in the worker's scope
+    else direct().catch((err) => {
+      console.warn("No dashboard:", err);
+      dashboard = startDashboard(false);
+    });
+    opened = true;
+  };
   let seen = "";
   let reloaded = 0;
   let current = ""; // the tasks and their states
@@ -1335,11 +1356,9 @@ async function main() {
   });
   const showDashboard = () => {
     if (!dashboard || !shown("tes") || $("dashboard-box").hidden) return;
-    if (!dashboard.src) {
-      dashboard.src = "tasks"; // beside this page, in the worker's scope
-      $("dashboard-wait").hidden = true;
-    } else if (current !== seen && Date.now() - reloaded > 2000) dashboard.contentWindow?.location.reload();
-    else return;
+    if (opened && (current === seen || Date.now() - reloaded <= 2000)) return;
+    openDashboard();
+    $("dashboard-wait").hidden = true;
     seen = current;
     reloaded = Date.now();
   };

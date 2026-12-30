@@ -474,6 +474,7 @@ dialog details p { margin: .4rem 0; }
 #export * { transition: none !important; }
 .diagram-player.idle .handle, .diagram-player.idle .diagram-play { visibility: hidden; }
 .chapters.many span, .chapters.most { display: none; }
+@container (max-width: 460px) { .chapters.crowded { display: none; } }
 :is(#diagram, #live, #export) .drawn { position: relative; overflow: hidden; } /* labels that are hidden can be past its edges */
 :is(#diagram, #live, #export) .moving .top { opacity: 0; } /* its outlines are put in place when the boxes are */
 :is(#diagram, #live, #export) svg.piece { position: absolute; left: 0; top: 0; width: var(--piece); height: var(--piece); overflow: visible; pointer-events: none; will-change: transform, opacity; }
