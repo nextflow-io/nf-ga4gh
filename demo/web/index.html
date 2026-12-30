@@ -103,14 +103,14 @@
       <header class="bar">
         <h1>nf-ga4gh <span class="demo">demo</span> <span class="zap" aria-hidden="true">⚡</span></h1>
         <div class="actions commands">
-          <button id="run-hello" class="primary" type="button" disabled title="Type nextflow run hello.nf">
+          <button id="run-hello" class="primary" type="button" title="Type nextflow run hello.nf">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span class="label">Run hello.nf</span></button>
-          <button id="examples-open" type="button" title="Workflows to run, and their code">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#apps"/></svg><span class="label">Examples</span></button>
-          <button id="list-tasks" type="button" disabled title="Ask the server for its tasks over the TES API">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg><span class="label">List TES tasks</span></button>
+          <button id="list-tasks" type="button" title="Ask the server for its tasks over the TES API">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg><span class="label">List tasks</span></button>
           <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
+          <button id="menu-open" type="button" aria-label="Examples" aria-expanded="false" aria-controls="menu" title="All the examples">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#menu-2"/></svg><span class="label">Examples</span></button>
           <button class="stats-open phone" type="button" aria-label="Debug: performance and network">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
         </div>
@@ -131,6 +131,9 @@
           <span id="copied" role="status"></span>
         </div>
       </header>
+
+      <!-- every example, from its button above (menu.js) -->
+      <div id="menu" role="group" aria-label="Examples" hidden></div>
 
       <div id="terminal" class="waiting"></div>
 
@@ -192,7 +195,7 @@
         </div>
       </div>
       <div id="tes-view" class="view" role="tabpanel" aria-labelledby="tab-tes">
-        <div id="tasks-as" role="group" aria-label="What to show of the TES server">
+        <div id="tasks-as" class="choice" role="group" aria-label="What to show of the TES server">
           <button type="button" data-as="dashboard" aria-pressed="true">Dashboard</button>
           <button type="button" data-as="list" aria-pressed="false">Task list</button>
           <button type="button" data-as="compliance" aria-pressed="false">Compliance</button>
@@ -210,16 +213,18 @@
         <footer id="tes-credit"><p class="credit"></p></footer>
       </div>
       <div id="drs-view" class="view" role="tabpanel" aria-labelledby="tab-drs" hidden>
-        <p class="hint">
+        <div id="drs-servers" class="choice" role="group" aria-label="DRS server"></div>
+        <p class="hint" id="drs-hint">
           The files under <code>~/drs</code>, which <code>drs-lite</code>, a
           <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
           server, serves at <code>drs://localhost:5000/</code>. <code>drs.nf</code> reads one and publishes
           another. Pick one to fetch it over the DRS API.
         </p>
         <table>
-          <thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">SHA-256</th></tr></thead>
-          <tbody id="drs-body"><tr><td colspan="3">The objects appear here once the machine has started.</td></tr></tbody>
+          <thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">Checksum</th></tr></thead>
+          <tbody id="drs-body"></tbody>
         </table>
+        <button id="drs-more" type="button" hidden>Show more</button>
       </div>
       <div id="live-view" class="view" role="tabpanel" aria-labelledby="tab-live" hidden></div>
       <!-- the examples in the machine's home folder, from examples.js -->

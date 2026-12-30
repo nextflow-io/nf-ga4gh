@@ -64,7 +64,8 @@ is used; `out/` keeps it) and serves `web/` as it is. Edit a file and reload.
 | To change | Edit |
 | --- | --- |
 | The guide that opens with the page | `web/guide.md` |
-| The Examples tab | `web/examples.js`, and the code in `examples/` |
+| The examples, everywhere on the page | `web/examples.js`, and their code in `examples/` |
+| The DRS servers | `web/drs.js` |
 | The credits | `web/credits.js` |
 | The comparison of TES servers, at `matrix/` | `web/matrix/matrix.js` |
 | The diagram | `architecture.py`, which writes `architecture.svg` and `web/diagram.json` |

@@ -83,9 +83,38 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #tes-credit .credit { padding: 0 .7rem; border-radius: 99px; background: var(--under); }
 #tes-credit[hidden] { display: none; }
 /* the button for stats.js, under the terminal's last line */
-.term-box > .stats-open { position: absolute; z-index: 1; left: .35rem; bottom: .2rem; padding: .2rem; border-color: transparent; color: var(--bar-fg); opacity: .35; }
-.term-box > .stats-open:is(:hover, :focus-visible) { opacity: 1; background: var(--bar-hover); }
-.term-box > .stats-open .icon { width: .95rem; height: .95rem; }
+/* in whole pixels, so that its lines are sharp */
+.term-box > .stats-open { position: absolute; z-index: 1; left: 6px; bottom: 3px; padding: 4px; border-color: var(--bar-line); border-radius: 50%; color: var(--bar-fg); }
+.term-box > .stats-open:is(:hover, :focus-visible) { color: var(--bar-fg); background: var(--bar-hover); }
+button.stats-open .icon { width: 18px; height: 18px; }
+:root:has(#stats[open]) button.stats-open { border-color: var(--bar-fg); background: var(--bar-hover); }
+
+/* The menu of examples (menu.js), under its button; on phones, over it */
+#menu { position: absolute; z-index: 4; top: 3.1rem; right: .6rem; width: min(30rem, calc(100% - 1.2rem)); max-height: calc(100% - 5.5rem); box-sizing: border-box; padding: .6rem .8rem;
+  overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--bar-line); border-radius: .7rem; background: var(--term); color: var(--bar-fg); box-shadow: 0 .5rem 2rem rgb(0 0 0 / .4); transform-origin: 90% 0; }
+#menu[hidden] { display: none; }
+/* a tap on it closes the menu, and only that: it opens no keyboard */
+#menu:not([hidden]) ~ #terminal { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { #menu { animation: unfold .18s cubic-bezier(.2, .8, .3, 1); } }
+@keyframes unfold { from { opacity: 0; transform: scale(.94); } }
+#menu-open[aria-expanded="true"] { background: var(--bar-hover); border-color: var(--bar-fg); }
+.pill-line { display: flex; flex-wrap: wrap; gap: .4rem; }
+.pill { border-radius: 99px; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; }
+.pill .icon { width: 1rem; height: 1rem; color: var(--link); }
+.pill:disabled { cursor: not-allowed; text-decoration: line-through; }
+#menu button { color: var(--bar-fg); border-color: var(--bar-line); }
+#menu button:not(:disabled):hover { background: var(--bar-hover); }
+#menu h3 { margin: .9rem 0 .2rem; font-size: .78rem; font-weight: 600; color: color-mix(in srgb, var(--bar-fg) 65%, transparent); }
+#menu h3:first-child { margin-top: .2rem; }
+.menu-item { display: flex; align-items: center; gap: .4rem; border-top: 1px solid color-mix(in srgb, var(--bar-line) 50%, transparent); }
+#menu .menu-run { flex: 1; min-width: 0; align-items: flex-start; gap: .6rem; padding: .5rem .3rem; border: 0; text-align: left; }
+.menu-run .icon { width: 1rem; height: 1rem; margin-top: .15rem; color: var(--link); }
+.menu-run b { display: block; font: 600 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.menu-run small { font-size: .78rem; line-height: 1.35; color: color-mix(in srgb, var(--bar-fg) 72%, transparent); }
+.menu-side { flex: none; display: flex; align-items: center; gap: .3rem; }
+.menu-side button { font-size: .75rem; padding: .25rem .55rem; }
+#menu .menu-side .icon-button { border-color: transparent; padding: .4rem; }
+.menu-side .icon-button .icon { width: 1.1rem; height: 1.1rem; }
 #about-runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.75rem; list-style: none; margin: .6rem 0 0; padding: 0; font-size: .85rem; line-height: 1.45; color: var(--muted); border-bottom: 1px solid var(--line); }
 #about-runs li { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); }
 #about-runs span a { color: var(--fg); font-weight: 600; }
@@ -118,12 +147,12 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 }
 #copied:empty { opacity: 0; }
 .sep { width: 1px; align-self: stretch; margin: .2rem .2rem; background: var(--bar-line); }
-/* a narrower terminal: a shorter title, then icons without their labels
-   (phones have a layout of their own, below) */
+/* a narrower terminal: a shorter title, then icons without their labels (phones have a layout of their own, below) */
 @media (min-width: 761px) {
 @container (max-width: 545px) { .demo, .zap { display: none; } }
 /* the secondary buttons' labels go first, then every label */
-@container (max-width: 1000px) { #list-tasks .label, #stop .label { display: none; } #list-tasks, #stop { padding: .35rem; } }
+@container (max-width: 1000px) { #stop .label { display: none; } #stop { padding: .35rem; } }
+@container (max-width: 800px) { #list-tasks .label { display: none; } #list-tasks { padding: .35rem; } }
 @container (max-width: 680px) { .bar .label { display: none; } .bar button { padding: .35rem; } .bar button.primary { padding: .35rem .5rem; } }
 @container (max-width: 460px) { .bar h1 { display: none; } }
 }
@@ -210,11 +239,12 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 
 /* The tasks as a list (task-list.js), for every TES server */
 #tes-view { position: relative; }
-#tasks-as { display: flex; gap: .25rem; padding: .4rem .6rem; border-bottom: 1px solid var(--line); }
-#tasks-as button { flex: 0 1 auto; padding: .2rem .7rem; border-color: transparent; border-radius: 99px; font-size: .82rem; color: var(--muted); white-space: nowrap; }
-#tasks-as button:hover { color: var(--fg); }
-#tasks-as button[aria-pressed="true"] { color: var(--link); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
-#tasks-as button[hidden] { display: none; }
+#tasks-as { padding: .4rem .6rem; border-bottom: 1px solid var(--line); }
+.choice { display: flex; gap: .25rem; }
+.choice button { flex: 0 1 auto; padding: .2rem .7rem; border-color: transparent; border-radius: 99px; font-size: .82rem; color: var(--muted); white-space: nowrap; }
+.choice button:hover { color: var(--fg); }
+.choice button[aria-pressed="true"] { color: var(--link); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
+.choice button[hidden] { display: none; }
 
 /* The compliance tests (compliance.js) */
 #compliance { flex: 1; min-height: 0; padding: .7rem .9rem .9rem; overflow: auto; }
@@ -250,6 +280,7 @@ div.compliance-test { display: flex; gap: .6rem; padding: .5rem .7rem; }
 .checks pre { margin-top: .25rem; }
 .starts > :only-child { grid-column: 1 / -1; }
 #tasks-list { flex: 1; min-height: 0; padding: .6rem .6rem 2rem; overflow: auto; }
+#tasks-list .pill-line { margin: 0 0 .9rem; }
 #tasks-list > .hint { margin: 1rem .3rem; font-size: .9rem; }
 .task { border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.5); margin-bottom: .45rem; }
 .task > summary { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; cursor: pointer; list-style: none; }
@@ -285,6 +316,9 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 }
 #drs-body td:nth-child(2) { white-space: nowrap; }
 #drs-body td:nth-child(3) { font-family: ui-monospace, monospace; font-size: .8rem; color: var(--muted); }
+#drs-servers { flex-wrap: wrap; margin: 0 -.3rem .5rem; }
+#drs-more { margin: .8rem 0; }
+#drs-more[hidden] { display: none; }
 /* an object that appeared since the last look */
 @keyframes fresh { from { background: color-mix(in srgb, var(--accent) 35%, transparent); } to { background: transparent; } }
 #drs-body tr.fresh { animation: fresh 2.5s ease-out; }
@@ -307,8 +341,7 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 .flow-pick b { display: block; color: var(--fg); font-size: 1.1rem; }
 .flow-pick div { display: flex; flex-wrap: wrap; gap: .5rem; }
 .flow-head[hidden] ~ .flow-pick div { justify-content: center; }
-.flow-pick button { min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.flow-pick .icon { color: var(--link); }
+.flow-pick button { min-height: 2.5rem; padding: 0 1rem; font-size: .85rem; }
 @media (hover: hover) { .flow-pick button:hover { border-color: var(--accent); background: var(--line); } }
 .flow-state { font-size: .85rem; color: var(--muted); }
 .flow-state[data-is="done"] { color: var(--link); }
@@ -392,10 +425,10 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 /* Performance and network */
 /* it points at its button: --from is how high that is, --to how far its middle is from
    the page's side, where the window's own side is */
-#stats { width: 24rem; max-width: 75vw; max-height: min(50dvh, 28rem); margin: 0; inset: auto auto calc(var(--from) + .7rem) var(--to); overflow: visible;
+#stats { width: 24rem; max-width: 75vw; max-height: min(50dvh, 28rem); margin: 0; inset: auto auto calc(var(--from) + 14px + 8px) var(--to); overflow: visible;
   border: 1px solid var(--line); border-radius: .5rem .5rem .5rem 0; box-shadow: 0 .5rem 2rem rgb(0 0 0 / .35); transform-origin: 0 calc(100% + 1rem); }
 #stats[open] { display: flex; flex-direction: column; }
-#stats[data-side="right"] { inset: auto var(--to) calc(var(--from) + .7rem) auto; border-radius: .5rem .5rem 0; transform-origin: 100% calc(100% + 1rem); }
+#stats[data-side="right"] { inset: auto var(--to) calc(var(--from) + 14px + 8px) auto; border-radius: .5rem .5rem 0; transform-origin: 100% calc(100% + 1rem); }
 /* the point, over the window's own line, with one side straight on from the window's */
 #stats .point { position: absolute; top: 100%; right: -1px; width: 14px; height: 14px; overflow: visible; transform: none; fill: none; stroke: var(--line); stroke-width: 1; stroke-miterlimit: 4; pointer-events: none; }
 #stats .point path:first-child { fill: var(--bg); stroke: none; }
@@ -407,8 +440,10 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 #stats .dialog-close { top: .35rem; right: .35rem; }
 @media (max-width: 760px) { #stats .dialog-body { font-size: .7rem; } #stats .dialog-close { top: -.05rem; right: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  #stats[open] { animation: grow .22s cubic-bezier(.2, .8, .3, 1); }
-  @keyframes grow { from { opacity: 0; transform: scale(.1); } }
+  /* it comes out of its button, and goes back into it (at once in older browsers) */
+  #stats { opacity: 0; transform: translateY(8px) scale(.92); transition: opacity .14s ease-in, transform .14s ease-in, display .14s allow-discrete, overlay .14s allow-discrete; }
+  #stats[open] { opacity: 1; transform: none; transition: opacity .16s ease-out, transform .24s cubic-bezier(.2, .9, .3, 1.15), display .24s allow-discrete, overlay .24s allow-discrete; }
+  @starting-style { #stats[open] { opacity: 0; transform: translateY(8px) scale(.92); } }
 }
 #stats dl { display: grid; grid-template-columns: minmax(0, max-content) 1fr; margin: .4rem 0 .8rem; }
 #stats :is(dt, dd) { margin: 0; padding: .22rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
@@ -421,6 +456,10 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 #stats :is(th, td) { padding: .3rem .8rem .3rem 0; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
 #stats .refused { color: #cf222e; font-weight: 600; }
 :root:not([data-theme="light"]) #stats .refused { color: #ff7b72; }
+#examples-list .moved { margin: .3rem 0 0; font-size: .85rem; }
+.example.gone h4 > span:first-child { text-decoration: line-through; color: var(--muted); }
+.example.gone .code { opacity: .6; }
+.example-buttons [hidden] { display: none; }
 .example-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .example-buttons .primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
 /* an example's code, in GitHub's colours, which can be edited (editor.js) */
@@ -569,12 +608,11 @@ dialog details p { margin: .4rem 0; }
    laid out, so the terminal keeps its size while another one shows. */
 @media (max-width: 760px) {
   html, body { overscroll-behavior: none; }
-  .term-box > .stats-open, #splitter, .pane-head, #panel { display: none; }
-  /* faint, as it isn't one of the commands */
-  .bar .commands .stats-open { order: 2; position: sticky; right: -.6rem; margin: 0 -.6rem 0 auto; padding: 0; width: 2.75rem; justify-content: center; border-color: transparent; color: color-mix(in srgb, var(--bar-fg) 35%, transparent); }
-  .bar .commands .stats-open .icon { width: 1.15rem; height: 1.15rem; }
+  .not-phone, #splitter, .pane-head, #panel { display: none; }
+  #runs { transition: opacity .15s; }
+  :root:has(#stats[open]) #runs { opacity: 0; } /* the bubble would cut through it */
   #runs { grid-area: term; inset: auto .4rem .2rem; }
-  :root[data-typing] #runs { display: none; }
+  :root[data-typing] :is(#runs, #menu) { display: none; }
   /* --visible: the height the keyboard leaves (main.js) */
   .panes {
     position: fixed; inset: 0 0 auto; height: var(--visible, 100dvh);
@@ -582,7 +620,7 @@ dialog details p { margin: .4rem 0; }
     grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
   }
   .term-box, #tasks { grid-area: 1 / 1; }
-  :root:not([data-view="terminal"]) :is(#terminal, #loading, #runs, .commands), :root:is([data-view="tes"], [data-view="drs"], [data-view="examples"]) #toast, :root[data-view="terminal"] #tasks { visibility: hidden; }
+  :root:not([data-view="terminal"]) :is(#terminal, #loading, #runs, .commands, #menu), :root:is([data-view="tes"], [data-view="drs"], [data-view="examples"]) #toast, :root[data-view="terminal"] #tasks { visibility: hidden; }
   :root:not([data-view="terminal"]) :is(#font-smaller, #font-larger) { display: none; } /* they are first, so the others stay where they are */
   #tasks { margin-top: calc(env(safe-area-inset-top) + 3.05rem); } /* under the title and tools, which every view has */
 
@@ -597,8 +635,8 @@ dialog details p { margin: .4rem 0; }
     padding-top: env(safe-area-inset-top);
   }
   .bar { display: contents; }
-  .bar h1 { grid-area: title; align-self: center; padding-left: .9rem; color: var(--bar-fg); font-size: 1rem; }
   .sep { display: none; }
+  .bar h1 { grid-area: title; align-self: center; padding-left: .9rem; color: var(--bar-fg); font-size: 1rem; }
   .tools { grid-area: tools; padding: .15rem .25rem; gap: 0; }
   .bar .tools button { width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center; border-color: transparent; }
   @media (max-width: 385px) { .zap { display: none; } .bar .tools button { width: 2.4rem; } }
@@ -606,16 +644,17 @@ dialog details p { margin: .4rem 0; }
   #terminal, :root[data-typing] #terminal { grid-area: term; position: relative; inset: auto; margin: .25rem .25rem 1.9rem .6rem; min-width: 0; min-height: 0; }
   #loading { grid-area: term; position: relative; }
   #animation { inset: 0; height: 100%; }
-  .commands {
-    grid-area: commands; z-index: 3; background: var(--term); /* over the pill as it goes */
-    margin: 0; padding: .5rem .6rem; gap: .5rem; min-width: 0;
-    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-  }
-  .commands::-webkit-scrollbar { display: none; }
-  .bar .commands button { flex: none; min-height: 2.75rem; padding: 0 .9rem; font-size: .95rem; background: var(--term); }
+  .commands { grid-area: commands; z-index: 3; margin: 0; padding: 8px 10px; gap: 8px; min-width: 0; background: var(--term); } /* over the pill as it goes */
+  .bar .commands button { flex: 1 1 auto; justify-content: center; min-height: 2.75rem; padding: 0 .4rem; font-size: .95rem; background: var(--term); }
   .bar .commands button.primary { background: var(--accent); }
-  #list-tasks { order: 1; }
-  #examples-open { display: none; } /* it has a tab */
+  .bar .commands :is(#menu-open, .stats-open) { flex: none; width: 2.75rem; padding: 0; }
+  #menu-open .label { display: none; }
+  .bar .commands .stats-open { border-radius: 50%; }
+  .bar .commands .icon { width: 20px; height: 20px; }
+  .bar .commands .stats-open .icon { width: 24px; height: 24px; } /* the size that it was drawn for */
+  @media (max-width: 360px) { :is(#run-hello, #list-tasks, #stop) .icon { display: none; } }
+  #menu { grid-area: term; align-self: end; position: relative; inset: auto; width: auto; max-height: calc(100% - 3.5rem); margin: 0 .6rem .1rem; transform-origin: 80% 100%; }
+  .menu-run b { font-size: .9rem; } .menu-run small { font-size: .82rem; }
   /* Stop takes the place of Run hello.nf while a command runs */
   :root:not([data-busy]) #stop, :root[data-busy] #run-hello { display: none; }
   .bar .commands #stop { order: -1; border-color: #e5484d; }

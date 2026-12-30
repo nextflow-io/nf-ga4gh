@@ -7,6 +7,8 @@ import { showDiagram } from "./diagram.js";
 import { name } from "./tour.js";
 import { tes } from "./tes.js";
 import { EXAMPLES } from "./examples.js";
+import { pills } from "./example-files.js";
+import { LOCAL, serverName } from "./drs.js";
 
 const NEXTFLOW = {
   started: /Launcher - \$> (.*)/,
@@ -25,9 +27,7 @@ const NEXTFLOW = {
 const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
 const base = (path) => path.split("/").pop();
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
-// the DRS server on the machine, drs-lite, and what to call the others
-const LOCAL = "localhost:5000";
-const server = (host = LOCAL) => (host === LOCAL ? "drs-lite" : host === "nci-crdc.datacommons.io" ? "NCI CRDC" : cut(host, 16));
+const server = (host) => serverName(host) ?? cut(host, 16);
 const FAILED = /ERROR|CANCEL|PREEMPT/;
 
 export const RUNS = 10; // to choose from: Nextflow keeps this many logs in a folder
@@ -243,17 +243,11 @@ export function setUpLive(box, type, shown, news) {
     <ol class="flow-events"></ol>
     <div class="flow-pick"><p>${PICK}</p><div role="group" aria-label="Workflows to run"></div></div>`;
   const $ = (selector) => box.querySelector(selector);
-  for (const { file, about, run: { command } } of EXAMPLES.filter((e) => e.run.command.startsWith("nextflow run "))) {
-    const pill = document.createElement("button");
-    pill.type = "button";
-    pill.title = about;
-    pill.innerHTML = `<svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg>${file}`;
-    pill.onclick = () => {
-      starting(command);
-      type(command);
-    };
-    $(".flow-pick div").append(pill);
-  }
+  // those that aren't Nextflow's have no log to draw
+  pills($(".flow-pick div"), EXAMPLES.filter((e) => e.run.command.startsWith("nextflow run ")), ({ run: { command } }) => {
+    starting(command);
+    type(command);
+  });
   let run = null, events = [], objects = []; // the run that is shown
   let runs = [];          // the last ones, newest first: { run, events, objects, log: the time its log starts with }
   let earlier = false;    // one was picked that isn't the last: it stays until another starts

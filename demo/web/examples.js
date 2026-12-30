@@ -2,6 +2,7 @@
 // `node run.mjs --examples`, which runs every command here and looks for what it `prints`.
 // `online`: it reads from a public site, so run.mjs leaves it out.
 const NEXTFLOW = "Nextflow, with nf-ga4gh", REAL = "Real data, from public sites", CLIENTS = "The same server, other TES clients", MORE = "More with Nextflow", SERVER = "Test the server";
+export const HOME = "/home/user";
 export const EXAMPLES = [
   { file: "hello.nf", group: NEXTFLOW, about: "Two tasks, sent to a TES server over the GA4GH TES API.",
     run: { command: "nextflow run hello.nf", prints: /hello (wasm|linux) from a TES task[^]*hello (wasm|linux) from a TES task/ } },
