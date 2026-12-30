@@ -1190,6 +1190,10 @@ async function main() {
       });
     }
     box.hidden = false;
+    // in the middle of what is under the bar, as the diagram's block is in the
+    // middle of what is under its tabs, so that the two sit at the same height
+    const area = $("terminal").getBoundingClientRect(), under = box.offsetParent?.getBoundingClientRect();
+    if (under) box.style.top = `${Math.round((area.top - under.top + under.height) / 2)}px`;
   }
 
   // A command typed by hand, kept as it is typed: the page knows the commands it sends

@@ -44,7 +44,7 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   now.append(make("h3", "", "Running"), nowLine, bar, nowTime);
   const nothing = make("p", "hint");
   const NOTHING = {
-    fresh: "<b>No tasks run yet.</b> Pick an example or type a command, and this says how it is getting on.",
+    fresh: "<b>No tasks run yet.</b> Pick an example or type a command, and see the task progress here\u2026",
     again: "<b>Nothing is running.</b> Pick an example, type a command, or run one below again.",
   };
   let said; // which of the two it says now
