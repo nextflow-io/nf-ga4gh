@@ -49,12 +49,15 @@ self.addEventListener("fetch", (event) => {
 // objects, but not the storage that it says they are in. The Genomic Data Commons, whose
 // data it is, has the same files by the same names, and lets pages read them. So say that
 // they are there. (Over http: the page's own network, in main.js, asks over https.)
+const objects = new Map(); // what it said: Nextflow asks for each several times
 async function crdc(path) {
+  if (objects.has(path)) return Response.json(objects.get(path));
   try {
     const res = await fetch(`https://nci-crdc.datacommons.io${path}`, { headers: { accept: "application/json" } });
     if (!res.ok) return new Response(await res.text(), { status: res.status });
     const object = await res.json();
     if (object.access_methods) object.access_methods = [{ type: "https", access_url: { url: `http://api.gdc.cancer.gov/data/${object.id}` } }];
+    objects.set(path, object);
     return Response.json(object);
   } catch (err) {
     return new Response(`The page could not reach the server: ${err.message}`, { status: 502 });
