@@ -208,9 +208,10 @@ measurements, and what each step saved, are in this file's git history.
   can't, the service worker (`web/sw.js`) adds them, and the page reloads once.
 - **Without a service worker,** as in some private windows and in the browser inside
   apps such as LinkedIn on iPhones, the page starts the machine with one CPU. `hello.nf`
-  takes about 8 s there, and the page's own list of tasks takes the place of Funnel's
-  dashboard. `node serve.mjs --plain` serves the site without the headers, to try that.
-- **Funnel's dashboard** is answered by the service worker, which asks Funnel in the
+  takes about 8 s there, and the page writes Funnel's dashboard into its frame itself
+  (`web/dashboard.js`), without Back, or a tab of its own. If a new version of Funnel
+  breaks that, the page's own list of tasks takes its place. `node serve.mjs --plain` serves the site without the headers, to try that.
+- **Funnel's dashboard** is otherwise answered by the service worker, which asks Funnel in the
   machine. It leaves out the dashboard's links to Google Fonts, and makes it work under
   a path such as `/nf-ga4gh/`.
 - **Phones** show one view at a time, with tabs along the bottom, and a row of keys such
