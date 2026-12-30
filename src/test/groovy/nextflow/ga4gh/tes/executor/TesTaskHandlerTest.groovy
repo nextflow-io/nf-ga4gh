@@ -155,6 +155,32 @@ class TesTaskHandlerTest extends Specification {
         'chunks/*.txt' | 'any'  | '/work/chunks/*.txt' | 'FILE'
     }
 
+    def 'should declare the directories of outputs as TES wildcards'() {
+        given:
+        def param = new FileOutParam(new Binding(), [])
+        param.bind(PATTERN)
+        param.type = TYPE
+
+        when:
+        def outputs = outputsOf(param)
+
+        then:
+        outputs*.path == PATHS
+        outputs.every { it.pathPrefix == '/work' && it.url == 'file:///some/dir' }
+        outputs*.type*.toString().unique() == [OUT_TYPE]
+
+        where:
+        PATTERN           | TYPE   | PATHS                                      | OUT_TYPE
+        'chunks/*.txt'    | 'any'  | ['/work/chunk[*s]/*.txt']                  | 'FILE'
+        'stats/n_seqs'    | 'any'  | ['/work/stat[*s]/n_seqs']                  | 'FILE'
+        'stats/n_seqs'    | 'file' | ['/work/stat[*s]/n_seqs']                  | 'FILE'
+        'out/{x,y}.txt'   | 'any'  | ['/work/ou[*t]/x.txt', '/work/ou[*t]/y.txt'] | 'FILE'
+        '*_out/a.txt'     | 'any'  | ['/work/*_out/a.txt']                      | 'FILE'
+        'results'         | 'dir'  | ['/work/result[*s]']                       | 'DIRECTORY'
+        'out/results'     | 'dir'  | ['/work/ou[*t]/results']                   | 'DIRECTORY'
+        'out*'            | 'dir'  | ['/work/out*']                             | 'DIRECTORY'
+    }
+
     def 'should warn about output globs that cross directories'() {
         given:
         def appender = new ListAppender()

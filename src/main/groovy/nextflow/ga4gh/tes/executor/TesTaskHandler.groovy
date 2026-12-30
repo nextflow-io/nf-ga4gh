@@ -392,6 +392,11 @@ class TesTaskHandler extends TaskHandler {
      * several alternatives, is declared as a wildcard, because TES servers may
      * fail a task whose output file is missing, but not one whose wildcard
      * matches nothing. Nextflow checks for missing outputs itself.
+     *
+     * A directory, and the first directory of a path, are declared as wildcards
+     * too, because TES servers create the directories of an output before the
+     * task runs, up to the first wildcard, and the task script then fails to
+     * create them with `mkdir`.
      */
     private void addOutputItems(TesTask body, String pattern, String type, boolean glob, boolean optional) {
         if( glob && pattern.contains('**') )
@@ -399,10 +404,12 @@ class TesTaskHandler extends TaskHandler {
         final paths = glob ? GlobPattern.toPosix(pattern) : [(pattern): false]
         final mayBeMissing = optional || paths.size() > 1
         for( final entry : paths.entrySet() ) {
-            if( mayBeMissing && !entry.value && canBeWildcard(entry.key) )
+            if( entry.value )
+                body.addOutputsItem(outItem(canBeWildcard(entry.key) ? GlobPattern.toWildcardRoot(entry.key) : entry.key, type, true))
+            else if( canBeWildcard(entry.key) && (mayBeMissing || type == 'DIRECTORY' || entry.key.contains('/')) )
                 body.addOutputsItem(outItem(GlobPattern.toWildcard(entry.key), type, true))
             else
-                body.addOutputsItem(outItem(entry.key, type, entry.value))
+                body.addOutputsItem(outItem(entry.key, type))
         }
     }
 

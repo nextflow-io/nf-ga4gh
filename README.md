@@ -115,11 +115,13 @@ tes {
 
 ### Output globs
 
-TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin sends them as they are, and declares one TES output for each alternative of a brace group, for example `*.bam` and `*.bai` for `*.{bam,bai}`. In a wildcard path, it sends an escaped `*`, `?`, `[` or `\` as a bracket expression (`[*]`, `[?]`, `[[]`, `[\\]`), because servers handle backslash escapes differently. Three things can differ from other executors:
+TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin sends them as they are, apart from the first directory (see below), and declares one TES output for each alternative of a brace group, for example `*.bam` and `*.bai` for `*.{bam,bai}`. In a wildcard path, it sends an escaped `*`, `?`, `[` or `\` as a bracket expression (`[*]`, `[?]`, `[[]`, `[\\]`), because servers handle backslash escapes differently. What to know about outputs:
 
 - `**` isn't supported by TES. The plugin sends it unchanged and logs a warning: how many directory levels it matches depends on the server, so files in subdirectories may be missing.
 - Some servers only support part of the wildcards. Funnel v0.12.3 only expands paths that contain `*`, so it takes `[ab].txt` and `a?.txt` for file names, and it doesn't support `[!ab]`. Poiesis takes a path with `[ ]` for a wildcard even without a path prefix, so it doesn't find a file whose name has brackets, for example `a[1].txt`. Funnel v0.11.8 also percent-encodes spaces and other special characters in the names of files that match a wildcard, for example `a%20b.txt`; Funnel v0.12.3 doesn't. TES on Azure only supports `*` and `?`, so the plugin doesn't add the wildcards described below when the work directory is in Azure Blob storage.
 - Servers may fail a task when an output file is missing, but not when a wildcard matches nothing. The plugin therefore declares file names that may be missing, those of `optional` outputs and alternatives such as `x.txt` in `{x,y}.txt`, as wildcards that only match this name, for example `x.tx[*t]`.
+- Servers create the directories of an output before the task runs, up to the first wildcard, so a script that creates them with `mkdir` would fail. The plugin therefore declares an output's first directory, or an output with `type: 'dir'`, as a wildcard that only matches this name, for example `chunk[*s]/*.txt` for `chunks/*.txt`.
+- Funnel creates an empty directory with the name of such a wildcard, for example `chunk[*s]`, which the script sees in its work directory. If an output without `type: 'dir'` also matches this name, such as `path 'chunk*'`, Funnel v0.11.8 returns the empty directory too or fails the task, and Funnel v0.12.3 fails the task, as it does for any directory that such an output matches.
 
 ### Task metrics
 
