@@ -121,9 +121,12 @@ button.stats-open .icon { width: 18px; height: 18px; }
 #menu h3 { margin: .9rem 0 .2rem; font-size: .78rem; font-weight: 600; color: color-mix(in srgb, var(--bar-fg) 65%, transparent); }
 #menu h3:first-child { margin-top: .2rem; }
 .menu-item { display: flex; align-items: center; gap: .4rem; border-top: 1px solid color-mix(in srgb, var(--bar-line) 50%, transparent); }
+.menu-panel > .menu-item:first-child, .menu-panel > h3:first-child + .menu-item { border-top: 0; }
+.menu-item.runs { cursor: pointer; }
 #menu .menu-run { flex: 1; min-width: 0; align-items: flex-start; gap: .6rem; padding: .5rem .3rem; border: 0; text-align: left; }
 .menu-run .icon { width: 1rem; height: 1rem; margin-top: .15rem; color: var(--link); }
 .menu-run b { display: block; font: 600 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.menu-run .what { display: block; }
 .menu-run small { font-size: .78rem; line-height: 1.35; color: color-mix(in srgb, var(--bar-fg) 72%, transparent); }
 .menu-side { flex: none; display: flex; align-items: center; gap: .3rem; }
 .menu-side button { font-size: .75rem; padding: .25rem .55rem; }
@@ -166,7 +169,6 @@ button.stats-open .icon { width: 18px; height: 18px; }
 @container (max-width: 545px) { .demo, .zap { display: none; } }
 /* the secondary buttons' labels go first, then every label */
 @container (max-width: 1000px) { #stop .label { display: none; } #stop { padding: .35rem; } }
-@container (max-width: 800px) { #list-tasks .label { display: none; } #list-tasks { padding: .35rem; } }
 @container (max-width: 680px) { .bar .label { display: none; } .bar button { padding: .35rem; } .bar button.primary { padding: .35rem .5rem; } }
 @container (max-width: 460px) { .bar h1 { display: none; } }
 }
@@ -407,7 +409,7 @@ dialog .hint { font-size: .85rem; }
    versions under the terminal, and never taller than the room between them. It scrolls
    inside itself, with the × kept in the corner. */
 @media (min-width: 761px) { /* narrower, it is a sheet at the bottom, which is its own size */
-  #about { --above: 3.5rem; --below: 2.2rem; margin: var(--above) auto var(--below); width: min(52rem, 95vw); max-height: calc(100dvh - var(--above) - var(--below)); }
+  #about { --above: 3.25rem; --below: 2.2rem; margin: var(--above) auto var(--below); width: min(52rem, 95vw); max-height: calc(100dvh - var(--above) - var(--below)); }
   #about .dialog-body { max-height: calc(100dvh - var(--above) - var(--below)); overflow-y: auto; overscroll-behavior: contain; }
   #about .dialog-close { position: sticky; float: right; top: 0; right: 0; margin: -.25rem -.5rem 0 .5rem; z-index: 2; }
   #about .dialog-close .icon-button { background: var(--bg); }
@@ -607,29 +609,34 @@ dialog details p { margin: .4rem 0; }
 .callout i { display: inline-block; width: 1.15rem; height: 1.15rem; line-height: 1.15rem; border-radius: 50%; text-align: center; font-size: .7rem; font-weight: 700; font-style: normal; color: #fff; background: var(--step); }
 .stem { position: absolute; z-index: 1; pointer-events: none; background: var(--step); opacity: 0; }
 /* the player: a chapter for each step, in its colour, and a handle to drag */
-.diagram-player { margin-top: .6rem; min-height: 4.6rem; display: flex; gap: .75rem; }
+/* The timeline runs the diagram's full width, with the buttons on their own line
+   under it: play at the near end, play-again and the way out of the far end. */
+.diagram-player { margin-top: .25rem; min-height: 4.6rem; display: grid; grid-template-columns: auto 1fr auto auto; column-gap: .4rem; align-items: center; }
 .diagram-player[hidden] { visibility: hidden; }
-.diagram-player .icon-button { flex: none; width: 2rem; height: 2rem; padding: 0; justify-content: center; border-color: transparent; color: var(--muted); }
+.diagram-player .icon-button { flex: none; width: 1.8rem; height: 1.8rem; padding: 0; justify-content: center; border-color: transparent; color: var(--muted); }
 .diagram-back[hidden] { visibility: hidden; } /* its place is kept, so the timeline stays put */
-.timeline { position: relative; flex: 1; min-width: 0; }
-.scrubber { position: relative; padding: .75rem 0 .5rem; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; outline: none; }
+.timeline { position: relative; grid-area: 1 / 1 / 2 / -1; min-width: 0; }
+.diagram-play { grid-area: 2 / 1; }
+.diagram-again { grid-area: 2 / 3; }
+.diagram-back { grid-area: 2 / 4; }
+.scrubber { position: relative; padding: .55rem 0 .4rem; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; outline: none; }
 .track { display: flex; gap: 3px; height: 6px; transition: height .15s, margin .15s; }
 .track span { overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--step, var(--muted)) 22%, var(--bg)); }
 .track i { display: block; height: 100%; background: var(--step); transform-origin: left; transform: scaleX(0); will-change: transform; }
 .scrubber:hover .track, .scrubber.held .track { height: 8px; margin: -1px 0; }
-.handle { position: absolute; top: calc(.75rem + 3px); width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 3px solid var(--bg); border-radius: 50%; background: var(--step); box-shadow: 0 0 0 1.5px var(--step), 0 1px 5px rgb(0 0 0 / .35); transition: scale .15s; will-change: transform; }
+.handle { position: absolute; top: calc(.55rem + 3px); width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 3px solid var(--bg); border-radius: 50%; background: var(--step); box-shadow: 0 0 0 1.5px var(--step), 0 1px 5px rgb(0 0 0 / .35); transition: scale .15s; will-change: transform; }
 .scrubber.held { cursor: grabbing; }
 .scrubber.held .handle { scale: 1.3; }
 .scrubber:focus-visible .handle { outline: 2px solid var(--accent); outline-offset: 4px; }
 .chapters { display: flex; gap: 3px; }
-.chapters button { min-width: 0; flex-direction: column; justify-content: center; gap: .15rem; padding: .15rem 0 .25rem; border: 0; font-size: .78rem; color: var(--muted); }
+.chapters button { min-width: 0; flex-direction: column; justify-content: center; gap: .1rem; padding: .1rem 0 .15rem; border: 0; font-size: .78rem; color: var(--muted); }
 .chapters b { width: 1.25rem; height: 1.25rem; line-height: 1.25rem; border-radius: 50%; font-size: .72rem; background: color-mix(in srgb, var(--step) 22%, var(--bg)); }
 .chapters [aria-current] { color: inherit; font-weight: 600; }
 .chapters [aria-current] b { background: var(--step); color: #fff; }
 .announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (hover: hover) { .chapters button:hover, .diagram-player .icon-button:hover { background: var(--line); color: inherit; } }
-@media (max-width: 560px) { .diagram-player { gap: .4rem; } .chapters button { font-size: .66rem; } }
-@container (max-width: 330px) { .diagram-player { gap: .2rem; } .chapters button { font-size: .6rem; } }
+@media (max-width: 560px) { .diagram-player { column-gap: .2rem; } .chapters button { font-size: .66rem; } }
+@container (max-width: 330px) { .chapters button { font-size: .6rem; } }
 /* the dashboard's own tab only goes with the TES view */
 #tasks:not([data-view="tes"]) #dashboard-tab, :root:not([data-tasks-as="dashboard"]) #dashboard-tab { display: none; }
 /* the guide opens with its content focused, so Tab starts at the first button */
@@ -698,12 +705,14 @@ dialog details p { margin: .4rem 0; }
   .commands { grid-area: commands; z-index: 3; margin: 0; padding: 8px 10px; gap: 8px; min-width: 0; background: var(--term); } /* over the pill as it goes */
   .bar .commands button { flex: 1 1 auto; justify-content: center; min-height: 2.75rem; padding: 0 .4rem; font-size: .95rem; background: var(--term); }
   .bar .commands button.primary { background: var(--accent); }
-  .bar .commands :is(#menu-open, .stats-open) { flex: none; width: 2.75rem; padding: 0; }
-  #menu-open .label { display: none; }
+  .bar .commands .stats-open { flex: none; width: 2.75rem; padding: 0; }
+  .bar .commands #menu-open { flex: 0 1 auto; padding: 0 .7rem; }
+  #menu-open .label { display: inline; }
+  @media (max-width: 400px) { .bar .commands #menu-open { padding: 0 .5rem; } #run-hello .label { font-size: .9rem; } }
   .bar .commands .stats-open { border-radius: 50%; }
   .bar .commands .icon { width: 20px; height: 20px; }
   .bar .commands .stats-open .icon { width: 24px; height: 24px; } /* the size that it was drawn for */
-  @media (max-width: 360px) { :is(#run-hello, #list-tasks, #stop) .icon { display: none; } }
+  @media (max-width: 360px) { :is(#run-hello, #stop) .icon { display: none; } }
   #menu { grid-area: term; align-self: end; position: relative; inset: auto; width: auto; max-height: calc(100% - 3.5rem); margin: 0 .6rem .1rem; transform-origin: 80% 100%; }
   .menu-run b { font-size: .9rem; } .menu-run small { font-size: .82rem; }
   /* Stop takes the place of Run hello.nf while a command runs */
@@ -741,6 +750,12 @@ dialog details p { margin: .4rem 0; }
   .grabber { display: flex; justify-content: center; align-items: center; position: sticky; top: 0; z-index: 1; height: 1.75rem; touch-action: none; cursor: grab; background: inherit; }
   .grabber::before { content: ""; width: 2.5rem; height: .3rem; border-radius: 1rem; background: currentColor; opacity: .3; }
   .dialog-close .icon-button { width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center; }
+  /* How it works is a card, not a sheet: it sits between the terminal's top edge and
+     the row of commands, so both stay in view, and it is closed from its corner. */
+  #about { --above: 3.4rem; --below: 7rem; width: 94vw; margin: var(--above) auto var(--below); max-height: calc(100dvh - var(--above) - var(--below));
+    border-width: 1px; border-radius: 1rem; }
+  #about .dialog-body { padding: .6rem 1rem 1rem; max-height: calc(100dvh - var(--above) - var(--below)); overflow-y: auto; overscroll-behavior: contain; }
+  #about .dialog-close { position: sticky; float: right; top: 0; right: 0; margin: -.2rem -.4rem 0 .4rem; }
   .dialog-close { top: -.55rem; right: .4rem; z-index: 2; }
   dialog summary { padding: .35rem 0; }
 }
@@ -749,15 +764,46 @@ dialog details p { margin: .4rem 0; }
   #dashboard { width: calc(100% / .9); height: calc(100% / .9); transform: scale(.9); }
 }
 
-/* The commands waiting their turn: one row each, which can be changed, moved or taken out */
-#queue ol { margin: .2rem 0 .5rem; padding: 0; list-style: none; display: grid; gap: .3rem; counter-reset: waiting; }
-#queue li { display: flex; align-items: center; gap: .2rem; }
-#queue li::before { counter-increment: waiting; content: counter(waiting); width: 1.1rem; color: var(--muted); font-size: .72rem; text-align: right; }
-#queue input { flex: 1; min-width: 0; padding: .25rem .4rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--fg); font: inherit; font-family: var(--mono, monospace); font-size: .72rem; }
-#queue input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-#queue .icon-button { padding: .15rem; border-color: transparent; }
-#queue .icon-button .icon { width: 14px; height: 14px; }
-#queue #queue-clear { margin-top: .2rem; }
+/* The three tabs of the examples panel */
+.menu-tabs { display: flex; justify-content: center; gap: .25rem; margin: 0 0 .25rem; padding: 0 0 .35rem; background: var(--term); }
+.menu-tab { padding: .3rem .6rem; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--bar-muted, #8b93a7); font: inherit; font-size: .85rem; cursor: pointer; }
+.menu-tab:hover { color: var(--bar-fg); background: var(--bar-hover); }
+.menu-tab[aria-selected="true"] { color: var(--bar-fg); border-color: var(--bar-line); background: var(--bar-hover); font-weight: 600; }
+.menu-panel[hidden] { display: none; }
+.menu-panel > .hint { margin: .1rem 0 .4rem; color: var(--bar-muted, #8b93a7); font-size: .78rem; }
+.menu-item .command { display: block; margin-top: .15rem; font-family: var(--mono, ui-monospace, monospace); font-size: .72rem; color: var(--bar-muted, #8b93a7); overflow-wrap: anywhere; }
+
+/* The commands waiting their turn: one row each, which can be changed, dragged into
+   another place, or taken out. */
+.queue ol { margin: .3rem 0 .6rem; padding: 0; list-style: none; display: grid; gap: .25rem; counter-reset: waiting; }
+.queue li { display: flex; align-items: center; gap: .25rem; padding: .25rem .2rem; border: 1px solid transparent; border-radius: var(--radius); }
+.queue li::after { counter-increment: waiting; content: counter(waiting); order: -1; width: 1rem; color: var(--bar-muted, #8b93a7); font-size: .75rem; text-align: right; }
+.queue li.moving { border-color: var(--accent); opacity: .85; }
+.queue input { flex: 1; min-width: 0; padding: .3rem .45rem; border: 1px solid var(--bar-line); border-radius: var(--radius); background: var(--term); color: var(--bar-fg); font-family: var(--mono, ui-monospace, monospace); font-size: .78rem; }
+.queue input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.queue .icon-button { padding: .2rem; border-color: transparent; background: transparent; color: var(--bar-fg); }
+.queue .icon-button .icon { width: 16px; height: 16px; }
+.queue .grip { cursor: grab; touch-action: none; color: var(--bar-muted, #8b93a7); }
+.queue .grip:active { cursor: grabbing; }
+.queue > button { padding: .3rem .6rem; border: 1px solid var(--bar-line); border-radius: var(--radius); background: transparent; color: var(--bar-fg); font: inherit; font-size: .8rem; cursor: pointer; }
+.queue > button:disabled { opacity: .5; cursor: default; }
+.queue .hint { margin: .1rem 0 .4rem; color: var(--bar-muted, #8b93a7); font-size: .78rem; }
 
 /* how long an example usually takes, under what it does */
-.menu-item .takes { display: block; margin-top: .1rem; color: color-mix(in srgb, var(--muted) 85%, transparent); font-size: .72rem; }
+.menu-item .takes:not([hidden]) { display: block; margin-top: .1rem; color: color-mix(in srgb, var(--muted) 85%, transparent); font-size: .72rem; }
+
+/* The examples menu's own bar: something to take hold of, and a way out of its corner */
+.menu-top { position: sticky; top: 0; z-index: 3; margin: -.3rem 0 0; padding-top: .3rem; background: var(--term); }
+.menu-head { position: relative; display: grid; justify-items: center; gap: .15rem; color: var(--bar-fg); cursor: grab; touch-action: none; }
+.menu-head:active { cursor: grabbing; }
+.menu-head .grabber { display: flex; }
+.menu-title { margin: 0; font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--bar-muted, #8b93a7); }
+.menu-head .grabber::before { content: ""; width: 2.5rem; height: .3rem; border-radius: 1rem; background: currentColor; opacity: .3; }
+.menu-close { position: absolute; top: .1rem; right: 0; border: 0; background: transparent; color: var(--bar-muted, #8b93a7); }
+.menu-close:hover { color: var(--bar-fg); background: transparent; }
+.menu-item .not-here:not([hidden]) { display: block; margin-top: .25rem; padding: .3rem .4rem; border-radius: var(--radius);
+  border-left: 2px solid var(--danger, #d64545); background: color-mix(in srgb, var(--danger, #d64545) 10%, transparent);
+  color: var(--bar-fg); font-size: .72rem; line-height: 1.4; }
+.menu-item .not-here b { font-family: inherit; color: var(--danger, #d64545); }
+.menu-item .not-here a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.menu-item .not-here a + a { margin-left: .5rem; }

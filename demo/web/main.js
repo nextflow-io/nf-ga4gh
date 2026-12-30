@@ -5,7 +5,7 @@ import { EXAMPLES, HOME, aboutTime, remember, takesFor } from "./examples.js";
 import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
 import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
-import { NEEDS_WORKER, hostRoutes } from "./hosts.js";
+import { NEEDS_WORKER, NOT_HERE, SOURCES, WHY, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
 import { askForFolder, canOpenFolder, folderFs, placeFor } from "./folder.js";
 import { busy, setUpTasks } from "./task-list.js";
@@ -20,7 +20,7 @@ import { startLoading } from "./loading.js";
 import { setUpDirectDashboard } from "./dashboard.js";
 import { mark, noteRequest, noteStart, reloading, setUpStats, statsFor } from "./stats.js";
 import { steady } from "./steady.js";
-import { onTheMove, setUpSheet } from "./sheet.js";
+import { setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot, loadKernelModule } from "./unkernel/web.mjs";
 import { Terminal } from "./xterm/xterm.mjs";
 import { FitAddon } from "./xterm/addon-fit.mjs";
@@ -91,7 +91,7 @@ function animate() {
 }
 
 // Whether the guide or its numbers are over the page.
-const covered = () => $("about").open && !onTheMove.has($("about"));
+const covered = () => $("about").open;
 
 // Something is being asked for again: until the machine is there the page says so where
 // it says the rest, and after that only if the server wants fewer requests.
@@ -644,7 +644,7 @@ function setUpFontSize(fit) {
 let runCommand = null; // set once the terminal takes commands
 let pending = null;
 const isRun = (command) => command.startsWith("nextflow run ");
-const queue = setUpQueue($("queue"), $("queue-open"), $("queue-count"));
+const queue = setUpQueue({ badge: $("queue-count"), opener: $("menu-open") });
 let proxied = false; // whether sw.js answers for the kernel's workers (workerIsAnswered)
 let compliance; // setUpCompliance()
 let examples; // setUpExamples()
@@ -654,7 +654,7 @@ function run(command) {
   const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
   const { gone } = resolve(command);
   if (gone) return toast(`${gone} has been removed from the machine. The Examples tab can put it back.`);
-  if (needs && !proxied) return toast(`${needs} reads a site that the page has to answer for, which this browser does not let it do for the machine. It works in Chrome and Edge.`);
+  if (needs && !proxied) return toast(`${needs} is not supported by this browser. ${WHY[needs]} ${NOT_HERE}`, 6);
   // on phones, a workflow that is run from the Diagram tab is followed there
   if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
     openView("tes");
@@ -677,7 +677,6 @@ function setUpAbout() {
   };
   about.addEventListener("close", () => loading && !$("toast").hidden && showToast(true)); // it was under the guide
   $("about-open").onclick = open;
-  setUpSheet(about);
   about.addEventListener("close", focusTerminal);
   // the dialog element is only its backdrop and frame: its content is in .dialog-body
   about.addEventListener("click", (e) => {
@@ -1052,7 +1051,6 @@ async function main() {
   const openAbout = setUpAbout();
   examples = setUpExamples();
   $("run-hello").onclick = () => run("nextflow run hello.nf");
-  $("list-tasks").onclick = () => run(`curl -s '${tes.endpoint.replace("http://", "")}/v1/tasks?view=MINIMAL' | jq`);
   onMoved(() => {
     $("run-hello").disabled = !whereIs("hello.nf");
     $("run-hello").querySelector(".label").textContent = `Run ${nameOf("hello.nf")}`;
@@ -1095,7 +1093,22 @@ async function main() {
       await mount?.unmount().catch(console.warn);
     },
   };
-  setUpMenu($("menu"), $("menu-open"), { run, code: examples.show, folders, away: () => (proxied ? [] : NEEDS_WORKER) });
+  setUpMenu($("menu"), $("menu-open"), {
+    run, code: examples.show, folders, queue, say: (words) => toast(words, 2),
+    away: () => (proxied ? [] : NEEDS_WORKER),
+    why: (file) => ({ words: `${WHY[file]} ${NOT_HERE}`, sources: SOURCES }),
+    commands: () => {
+      const host = tes.endpoint.replace("http://", "");
+      return [
+        { title: "List tasks", icon: "list-details", about: "What the TES server has been asked to run.", command: `curl -s '${host}/v1/tasks?view=MINIMAL' | jq` },
+        { title: "The last task in full", icon: "file-text", about: "Its command, its inputs and what it wrote.", command: `curl -s '${host}/v1/tasks?view=FULL' | jq '.tasks[0]'` },
+        { title: "What the TES server says it is", icon: "server", about: "The service-info every GA4GH server answers with.", command: `curl -s '${host}/v1/service-info' | jq` },
+        { title: "What the DRS server says it is", icon: "database", about: "drs-lite, which publishes the files in ~/drs.", command: "curl -s localhost:5000/ga4gh/drs/v1/service-info | jq" },
+        { title: "The objects drs-lite is serving", icon: "folder", about: "Each file in ~/drs is an object with an id.", command: "ls -R ~/drs" },
+        { title: "What this machine has", icon: "cpu", about: "Its processors, its memory and its disk.", command: "nproc && free -h && df -h /" },
+      ];
+    },
+  });
   const openReport = setUpReport($("report"), {
     stats: () => statsFor(() => live.last), failure: () => !$("error").hidden && $("error-text").textContent, machine: () => machine,
     versions: () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`,
@@ -1117,17 +1130,9 @@ async function main() {
   };
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
-    $("queue").close();
     anchor($("stats"), button);
     openStats();
   };
-  $("queue-open").onclick = () => {
-    $("about").close();
-    $("stats").close();
-    anchor($("queue"), $("queue-open"));
-    queue.show();
-  };
-  $("queue").addEventListener("close", focusTerminal);
   $("stats").addEventListener("close", focusTerminal);
   const closed = closedWhile();
   if (!closed) openAbout();
@@ -1187,7 +1192,7 @@ async function main() {
       const over = takes !== undefined && ms > takes * 1000;
       $("busy-spin").textContent = FRAMES[frame++ % FRAMES.length];
       $("busy-time").textContent = takes === undefined ? spent(ms)
-        : over ? `${spent(ms)}, longer than usual` : `${spent(ms)} of about ${aboutTime(takes)}`;
+        : over ? `${spent(ms)}, longer than usual` : `${spent(ms)} of ~${aboutTime(takes)}`;
       $("busy").style.setProperty("--done", takes === undefined ? "0%" : `${Math.min(100, ms / (takes * 10))}%`);
       $("busy").classList.toggle("over", over);
     };
@@ -1363,11 +1368,6 @@ async function main() {
   term.onResize(({ cols, rows }) => pty?.resize(cols, rows));
   await examples.put(vm.exec.bind(vm)).catch(console.error);
   await startShell();
-  if (!proxied) {
-    // Typed, these two get as far as the network and then stop with little to go on.
-    term.write(`\r\n\x1b[2m${NEEDS_WORKER.join(" and ")} read sites that the page has to answer for, which this browser ` +
-      `does not let it do for the machine. They are turned off here; everything else works. Chrome and Edge run them.\x1b[0m\r\n`);
-  }
 
   await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))]);
 
@@ -1393,7 +1393,7 @@ async function main() {
       const waiting = queue.add(line);
       toast(waiting === 1
         ? `“${line}” will run when this command finishes.`
-        : `“${line}” is ${waiting} in the queue. The icon by Examples opens it.`, 4);
+        : `“${line}” is ${waiting} in the queue, under Example commands.`, 4);
       return;
     }
     atPrompt = false;
