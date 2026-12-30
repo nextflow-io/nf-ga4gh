@@ -312,8 +312,16 @@ async function download(parts, { compressedBytes }, kept, ready) {
 }
 
 // The machine was saved with a network device, so a restore needs one. This
-// one points at a Wisp proxy that is never there: the demo has no network.
-const offline = { kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/" } };
+// one points at a Wisp proxy that is never there, so the machine reaches only `routes`.
+const network = { kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/", routes: {
+  // the page asks these for what the machine asks them for, over plain HTTP. They let
+  // web pages read them, which is up to each site
+  ...Object.fromEntries(["1000genomes.s3.amazonaws.com", "ftp.sra.ebi.ac.uk", "hgdownload.soe.ucsc.edu",
+    "api.gdc.cancer.gov"].map((host) => [host, `https://${host}`])),
+  // sw.js answers for these
+  "nci-crdc.datacommons.io": new URL("crdc", location.href).href,
+  "raw.githubusercontent.com": new URL("github", location.href).href,
+} } };
 
 // The light and dark toggle: the page's colours, and the terminal's to match.
 // It shows a sun on the dark theme (click for light) and a moon on the light.
@@ -678,6 +686,9 @@ let compliance; // setUpCompliance()
 let examples; // setUpExamples()
 
 function run(command) {
+  // some browsers in apps have no service worker, which these need (sw.js)
+  const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
+  if (needs && !navigator.serviceWorker?.controller) return toast(`${needs} doesn't work in this browser. Open the page in Safari, Chrome or Firefox, not inside another app.`);
   // on phones, a workflow that is run from the Diagram tab is followed there
   if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
     openView("tes");
@@ -1140,7 +1151,7 @@ async function main() {
     memoryMiB: info.memoryMiB,
     cpus: info.cpus,
     restore: snapshot,
-    net: offline,
+    net: network,
     // Several CPUs need a cross-origin isolated page. One doesn't, in a worker
     // either: patchUnkernel in site.mjs changes only the worker's code.
     worker: true,

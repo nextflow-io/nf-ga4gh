@@ -16,8 +16,11 @@ Its limits:
 
 - Tasks run directly on the machine, not in containers, so a process's
   `container` setting is ignored.
-- The machine has no network access: `s3://`, `https://` and outside `drs://`
-  files won't load. Sample files are in `~/drs`.
+- The machine reaches only a few public data sites, over plain `http://`: the page asks
+  them for it (`network` in `web/main.js`), so they must let web pages read them.
+  `tcga.nf` reads a tumour's mutations from the National Cancer Institute's DRS server.
+  Its storage doesn't let web pages in, so `web/sw.js` gets the file from the Genomic Data
+  Commons, which has the same one. Everything else, such as `s3://` and `https://`, fails.
 - Visitors work as an ordinary user. Funnel runs as root, because
   `nocontainer`, which stands in for Docker, needs it.
 - It needs nf-ga4gh 1.6.2 or later. Earlier versions could deadlock with

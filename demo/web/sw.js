@@ -1,4 +1,4 @@
-// The demo's service worker. It does three things.
+// The demo's service worker. It does four things.
 //
 // Cross-origin isolation: the machine's several CPUs need the page to be
 // cross-origin isolated, which takes two response headers (COOP and COEP).
@@ -19,7 +19,10 @@
 // (/nf-ga4gh/ on GitHub Pages, say), the dashboard opens at /nf-ga4gh/tasks,
 // which is in this worker's scope. The worker then gets all of that page's
 // requests, those to /static/ and /v1/ included.
-// None of the site's own files may be among these: ../site.mjs checks.
+//
+// Public data: it asks NCI's DRS server and GitHub for the machine (crdc and github, below).
+//
+// None of the site's own files may be among Funnel's paths: ../site.mjs checks.
 const BASE = new URL("./", self.location).pathname; // "/", or "/nf-ga4gh/"
 const FUNNEL = /^\/((tasks|nodes)(\/|$)|service-info$|v1\/|static\/|login(\/token)?$|favicon\.ico$|manifest\.json$)/;
 const ISOLATE = new Set(["document", "iframe", "worker", "sharedworker", "script", "style"]);
@@ -35,10 +38,40 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (isFunnel(url)) event.respondWith(forward(request, url));
+  if (url.pathname.startsWith(`${BASE}crdc/`)) event.respondWith(crdc(url.pathname.slice(`${BASE}crdc`.length)));
+  else if (url.pathname.startsWith(`${BASE}github/`)) event.respondWith(github(url.pathname.slice(`${BASE}github`.length)));
+  else if (isFunnel(url)) event.respondWith(forward(request, url));
   else if (request.mode === "navigate" || ISOLATE.has(request.destination)) event.respondWith(isolate(request));
   // everything else (the machine's parts, the Alpine image) goes to the site as usual
 });
+
+// The National Cancer Institute's DRS server, for the machine. Web pages may ask it for its
+// objects, but not the storage that it says they are in. The Genomic Data Commons, whose
+// data it is, has the same files by the same names, and lets pages read them. So say that
+// they are there. (Over http: the page's own network, in main.js, asks over https.)
+async function crdc(path) {
+  try {
+    const res = await fetch(`https://nci-crdc.datacommons.io${path}`, { headers: { accept: "application/json" } });
+    if (!res.ok) return new Response(await res.text(), { status: res.status });
+    const object = await res.json();
+    if (object.access_methods) object.access_methods = [{ type: "https", access_url: { url: `http://api.gdc.cancer.gov/data/${object.id}` } }];
+    return Response.json(object);
+  } catch (err) {
+    return new Response(`The page could not reach the server: ${err.message}`, { status: 502 });
+  }
+}
+
+// Files on GitHub, for the machine. GitHub compresses them, and says how long they are then,
+// which isn't how long they are here: the machine would get only the start of a file.
+async function github(path) {
+  try {
+    const res = await fetch(`https://raw.githubusercontent.com${path}`);
+    const body = await res.arrayBuffer();
+    return new Response(body, { status: res.status, headers: { "content-type": res.headers.get("content-type") ?? "application/octet-stream", "content-length": body.byteLength } });
+  } catch (err) {
+    return new Response(`The page could not reach GitHub: ${err.message}`, { status: 502 });
+  }
+}
 
 const PAGES = "nf-ga4gh-page";
 const LAST = "last", HANDED_OVER = "handed-over";
