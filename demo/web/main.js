@@ -6,6 +6,7 @@ import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resol
 import { setUpDrs } from "./drs.js";
 import { NEEDS_WORKER, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
+import { askForFolder, canOpenFolder, folderFs, placeFor } from "./folder.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
@@ -1048,7 +1049,6 @@ async function main() {
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
   examples = setUpExamples();
-  setUpMenu($("menu"), $("menu-open"), { run, code: examples.show, away: () => (proxied ? [] : NEEDS_WORKER) });
   $("run-hello").onclick = () => run("nextflow run hello.nf");
   $("list-tasks").onclick = () => run(`curl -s '${tes.endpoint.replace("http://", "")}/v1/tasks?view=MINIMAL' | jq`);
   onMoved(() => {
@@ -1058,6 +1058,42 @@ async function main() {
   const drsChanged = setUpDrs({ choice: $("drs-servers"), hint: $("drs-hint"), body: $("drs-body"), more: $("drs-more") }, run);
   const openStats = setUpStats($("stats"), () => live.last);
   let machine = null; // a way to run a command in it, once it is up
+  let host = null; // the machine itself, for mounting a folder
+
+  // A folder on their computer, mounted in the machine (folder.js). Nothing leaves the tab.
+  const folders = {
+    can: canOpenFolder(),
+    at: null, // where it is in the machine, while one is open
+    name: "",
+    watchers: new Set(),
+    watch(fn) {
+      folders.watchers.add(fn);
+      fn();
+    },
+    tell: () => folders.watchers.forEach((fn) => fn()),
+    ready: () => Boolean(host && machine),
+    async open() {
+      const handle = await askForFolder();
+      if (!handle || !folders.ready()) return null;
+      if (folders.at) await folders.close();
+      const place = placeFor(handle, HOME);
+      await machine("mkdir", ["-p", place]);
+      await host.mount(place, folderFs(handle));
+      folders.at = place;
+      folders.name = handle.name;
+      folders.tell();
+      run(`ls -l ${place.replace(HOME, "~")}`);
+      return place;
+    },
+    async close() {
+      const mount = folders.at && host?.mounts.get(folders.at);
+      folders.at = null;
+      folders.name = "";
+      folders.tell();
+      await mount?.unmount().catch(console.warn);
+    },
+  };
+  setUpMenu($("menu"), $("menu-open"), { run, code: examples.show, folders, away: () => (proxied ? [] : NEEDS_WORKER) });
   const openReport = setUpReport($("report"), {
     stats: () => statsFor(() => live.last), failure: () => !$("error").hidden && $("error-text").textContent, machine: () => machine,
     versions: () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`,
@@ -1371,6 +1407,7 @@ async function main() {
     entered = null;
   }
   machine = vm.exec.bind(vm);
+  host = vm;
   await examples.connect(vm.exec.bind(vm));
   runCommand = type;
   if (pending) type(pending);

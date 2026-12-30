@@ -5,9 +5,10 @@ import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
 const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 
-// `run` runs a command, `code` shows an example's code, and `away` names the examples
-// this browser cannot run, which is known only once the machine has started (main.js).
-export function setUpMenu(menu, button, { run, code, away = () => [] }) {
+// `run` runs a command, `code` shows an example's code, `folders` opens and closes a
+// folder from the visitor's computer, and `away` names the examples this browser cannot
+// run, which is known only once the machine has started (main.js).
+export function setUpMenu(menu, button, { run, code, folders, away = () => [] }) {
   const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes) => {
     menu.hidden = !yes;
@@ -25,6 +26,31 @@ export function setUpMenu(menu, button, { run, code, away = () => [] }) {
     open(false);
     run(command);
   };
+  if (folders?.can) {
+    menu.append(make("h3", "", "Your computer"));
+    const item = make("div", "menu-item"), pick = make("button", "menu-run"), title = make("b"), about = make("small");
+    pick.type = "button";
+    const words = make("span");
+    words.append(title, about);
+    pick.append(words);
+    pick.onclick = async () => {
+      open(false);
+      try {
+        await (folders.at ? folders.close() : folders.open());
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    folders.watch(() => {
+      pick.innerHTML = icon(folders.at ? "x" : "folder");
+      pick.append(words);
+      title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
+      about.textContent = folders.at ? "The machine stops reading and writing it." : "Run a workflow on your own files. They stay on your computer.";
+      pick.title = folders.at ? `Unmount ${folders.at}` : "Pick a folder for the machine to read and write";
+    });
+    item.append(pick);
+    menu.append(item);
+  }
   let group;
   for (const { file, about, group: name, run: main, then } of EXAMPLES) {
     if (name !== group) menu.append(make("h3", "", group = name));
