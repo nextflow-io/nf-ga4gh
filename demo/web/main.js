@@ -1,9 +1,10 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
-import { EXAMPLES, HOME } from "./examples.js";
+import { EXAMPLES, HOME, aboutTime, remember, takesFor } from "./examples.js";
 import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
 import { setUpDrs } from "./drs.js";
+import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
 import { askForFolder, canOpenFolder, folderFs, placeFor } from "./folder.js";
@@ -643,6 +644,7 @@ function setUpFontSize(fit) {
 let runCommand = null; // set once the terminal takes commands
 let pending = null;
 const isRun = (command) => command.startsWith("nextflow run ");
+const queue = setUpQueue($("queue"), $("queue-open"), $("queue-count"));
 let proxied = false; // whether sw.js answers for the kernel's workers (workerIsAnswered)
 let compliance; // setUpCompliance()
 let examples; // setUpExamples()
@@ -1104,15 +1106,28 @@ async function main() {
     $("stats").close();
     openReport();
   };
+  // A bubble grows out of the button that opens it, over the side of the page it is on
+  const anchor = (bubble, button) => {
+    const { left, top, bottom, width } = button.getBoundingClientRect();
+    const middle = left + width / 2, onLeft = middle < innerWidth / 2, below = top < innerHeight / 2;
+    bubble.dataset.side = onLeft ? "left" : "right";
+    bubble.dataset.place = below ? "below" : "above";
+    bubble.style.setProperty("--from", `${Math.round(below ? bottom : innerHeight - top)}px`);
+    bubble.style.setProperty("--to", `${Math.round(onLeft ? middle : innerWidth - middle)}px`);
+  };
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
-    // it grows out of the button, over the side of the page that it is on
-    const { left, top, width } = button.getBoundingClientRect(), middle = left + width / 2, onLeft = middle < innerWidth / 2;
-    $("stats").dataset.side = onLeft ? "left" : "right";
-    $("stats").style.setProperty("--from", `${Math.round(innerHeight - top)}px`);
-    $("stats").style.setProperty("--to", `${Math.round(onLeft ? middle : innerWidth - middle)}px`);
+    $("queue").close();
+    anchor($("stats"), button);
     openStats();
   };
+  $("queue-open").onclick = () => {
+    $("about").close();
+    $("stats").close();
+    anchor($("queue"), $("queue-open"));
+    queue.show();
+  };
+  $("queue").addEventListener("close", focusTerminal);
   $("stats").addEventListener("close", focusTerminal);
   const closed = closedWhile();
   if (!closed) openAbout();
@@ -1140,8 +1155,12 @@ async function main() {
   let pty = null;
   let atPrompt = false;
   let folder = HOME, tail = ""; // the shell's folder, which its prompt has
-  const send = (data) => {
-    if (data.includes("\r")) setTimeout(busy, 300); // unless the prompt is back by then
+  let running = null; // the command the page typed, while it runs: for how long it takes
+  const send = (data, ours = false) => {
+    if (data.includes("\r")) {
+      if (!ours) running = null; // typed by hand: the page doesn't know what it is
+      setTimeout(busy, 300); // unless the prompt is back by then
+    }
     if (ctrl && data.length === 1) {
       data = String.fromCharCode(data.toUpperCase().charCodeAt(0) & 31);
       setCtrl(false);
@@ -1161,15 +1180,22 @@ async function main() {
       return;
     }
     spinFrom = performance.now();
+    const takes = running ? takesFor(running) : undefined; // seconds, where it is known
     let frame = 0;
     const show = () => {
+      const ms = performance.now() - spinFrom;
+      const over = takes !== undefined && ms > takes * 1000;
       $("busy-spin").textContent = FRAMES[frame++ % FRAMES.length];
-      $("busy-time").textContent = spent(performance.now() - spinFrom);
+      $("busy-time").textContent = takes === undefined ? spent(ms)
+        : over ? `${spent(ms)}, longer than usual` : `${spent(ms)} of about ${aboutTime(takes)}`;
+      $("busy").style.setProperty("--done", takes === undefined ? "0%" : `${Math.min(100, ms / (takes * 10))}%`);
+      $("busy").classList.toggle("over", over);
     };
     show();
     spinning = setInterval(show, 90);
   }
   const busy = () => { // is a command running?
+    if (atPrompt && running && spinning) remember(running, (performance.now() - spinFrom) / 1000);
     root.toggleAttribute("data-busy", !atPrompt);
     spin(!atPrompt);
     if (atPrompt) clearNote();
@@ -1259,7 +1285,6 @@ async function main() {
   const HALF = /\x1b(\](1(3(3(;B?)?)?)?)?)?$/; // of the mark: the rest is in the next chunk
   let prompted;
   const prompt = new Promise((resolve) => (prompted = resolve));
-  let queued = null;
   let echoed = null; // gets the output while `enter` types a command
   let entered = null; // called at the next new line, while `enter` waits for one
   const plain = (text) => text.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b./g, "");
@@ -1294,11 +1319,9 @@ async function main() {
           prompts++;
           prompted();
           busy();
-          if (queued) {
-            const line = queued;
-            queued = null;
-            type(line);
-          } else live.idle();
+          const next = queue.take();
+          if (next !== null) type(next);
+          else live.idle();
         }
       },
     })).catch(() => {});
@@ -1367,12 +1390,15 @@ async function main() {
     focusTerminal();
     const { line } = resolve(command, folder);
     if (!atPrompt) {
-      queued = line;
-      toast(`“${line}” will run when the current command finishes.`, 4);
+      const waiting = queue.add(line);
+      toast(waiting === 1
+        ? `“${line}” will run when this command finishes.`
+        : `“${line}” is ${waiting} in the queue. The icon by Examples opens it.`, 4);
       return;
     }
     atPrompt = false;
     hideToast();
+    running = line;
     if (isRun(line)) live.starting(line);
     enter(line);
   }
@@ -1401,7 +1427,7 @@ async function main() {
         entered = () => resolve(true);
         setTimeout(() => resolve(false), 1000);
       });
-      send("\r");
+      send("\r", true);
       if (await taken) break;
     }
     entered = null;
