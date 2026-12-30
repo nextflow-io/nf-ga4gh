@@ -38,7 +38,10 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith(`${BASE}crdc/`)) event.respondWith(crdc(url.pathname.slice(`${BASE}crdc`.length)));
+  // the page asks for this from a worker of its own, to see whether this worker answers
+  // for the kernel's workers: Firefox does not give one made from a blob: URL a controller
+  if (url.pathname === `${BASE}answers`) event.respondWith(new Response("yes", { headers: { "content-type": "text/plain" } }));
+  else if (url.pathname.startsWith(`${BASE}crdc/`)) event.respondWith(crdc(url.pathname.slice(`${BASE}crdc`.length)));
   else if (url.pathname.startsWith(`${BASE}github/`)) event.respondWith(github(url.pathname.slice(`${BASE}github`.length)));
   else if (isFunnel(url)) event.respondWith(forward(request, url));
   else if (request.mode === "navigate" || ISOLATE.has(request.destination)) event.respondWith(isolate(request));

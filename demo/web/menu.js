@@ -1,16 +1,26 @@
 // The menu of examples, over the terminal: what each one does, to run or to see its code.
-import { EXAMPLES } from "./examples.js";
+import { EXAMPLES, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
 
 const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 
-// `run` runs a command, and `code` shows an example's code.
-export function setUpMenu(menu, button, { run, code, folders }) {
+// `run` runs a command, `code` shows an example's code, `folders` opens and closes a
+// folder from the visitor's computer, and `away` names the examples this browser cannot
+// run, which is known only once the machine has started (main.js).
+export function setUpMenu(menu, button, { run, code, folders, away = () => [] }) {
+  const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes) => {
     menu.hidden = !yes;
     button.setAttribute("aria-expanded", String(yes));
-    if (yes) menu.scrollTop = 0;
+    if (yes) {
+      const off = away();
+      for (const [file, play] of runners) {
+        play.disabled = off.includes(file);
+        play.title = play.disabled ? `${file} reads a site that the page has to answer for, which this browser does not let it do for the machine` : "";
+      }
+      menu.scrollTop = 0;
+    }
   };
   const start = (command) => {
     open(false);
@@ -42,15 +52,17 @@ export function setUpMenu(menu, button, { run, code, folders }) {
     menu.append(item);
   }
   let group;
-  for (const { file, about, group: name, run: main, then } of EXAMPLES) {
+  for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
     if (name !== group) menu.append(make("h3", "", group = name));
     const item = make("div", "menu-item"), play = make("button", "menu-run"), title = make("b"), side = make("span", "menu-side");
     play.type = "button";
     play.innerHTML = icon("player-play");
     const words = make("span");
     words.append(title, make("small", "", about));
+    if (takes !== undefined) words.append(make("small", "takes", `about ${aboutTime(takes)}`));
     play.append(words);
     play.onclick = () => start(main.command);
+    runners.set(file, play);
     if (then) {
       const again = Object.assign(make("button", "", then.label), { type: "button", title: `${then.about} Types ${then.command}` });
       again.onclick = () => start(then.command);

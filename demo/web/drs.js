@@ -8,7 +8,7 @@ import { firstText } from "./example-files.js";
 export const LOCAL = "localhost:5000";
 export const SERVERS = [
   { host: LOCAL, name: "drs-lite", tab: "This machine" },
-  { host: "nci-crdc.datacommons.io", name: "NCI CRDC", tab: "NCI", worker: "crdc", readBy: "tcga.nf", whole: false, // it is too big to go through page by page
+  { host: "nci-crdc.datacommons.io", name: "NCI CRDC", tab: "NCI", readBy: "tcga.nf", whole: false, // it is too big to go through page by page
     hint: `The <a href="https://datacommons.cancer.gov/" target="_blank" rel="noopener">US National Cancer Institute's</a> server. The first ones are the open files that <code>tcga.nf</code> reads.` },
   { host: "data.midrc.org", name: "MIDRC", tab: "MIDRC",
     hint: `Medical images, from the <a href="https://www.midrc.org/" target="_blank" rel="noopener">Medical Imaging and Data Resource Center</a>. Anyone can look an object up. The files need an account.` },
@@ -17,9 +17,10 @@ export const SERVERS = [
 ];
 export const serverName = (host = LOCAL) => SERVERS.find((s) => s.host === host)?.name;
 
-// What the machine's network needs to reach them. `worker`: sw.js answers for that one.
+// What the machine's network needs to reach them. The page asks each of them itself;
+// for one of them it does a little more than pass the request on (hosts.js).
 export const routes = () => Object.fromEntries(SERVERS.filter((s) => s.host !== LOCAL)
-  .map(({ host, worker }) => [host, worker ? new URL(worker, location.href).href : `https://${host}`]));
+  .map(({ host }) => [host, `https://${host}`]));
 
 const PAGE = 20;
 const size = (n) => (n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(1)} KiB` : n < 2 ** 30 ? `${(n / 2 ** 20).toFixed(1)} MiB` : `${(n / 2 ** 30).toFixed(1)} GiB`);

@@ -74,6 +74,20 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .credit a:is(:hover, :focus-visible) { text-decoration: underline; }
 #runs, #tes-credit { position: absolute; z-index: 1; inset: auto 2.2rem .3rem; display: flex; justify-content: center; pointer-events: none; }
 #runs { color: color-mix(in srgb, var(--bar-fg) 50%, transparent); }
+/* While a command runs: a spinner in the terminal's corner, so that a long wait
+   doesn't look like a machine that has stopped. */
+#busy {
+  position: absolute; right: 1.1rem; bottom: 2.3rem; z-index: 2; display: none; gap: .3rem;
+  align-items: center; padding: .15rem .55rem; border: 1px solid var(--line); border-radius: 1rem;
+  font-size: .8rem; font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--term-fg) 80%, transparent);
+  /* how far it has got, where the example's usual time is known */
+  background: linear-gradient(to right, color-mix(in srgb, var(--accent) 22%, var(--term)) var(--done, 0%), var(--term) var(--done, 0%));
+  pointer-events: none;
+}
+:root[data-busy] #busy { display: flex; }
+#busy-spin { font-family: var(--mono, monospace); }
+#busy.over { color: color-mix(in srgb, var(--term-fg) 60%, transparent); }
 #runs a:is(:hover, :focus-visible) { color: var(--bar-fg); }
 #tes-credit a:is(:hover, :focus-visible) { color: var(--fg); }
 /* tasks can be under it, so it is on the colour of the view: the task list's, or Funnel's own (in the dark, as #dashboard-box inverts it) */
@@ -388,8 +402,16 @@ dialog h3 + .hint { margin: 0 0 .4rem; font-size: .85rem; }
 dialog ul { margin: 0; padding-left: 1.2rem; }
 dialog li { margin: .35rem 0; }
 dialog .hint { font-size: .85rem; }
-.reopens { display: flex; align-items: center; justify-content: flex-end; gap: .3rem; margin: .6rem 0 0; }
 .dialog-close { position: absolute; top: .75rem; right: .75rem; margin: 0; }
+/* About this demo is a card that fits the page: under the bar, clear of the line of
+   versions under the terminal, and never taller than the room between them. It scrolls
+   inside itself, with the × kept in the corner. */
+@media (min-width: 761px) { /* narrower, it is a sheet at the bottom, which is its own size */
+  #about { --above: 3.5rem; --below: 2.2rem; margin: var(--above) auto var(--below); width: min(52rem, 95vw); max-height: calc(100dvh - var(--above) - var(--below)); }
+  #about .dialog-body { max-height: calc(100dvh - var(--above) - var(--below)); overflow-y: auto; overscroll-behavior: contain; }
+  #about .dialog-close { position: sticky; float: right; top: 0; right: 0; margin: -.25rem -.5rem 0 .5rem; z-index: 2; }
+  #about .dialog-close .icon-button { background: var(--bg); }
+}
 .dialog-close .icon-button { border-color: transparent; }
 #about-versions { margin: .9rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; min-height: 1.5em; }
 #about-versions[hidden] { visibility: hidden; } /* its place is kept until it is known */
@@ -425,25 +447,38 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 /* Performance and network */
 /* it points at its button: --from is how high that is, --to how far its middle is from
    the page's side, where the window's own side is */
-#stats { width: 24rem; max-width: 75vw; max-height: min(50dvh, 28rem); margin: 0; inset: auto auto calc(var(--from) + 14px + 8px) var(--to); overflow: visible;
+#queue { width: 22rem; }
+.bubble { width: 24rem; max-width: 75vw; max-height: min(50dvh, 28rem); margin: 0; inset: auto auto calc(var(--from) + 14px + 8px) var(--to); overflow: visible;
   border: 1px solid var(--line); border-radius: .5rem .5rem .5rem 0; box-shadow: 0 .5rem 2rem rgb(0 0 0 / .35); transform-origin: 0 calc(100% + 1rem); }
-#stats[open] { display: flex; flex-direction: column; }
-#stats[data-side="right"] { inset: auto var(--to) calc(var(--from) + 14px + 8px) auto; border-radius: .5rem .5rem 0; transform-origin: 100% calc(100% + 1rem); }
+.bubble[open] { display: flex; flex-direction: column; }
+.bubble[data-side="right"] { inset: auto var(--to) calc(var(--from) + 14px + 8px) auto; border-radius: .5rem .5rem 0; transform-origin: 100% calc(100% + 1rem); }
 /* the point, over the window's own line, with one side straight on from the window's */
-#stats .point { position: absolute; top: 100%; right: -1px; width: 14px; height: 14px; overflow: visible; transform: none; fill: none; stroke: var(--line); stroke-width: 1; stroke-miterlimit: 4; pointer-events: none; }
-#stats .point path:first-child { fill: var(--bg); stroke: none; }
-#stats:not([data-side="right"]) .point { right: auto; left: -1px; transform: scaleX(-1); }
-#stats::backdrop { background: none; }
-#stats .dialog-body { padding: .7rem .9rem; overflow-y: auto; overscroll-behavior: contain; font-size: .75rem; }
-#stats :is(.hint, button) { font-size: .72rem; }
-#stats h2 { margin-bottom: .4rem; font-size: .9rem; }
-#stats .dialog-close { top: .35rem; right: .35rem; }
-@media (max-width: 760px) { #stats .dialog-body { font-size: .7rem; } #stats .dialog-close { top: -.05rem; right: 0; } }
+/* The tail's edge is drawn twice as wide and then half covered by its face, so that
+   what is left outside is one whole pixel of the card's own border colour. A stroke
+   centred on that edge would be half over the page behind, and read as a darker,
+   softer line than the border it continues. */
+.bubble .point { position: absolute; top: 100%; right: -1px; width: 14px; height: 14px; overflow: visible; transform: none; fill: none; stroke: var(--line); stroke-width: 2; stroke-miterlimit: 4; pointer-events: none; }
+.bubble .point .face { fill: var(--bg); stroke: none; }
+.bubble:not([data-side="right"]) .point { right: auto; left: -1px; transform: scaleX(-1); }
+/* A bubble whose button is near the top of the page grows downwards instead, with
+   its tail on top: the queue's button is in the bar, the debug one under the terminal. */
+.bubble[data-place="below"] { inset: calc(var(--from) + 14px + 8px) auto auto var(--to); border-radius: 0 .5rem .5rem; transform-origin: 0 -1rem; }
+.bubble[data-place="below"][data-side="right"] { inset: calc(var(--from) + 14px + 8px) var(--to) auto auto; border-radius: .5rem 0 .5rem .5rem; transform-origin: 100% -1rem; }
+.bubble[data-place="below"] .point { top: auto; bottom: 100%; transform: scaleY(-1); }
+.bubble[data-place="below"]:not([data-side="right"]) .point { transform: scale(-1, -1); }
+.bubble::backdrop { background: none; }
+.bubble .dialog-body { padding: .7rem .9rem; overflow-y: auto; overscroll-behavior: contain; font-size: .75rem; }
+.bubble :is(.hint, button) { font-size: .72rem; }
+.bubble h2 { margin-bottom: .4rem; font-size: .9rem; }
+.bubble .dialog-close { top: .35rem; right: .35rem; }
+@media (max-width: 760px) { .bubble .dialog-body { font-size: .7rem; } .bubble .dialog-close { top: -.05rem; right: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   /* it comes out of its button, and goes back into it (at once in older browsers) */
-  #stats { opacity: 0; transform: translateY(8px) scale(.92); transition: opacity .14s ease-in, transform .14s ease-in, display .14s allow-discrete, overlay .14s allow-discrete; }
-  #stats[open] { opacity: 1; transform: none; transition: opacity .16s ease-out, transform .24s cubic-bezier(.2, .9, .3, 1.15), display .24s allow-discrete, overlay .24s allow-discrete; }
-  @starting-style { #stats[open] { opacity: 0; transform: translateY(8px) scale(.92); } }
+  .bubble { opacity: 0; transform: translateY(8px) scale(.92); transition: opacity .14s ease-in, transform .14s ease-in, display .14s allow-discrete, overlay .14s allow-discrete; }
+  .bubble[open] { opacity: 1; transform: none; transition: opacity .16s ease-out, transform .24s cubic-bezier(.2, .9, .3, 1.15), display .24s allow-discrete, overlay .24s allow-discrete; }
+  @starting-style { .bubble[open] { opacity: 0; transform: translateY(8px) scale(.92); } }
+  .bubble[data-place="below"] { transform: translateY(-8px) scale(.92); }
+  @starting-style { .bubble[data-place="below"][open] { transform: translateY(-8px) scale(.92); } }
 }
 #stats dl { display: grid; grid-template-columns: minmax(0, max-content) 1fr; margin: .4rem 0 .8rem; }
 #stats :is(dt, dd) { margin: 0; padding: .22rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
@@ -527,7 +562,7 @@ dialog details p { margin: .4rem 0; }
 /* a copy to take pictures of (export.js) */
 #export { position: fixed; left: -9999px; top: 0; width: 728px; }
 #export * { transition: none !important; }
-.diagram-player.idle .handle, .diagram-player.idle .diagram-play { visibility: hidden; }
+.diagram-player.idle .handle, .diagram-player.idle .diagram-play, .diagram-player.idle .diagram-again { visibility: hidden; }
 .chapters.many span, .chapters.most { display: none; }
 @container (max-width: 460px) { .chapters.crowded { display: none; } }
 :is(#diagram, #live, #export) .drawn { position: relative; overflow: hidden; } /* labels that are hidden can be past its edges */
@@ -713,3 +748,16 @@ dialog details p { margin: .4rem 0; }
 @media (min-width: 396px) and (max-width: 500px) {
   #dashboard { width: calc(100% / .9); height: calc(100% / .9); transform: scale(.9); }
 }
+
+/* The commands waiting their turn: one row each, which can be changed, moved or taken out */
+#queue ol { margin: .2rem 0 .5rem; padding: 0; list-style: none; display: grid; gap: .3rem; counter-reset: waiting; }
+#queue li { display: flex; align-items: center; gap: .2rem; }
+#queue li::before { counter-increment: waiting; content: counter(waiting); width: 1.1rem; color: var(--muted); font-size: .72rem; text-align: right; }
+#queue input { flex: 1; min-width: 0; padding: .25rem .4rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--fg); font: inherit; font-family: var(--mono, monospace); font-size: .72rem; }
+#queue input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+#queue .icon-button { padding: .15rem; border-color: transparent; }
+#queue .icon-button .icon { width: 14px; height: 14px; }
+#queue #queue-clear { margin-top: .2rem; }
+
+/* how long an example usually takes, under what it does */
+.menu-item .takes { display: block; margin-top: .1rem; color: color-mix(in srgb, var(--muted) 85%, transparent); font-size: .72rem; }

@@ -237,7 +237,7 @@ export function setUpLive(box, type, shown, news) {
           <div class="chapters"></div>
         </div>
         <button class="diagram-back icon-button" type="button" aria-label="Show the whole diagram" title="Show the whole diagram" hidden>
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#refresh"/></svg></button>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#arrows-minimize"/></svg></button>
       </figcaption>
     </figure>
     <ol class="flow-events"></ol>

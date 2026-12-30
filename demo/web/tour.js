@@ -37,6 +37,17 @@ export function startTour(box, player, drawing, story) {
   const [play, bar, track, handle, chapters] = [".diagram-play", ".scrubber", ".track", ".handle", ".chapters"].map((s) => player.querySelector(s));
   const add = (parent, className) => parent.appendChild(Object.assign(document.createElement("div"), { className }));
   const stem = add(box, "stem"), callout = add(box, "callout"), announce = add(player.querySelector(".timeline"), "announce");
+  // Play it again: back to the start of the first step, and on from there
+  const again = Object.assign(document.createElement("button"), {
+    className: "diagram-again icon-button", type: "button",
+    title: "Play it again from the start", ariaLabel: "Play it again from the start",
+    innerHTML: icon("refresh"),
+  });
+  again.onclick = () => {
+    seek(0);
+    setPlaying(true);
+  };
+  player.querySelector(".timeline").after(again);
   stem.ariaHidden = callout.ariaHidden = "true"; // announce has the words
   announce.setAttribute("aria-live", "polite");
 

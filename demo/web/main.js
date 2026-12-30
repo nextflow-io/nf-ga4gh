@@ -1,9 +1,11 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
-import { EXAMPLES, HOME } from "./examples.js";
+import { EXAMPLES, HOME, aboutTime, remember, takesFor } from "./examples.js";
 import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
-import { routes as drsRoutes, setUpDrs } from "./drs.js";
+import { setUpDrs } from "./drs.js";
+import { setUpQueue } from "./queue.js";
+import { NEEDS_WORKER, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
 import { askForFolder, canOpenFolder, folderFs, placeFor } from "./folder.js";
 import { busy, setUpTasks } from "./task-list.js";
@@ -317,16 +319,10 @@ async function download(parts, { compressedBytes }, kept, ready) {
   return snapshotFrom(decompressed);
 }
 
-// The machine was saved with a network device, so a restore needs one. This
-// one points at a Wisp proxy that is never there, so the machine reaches only `routes`.
-const network = { kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/", routes: {
-  // the page asks these for what the machine asks them for, over plain HTTP. They let
-  // web pages read them, which is up to each site
-  ...Object.fromEntries(["1000genomes.s3.amazonaws.com", "ftp.sra.ebi.ac.uk", "hgdownload.soe.ucsc.edu",
-    "api.gdc.cancer.gov"].map((host) => [host, `https://${host}`])),
-  ...drsRoutes(),
-  "raw.githubusercontent.com": new URL("github", location.href).href, // sw.js answers for it
-} } };
+// The machine was saved with a network device, so a restore needs one. This one has no
+// proxy to the internet behind it -- the Wisp server it names is never there -- so the
+// machine reaches the hosts in `hostRoutes()`, which the page asks for, and nothing else.
+const network = (viaWorker) => ({ kind: "net", backend: { kind: "wisp", servers: "wss://127.0.0.1:9/", routes: hostRoutes(viaWorker) } });
 
 // The light and dark toggle: the page's colours, and the terminal's to match.
 // It shows a sun on the dark theme (click for light) and a moon on the light.
@@ -648,6 +644,8 @@ function setUpFontSize(fit) {
 let runCommand = null; // set once the terminal takes commands
 let pending = null;
 const isRun = (command) => command.startsWith("nextflow run ");
+const queue = setUpQueue($("queue"), $("queue-open"), $("queue-count"));
+let proxied = false; // whether sw.js answers for the kernel's workers (workerIsAnswered)
 let compliance; // setUpCompliance()
 let examples; // setUpExamples()
 
@@ -656,7 +654,7 @@ function run(command) {
   const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
   const { gone } = resolve(command);
   if (gone) return toast(`${gone} has been removed from the machine. The Examples tab can put it back.`);
-  if (needs && !navigator.serviceWorker?.controller) return toast(`${needs} doesn't work in this browser. Open the page in Safari, Chrome or Firefox, not inside another app.`);
+  if (needs && !proxied) return toast(`${needs} reads a site that the page has to answer for, which this browser does not let it do for the machine. It works in Chrome and Edge.`);
   // on phones, a workflow that is run from the Diagram tab is followed there
   if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
     openView("tes");
@@ -863,6 +861,28 @@ function toast(text, seconds = 6) {
 // every server.
 let machineStarted;
 const machine = new Promise((resolve) => (machineStarted = resolve));
+
+// Whether sw.js answers for a worker made the way unkernel makes the kernel's: from a
+// blob: URL. Chromium hands such a worker its page's service worker; Firefox does not,
+// and the machine's requests then leave the page, where the hosts that need sw.js answer
+// 404. Asked once, before the machine starts.
+async function workerIsAnswered() {
+  if (!navigator.serviceWorker?.controller) return false;
+  const url = new URL("answers", location.href).href;
+  const code = `fetch(${JSON.stringify(url)}).then((r) => r.text()).then((t) => postMessage(t), () => postMessage(""));`;
+  const blob = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+  const worker = new Worker(blob);
+  try {
+    return await new Promise((done) => {
+      const timer = setTimeout(() => done(false), 5_000);
+      worker.onmessage = (e) => { clearTimeout(timer); done(e.data === "yes"); };
+      worker.onerror = () => { clearTimeout(timer); done(false); };
+    });
+  } finally {
+    worker.terminate();
+    URL.revokeObjectURL(blob);
+  }
+}
 
 // The service worker (sw.js): cross-origin isolation where the host doesn't
 // send the headers for it, and the dashboard's requests. Resolves to whether
@@ -1075,7 +1095,7 @@ async function main() {
       await mount?.unmount().catch(console.warn);
     },
   };
-  setUpMenu($("menu"), $("menu-open"), { run, code: examples.show, folders });
+  setUpMenu($("menu"), $("menu-open"), { run, code: examples.show, folders, away: () => (proxied ? [] : NEEDS_WORKER) });
   const openReport = setUpReport($("report"), {
     stats: () => statsFor(() => live.last), failure: () => !$("error").hidden && $("error-text").textContent, machine: () => machine,
     versions: () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`,
@@ -1086,15 +1106,28 @@ async function main() {
     $("stats").close();
     openReport();
   };
+  // A bubble grows out of the button that opens it, over the side of the page it is on
+  const anchor = (bubble, button) => {
+    const { left, top, bottom, width } = button.getBoundingClientRect();
+    const middle = left + width / 2, onLeft = middle < innerWidth / 2, below = top < innerHeight / 2;
+    bubble.dataset.side = onLeft ? "left" : "right";
+    bubble.dataset.place = below ? "below" : "above";
+    bubble.style.setProperty("--from", `${Math.round(below ? bottom : innerHeight - top)}px`);
+    bubble.style.setProperty("--to", `${Math.round(onLeft ? middle : innerWidth - middle)}px`);
+  };
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
-    // it grows out of the button, over the side of the page that it is on
-    const { left, top, width } = button.getBoundingClientRect(), middle = left + width / 2, onLeft = middle < innerWidth / 2;
-    $("stats").dataset.side = onLeft ? "left" : "right";
-    $("stats").style.setProperty("--from", `${Math.round(innerHeight - top)}px`);
-    $("stats").style.setProperty("--to", `${Math.round(onLeft ? middle : innerWidth - middle)}px`);
+    $("queue").close();
+    anchor($("stats"), button);
     openStats();
   };
+  $("queue-open").onclick = () => {
+    $("about").close();
+    $("stats").close();
+    anchor($("queue"), $("queue-open"));
+    queue.show();
+  };
+  $("queue").addEventListener("close", focusTerminal);
   $("stats").addEventListener("close", focusTerminal);
   const closed = closedWhile();
   if (!closed) openAbout();
@@ -1122,16 +1155,49 @@ async function main() {
   let pty = null;
   let atPrompt = false;
   let folder = HOME, tail = ""; // the shell's folder, which its prompt has
-  const send = (data) => {
-    if (data.includes("\r")) setTimeout(busy, 300); // unless the prompt is back by then
+  let running = null; // the command the page typed, while it runs: for how long it takes
+  const send = (data, ours = false) => {
+    if (data.includes("\r")) {
+      if (!ours) running = null; // typed by hand: the page doesn't know what it is
+      setTimeout(busy, 300); // unless the prompt is back by then
+    }
     if (ctrl && data.length === 1) {
       data = String.fromCharCode(data.toUpperCase().charCodeAt(0) & 31);
       setCtrl(false);
     }
     pty?.write(data);
   };
+  // The spinner in the terminal's corner: a command can be quiet for minutes (a first
+  // `nextflow run` unpacks its plugins), and nothing else says that it is still going.
+  const FRAMES = [..."\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f"];
+  let spinning = 0, spinFrom = 0;
+  const spent = (ms) => (ms < 60_000 ? `${Math.floor(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}s`);
+  function spin(on) {
+    if (on === Boolean(spinning)) return;
+    if (!on) {
+      clearInterval(spinning);
+      spinning = 0;
+      return;
+    }
+    spinFrom = performance.now();
+    const takes = running ? takesFor(running) : undefined; // seconds, where it is known
+    let frame = 0;
+    const show = () => {
+      const ms = performance.now() - spinFrom;
+      const over = takes !== undefined && ms > takes * 1000;
+      $("busy-spin").textContent = FRAMES[frame++ % FRAMES.length];
+      $("busy-time").textContent = takes === undefined ? spent(ms)
+        : over ? `${spent(ms)}, longer than usual` : `${spent(ms)} of about ${aboutTime(takes)}`;
+      $("busy").style.setProperty("--done", takes === undefined ? "0%" : `${Math.min(100, ms / (takes * 10))}%`);
+      $("busy").classList.toggle("over", over);
+    };
+    show();
+    spinning = setInterval(show, 90);
+  }
   const busy = () => { // is a command running?
+    if (atPrompt && running && spinning) remember(running, (performance.now() - spinFrom) / 1000);
     root.toggleAttribute("data-busy", !atPrompt);
+    spin(!atPrompt);
     if (atPrompt) clearNote();
     else note("running a command");
   };
@@ -1162,6 +1228,11 @@ async function main() {
     return;
   }
 
+  proxied = await workerIsAnswered(); // before the machine: its network goes by this
+  if (!proxied && navigator.serviceWorker?.controller) {
+    console.info("The service worker does not answer for the page's workers: the machine asks GitHub itself, and tcga.nf is not offered");
+  }
+
   if (closed) await askToTryAgain(closed);
   const example = linkedExample();
   unlink("run"); // once, not after every reload
@@ -1187,7 +1258,7 @@ async function main() {
     memoryMiB: info.memoryMiB,
     cpus: info.cpus,
     restore: snapshot,
-    net: network,
+    net: network(proxied),
     // Several CPUs need a cross-origin isolated page. One doesn't, in a worker
     // either: patchUnkernel in site.mjs changes only the worker's code.
     worker: true,
@@ -1214,7 +1285,6 @@ async function main() {
   const HALF = /\x1b(\](1(3(3(;B?)?)?)?)?)?$/; // of the mark: the rest is in the next chunk
   let prompted;
   const prompt = new Promise((resolve) => (prompted = resolve));
-  let queued = null;
   let echoed = null; // gets the output while `enter` types a command
   let entered = null; // called at the next new line, while `enter` waits for one
   const plain = (text) => text.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b./g, "");
@@ -1249,11 +1319,9 @@ async function main() {
           prompts++;
           prompted();
           busy();
-          if (queued) {
-            const line = queued;
-            queued = null;
-            type(line);
-          } else live.idle();
+          const next = queue.take();
+          if (next !== null) type(next);
+          else live.idle();
         }
       },
     })).catch(() => {});
@@ -1295,6 +1363,11 @@ async function main() {
   term.onResize(({ cols, rows }) => pty?.resize(cols, rows));
   await examples.put(vm.exec.bind(vm)).catch(console.error);
   await startShell();
+  if (!proxied) {
+    // Typed, these two get as far as the network and then stop with little to go on.
+    term.write(`\r\n\x1b[2m${NEEDS_WORKER.join(" and ")} read sites that the page has to answer for, which this browser ` +
+      `does not let it do for the machine. They are turned off here; everything else works. Chrome and Edge run them.\x1b[0m\r\n`);
+  }
 
   await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))]);
 
@@ -1317,12 +1390,15 @@ async function main() {
     focusTerminal();
     const { line } = resolve(command, folder);
     if (!atPrompt) {
-      queued = line;
-      toast(`“${line}” will run when the current command finishes.`, 4);
+      const waiting = queue.add(line);
+      toast(waiting === 1
+        ? `“${line}” will run when this command finishes.`
+        : `“${line}” is ${waiting} in the queue. The icon by Examples opens it.`, 4);
       return;
     }
     atPrompt = false;
     hideToast();
+    running = line;
     if (isRun(line)) live.starting(line);
     enter(line);
   }
@@ -1351,7 +1427,7 @@ async function main() {
         entered = () => resolve(true);
         setTimeout(() => resolve(false), 1000);
       });
-      send("\r");
+      send("\r", true);
       if (await taken) break;
     }
     entered = null;
