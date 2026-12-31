@@ -50,7 +50,9 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, ar
 const { defaultBrowserType, ...phone } = devices["iPhone 13"];
 const errors = [];
 const walk = async (size, options, tabs) => {
-  const page = await (await browser.newContext(options)).newPage();
+  // the copy buttons need the clipboard, which a browser gives a person on a click
+  // and a browser run by a machine only when it is asked for
+  const page = await (await browser.newContext({ ...options, permissions: ["clipboard-read", "clipboard-write"] })).newPage();
   page.on("pageerror", (e) => errors.push(`${size}: ${e.message.slice(0, 160)}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${size}: ${m.text().slice(0, 160)}`));
   await page.addInitScript(() => localStorage.setItem("about", "skip"));
