@@ -819,7 +819,9 @@ dialog details p { margin: .4rem 0; }
     grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
   }
   .term-box, #tasks { grid-area: 1 / 1; }
-  :root:not([data-view="terminal"]) :is(#terminal, #term-start, #loading, #runs, .commands, #menu), :root:is([data-view="tes"], [data-view="drs"], [data-view="examples"]) :is(#toast, .runner), :root[data-view="terminal"] #tasks { visibility: hidden; }
+  /* the queue's button belongs to the terminal, the diagram included: a circle floating
+     over the figure is one control too many for a view that is only watched */
+  :root:not([data-view="terminal"]) :is(#terminal, #term-start, #loading, #runs, .commands, #menu, .runner), :root:is([data-view="tes"], [data-view="drs"], [data-view="examples"]) #toast, :root[data-view="terminal"] #tasks { visibility: hidden; }
   :root:not([data-view="terminal"]) :is(#font-smaller, #font-larger) { display: none; } /* they are first, so the others stay where they are */
   #tasks { margin-top: calc(env(safe-area-inset-top) + 3.05rem); } /* under the title and tools, which every view has */
 
