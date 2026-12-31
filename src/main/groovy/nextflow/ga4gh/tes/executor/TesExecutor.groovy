@@ -223,6 +223,14 @@ class TesExecutor extends Executor implements ExtensionPoint {
     }
 
     /**
+     * @return The run-wide value of a TES resource option, e.g. `tes.preemptible`,
+     *      or {@code null} when it isn't set
+     */
+    protected Object getResourceOption(String name) {
+        return session.config.navigate("tes.$name")
+    }
+
+    /**
      * @return {@code true} whenever the containerization is managed by the executor itself
      */
     boolean isContainerNative() {

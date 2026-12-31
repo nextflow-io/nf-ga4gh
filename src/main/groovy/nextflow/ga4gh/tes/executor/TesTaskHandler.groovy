@@ -352,10 +352,64 @@ class TesTaskHandler extends TaskHandler {
             .cpuCores(config.getCpus())
             .ramGb(toGiga(config.getMemory()))
             .diskGb(config.getDisk()?.toGiga())
+            .preemptible(toBoolean(getResourceOption(config, 'preemptible')))
+            .zones(getZones(config))
+            .backendParameters(getBackendParameters(config))
+        // the model's default is `false`: keep it when the option isn't set
+        final strict = toBoolean(getResourceOption(config, 'backendParametersStrict'))
+        if( strict != null )
+            res.backendParametersStrict(strict)
         log.trace("[TES] Adding resource request: $res")
-        // @TODO preemptible
-        // @TODO zones
         return res
+    }
+
+    /**
+     * The value of a TES resource option for this task: that of the process,
+     * e.g. `ext.tesPreemptible`, or else the run-wide one, e.g. `tes.preemptible`
+     */
+    private Object getResourceOption(TaskConfig config, String name) {
+        final value = getProcessOption(config, name)
+        return value != null ? value : executor.getResourceOption(name)
+    }
+
+    private Object getProcessOption(TaskConfig config, String name) {
+        return (config.get('ext') as Map)?.get('tes' + name.capitalize())
+    }
+
+    private List<String> getZones(TaskConfig config) {
+        final value = getResourceOption(config, 'zones')
+        final List<String> result = []
+        for( Object zone : (value instanceof Collection ? (Collection)value : [value]) ) {
+            if( zone )
+                result.add(zone.toString())
+        }
+        return result ?: null
+    }
+
+    /**
+     * The backend parameters of the process merged over the run-wide ones. The
+     * TES spec has keys case insensitive, and servers such as Funnel reject a
+     * task with twice the same one, so `VM_SIZE` replaces `vm_size`. A
+     * {@code null} value removes a run-wide parameter.
+     */
+    private Map<String,String> getBackendParameters(TaskConfig config) {
+        final result = new TreeMap<String,String>(String.CASE_INSENSITIVE_ORDER)
+        for( Object params : [executor.getResourceOption('backendParameters'), getProcessOption(config, 'backendParameters')] ) {
+            for( Map.Entry entry : (Set<Map.Entry>) ((params ?: [:]) as Map).entrySet() ) {
+                final key = entry.key.toString()
+                // Nextflow leaves it to us to evaluate the closures in a map
+                final value = entry.value instanceof Closure ? ((Closure)entry.value).call() : entry.value
+                result.remove(key)
+                if( value != null )
+                    result.put(key, value.toString())
+            }
+        }
+        return result ?: null
+    }
+
+    private Boolean toBoolean(Object value) {
+        // via a string, because e.g. an environment variable set to 'false' is true in Groovy
+        return value != null ? Boolean.valueOf(value.toString()) : null
     }
 
     private Double toGiga(MemoryUnit size) {
