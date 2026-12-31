@@ -19,7 +19,11 @@ package nextflow.ga4gh.tes.executor
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.core.read.ListAppender
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration
 import nextflow.Session
+import nextflow.exception.NodeTerminationException
+import nextflow.ga4gh.tes.client.ApiClient
 import nextflow.ga4gh.tes.client.api.TaskServiceApi
 import nextflow.ga4gh.tes.client.model.TesCreateTaskResponse
 import nextflow.ga4gh.tes.client.model.TesExecutorLog
@@ -27,17 +31,22 @@ import nextflow.ga4gh.tes.client.model.TesFileType
 import nextflow.ga4gh.tes.client.model.TesState
 import nextflow.ga4gh.tes.client.model.TesTask
 import nextflow.ga4gh.tes.client.model.TesTaskLog
+import nextflow.processor.ErrorStrategy
 import nextflow.processor.TaskStatus
 
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.util.concurrent.ExecutorService
 
 import nextflow.processor.TaskConfig
+import nextflow.processor.TaskContext
 import nextflow.processor.TaskProcessor
 import nextflow.processor.TaskRun
 import nextflow.script.params.FileOutParam
 import org.slf4j.LoggerFactory
 import spock.lang.Specification
+
+import static com.github.tomakehurst.wiremock.client.WireMock.*
 /**
  * @author Emilio Palumbo <emilio.palumbo@crg.eu>
  */
@@ -408,6 +417,82 @@ class TesTaskHandlerTest extends Specification {
         then:
         1 * client.getTask('tes-123', 'FULL') >> tesTask
         status == 1
+    }
+
+    def 'should map TES states to the task status'() {
+        given:
+        def client = Mock(TaskServiceApi) { getTask('tes-123', _) >> new TesTask().state(STATE) }
+        def executor = Mock(TesExecutor) { getClient() >> client }
+        def task = new TaskRun(name: 'foo', workDir: Paths.get('.'))
+        def handler = new TesTaskHandler(task, executor)
+        handler.@requestId = 'tes-123'
+        handler.status = TaskStatus.SUBMITTED
+
+        expect:
+        handler.checkIfRunning() == STARTED
+        handler.checkIfCompleted() == COMPLETED
+        (task.error instanceof NodeTerminationException) == PREEMPTED
+
+        where:
+        STATE                   | STARTED | COMPLETED | PREEMPTED
+        TesState.QUEUED         | false   | false     | false
+        TesState.RUNNING        | true    | false     | false
+        TesState.CANCELING      | true    | false     | false
+        TesState.COMPLETE       | true    | true      | false
+        TesState.EXECUTOR_ERROR | true    | true      | false
+        TesState.SYSTEM_ERROR   | true    | true      | false
+        TesState.CANCELED       | true    | true      | false
+        TesState.PREEMPTED      | true    | true      | true
+    }
+
+    def 'should retry a task preempted by the TES server'() {
+        given:
+        def server = new WireMockServer(WireMockConfiguration.options().dynamicPort())
+        server.start()
+        ['QUEUED', 'PREEMPTED'].eachWithIndex { state, i ->
+            server.stubFor(get(urlPathEqualTo('/v1/tasks/tes-123'))
+                .inScenario('preemption')
+                .whenScenarioStateIs(i == 0 ? 'Started' : state)
+                .willReturn(okJson(/{"id": "tes-123", "state": "$state"}/)))
+        }
+        and:
+        def client = new TaskServiceApi(new ApiClient().setBasePath("http://localhost:${server.port()}"))
+        def executor = Mock(TesExecutor) { getClient() >> client }
+        def execService = Mock(ExecutorService)
+        def session = Mock(Session) { getExecService() >> execService }
+        def processor = Spy(TaskProcessor) { getProcessEnvironment() >> [:] }
+        processor.@session = session
+        processor.@executor = executor
+        // the default error strategy, which doesn't retry failed tasks
+        def task = new TaskRun(name: 'foo', workDir: Paths.get('.'), config: new TaskConfig(), context: new TaskContext(holder: [:]), processor: processor)
+        def handler = new TesTaskHandler(task, executor)
+        handler.@requestId = 'tes-123'
+        handler.status = TaskStatus.SUBMITTED
+
+        expect:
+        !handler.checkIfRunning()
+        !handler.checkIfCompleted()
+
+        when:
+        server.setScenarioState('preemption', 'PREEMPTED')
+        then:
+        handler.checkIfRunning()
+        handler.checkIfCompleted()
+        and:
+        handler.status == TaskStatus.COMPLETED
+        task.error instanceof NodeTerminationException
+        task.error.message == 'TES task tes-123 was preempted'
+        task.exitStatus == Integer.MAX_VALUE
+
+        when:
+        def action = processor.finalizeTask(handler)
+        then:
+        1 * execService.submit(_)
+        action == ErrorStrategy.RETRY
+        task.failed
+
+        cleanup:
+        server?.stop()
     }
 
     def 'should expose TES task id as trace native_id'() {

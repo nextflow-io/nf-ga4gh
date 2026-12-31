@@ -135,6 +135,10 @@ When Nextflow collects task metrics (with `trace`, `report` or `timeline` enable
 - `realtime` from the trace file is the run time of the task script alone. If a task fails before its script starts, the trace file stays empty, and `realtime` is the time between the polls that saw the task start (`INITIALIZING` counts) and finish, which includes the server's file transfers.
 - With the `scratch` directive, the wrapper writes the trace file in the scratch directory, which the plugin doesn't copy back, so no metrics are reported. The same holds with Fusion and its own trace on (Nextflow 26.10.7 then skips the wrapper's trace).
 
+### Preempted tasks
+
+When the TES server reports a task as `PREEMPTED`, for example because a spot instance was reclaimed, Nextflow submits it again, whatever its `errorStrategy`. There is no limit on these retries. They don't change `task.attempt`, but they do count towards `maxRetries` if the task later fails for another reason.
+
 ## Tested against
 
 Every pull request runs the plugin against real GA4GH servers, not just mocks:
