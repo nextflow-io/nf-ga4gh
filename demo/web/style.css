@@ -538,7 +538,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
   --comment: #9198a1; --keyword: #ff7b72; --string: #a5d6ff; --constant: #79c0ff; --variable: #ffa657; --function: #d2a8ff; }
 .code:focus-within { border-color: var(--accent); }
 .code :is(pre, code, textarea) { margin: 0; font: inherit; tab-size: 4; }
-.code-lines { padding: .8rem .6rem .8rem .7rem; border-right: 1px solid var(--code-line); color: color-mix(in srgb, var(--comment) 60%, transparent); text-align: right; user-select: none; -webkit-user-select: none; }
+.code-lines { position: relative; padding: .8rem .6rem .8rem .7rem; border-right: 1px solid var(--code-line); color: color-mix(in srgb, var(--comment) 60%, transparent); text-align: right; user-select: none; -webkit-user-select: none; }
 /* the field is over the text in colour, letter for letter; both scroll as one */
 .code-text { display: grid; grid-template-columns: minmax(max-content, 1fr); overflow-x: auto; overscroll-behavior-x: contain; }
 .code-text > * { grid-area: 1 / 1; box-sizing: border-box; padding: .8rem 1rem !important; white-space: pre; }
@@ -547,13 +547,16 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-tools { display: flex; gap: .3rem; margin-left: auto; }
 .code-tools [hidden] { display: none; }
 @media (forced-colors: active) { .code textarea { color: CanvasText; } .code-text > pre { visibility: hidden; } }
-/* it opens as it comes into view: the whole card rises, and its code is drawn
-   on a moment later, so that the name, the button and the code arrive as one */
+/* a block says it has been entered the way an editor does: the rule beside its
+   line numbers is drawn down the block, then lets go and leaves the rule itself.
+   Blocks that come into view together are drawn one after another (--wait, main.js) */
+@keyframes scope { 0% { scale: 1 0; } 55% { scale: 1 1; opacity: 1; } 100% { scale: 1 1; opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  .example { opacity: 0; translate: 0 .6rem; transition: opacity .3s ease-out var(--wait, 0s), translate .34s cubic-bezier(.2, .8, .3, 1) var(--wait, 0s); }
-  .example.open { opacity: 1; translate: 0; }
-  .example .code { clip-path: inset(0 0 100% 0 round 6px); transition: clip-path .45s cubic-bezier(.2, .7, .2, 1) calc(var(--wait, 0s) + 80ms); }
-  .example.open .code { clip-path: inset(0 0 0 0 round 6px); }
+  .code-lines::after {
+    content: ""; position: absolute; top: 0; right: -1px; width: 2px; height: 100%;
+    background: var(--accent); transform-origin: top; scale: 1 0;
+  }
+  .example.open .code-lines::after { animation: scope .55s cubic-bezier(.22, .8, .3, 1) var(--wait, 0s) forwards; }
 }
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }

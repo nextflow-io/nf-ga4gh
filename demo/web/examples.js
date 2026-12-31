@@ -40,10 +40,6 @@ export const EXAMPLES = [
     takes: 5, run: { command: "nextflow run hello.nf", prints: /hello (wasm|linux) from a TES task[^]*hello (wasm|linux) from a TES task/ } },
   { file: "drs.nf", group: NEXTFLOW, about: "Reads a GA4GH DRS object and publishes a new one.",
     takes: 5, run: { command: "nextflow run drs.nf", prints: /published as drs:/ } },
-  { file: "tcga.nf", group: REAL, client: "NCI's DRS server", online: true, about: "Compares the mutations of four lung tumours, from the National Cancer Institute's DRS server.",
-    takes: 12, run: { command: "nextflow run tcga.nf", prints: /TCGA-55-8615 +- +G12C/ } },
-  { file: "genome.nf", group: REAL, client: "GitHub", online: true, about: "Reads the genome of SARS-CoV-2 from a public link.",
-    takes: 7, run: { command: "nextflow run genome.nf", prints: /29829 bases, [\d.]+% GC/ } },
   { file: "hello.wdl", group: CLIENTS, client: "Sprocket", project: "sprocket", about: "The two tasks of hello.nf as a WDL workflow, run by Sprocket.",
     takes: 2, run: { command: "sprocket run hello.wdl --target hello", prints: /hello wasm from a TES task, sent by Sprocket[^]*hello linux from a TES task, sent by Sprocket/ } },
   { file: "py-tes.py", group: CLIENTS, client: "py-tes", project: "py-tes", about: "A TES task sent with the py-tes library.",
@@ -60,6 +56,10 @@ export const EXAMPLES = [
     run: { command: "nextflow run retry.nf", prints: /worked on attempt 2, with 128 MB/ } },
   { file: "compliance.sh", group: SERVER, client: "OpenAPI test runner", project: "runner", about: "GA4GH's own tests for TES servers.",
     takes: 60, run: { command: "sh compliance.sh", prints: /\b(\d+) of \1 tests passed/ } },
+  { file: "tcga.nf", group: REAL, client: "NCI's DRS server", online: true, about: "Compares the mutations of four lung tumours, from the National Cancer Institute's DRS server.",
+    takes: 12, run: { command: "nextflow run tcga.nf", prints: /TCGA-55-8615 +- +G12C/ } },
+  { file: "genome.nf", group: REAL, client: "GitHub", online: true, about: "Reads the genome of SARS-CoV-2 from a public link.",
+    takes: 7, run: { command: "nextflow run genome.nf", prints: /29829 bases, [\d.]+% GC/ } },
 ];
 
 // Puts them in the machine's home folder as it starts: they aren't saved in it, so that a
