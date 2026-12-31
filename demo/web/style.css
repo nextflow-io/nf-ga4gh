@@ -570,26 +570,18 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-tools { display: flex; gap: .3rem; margin-left: auto; }
 .code-tools [hidden] { display: none; }
 @media (forced-colors: active) { .code textarea { color: CanvasText; } .code-text > pre { visibility: hidden; } }
-/* A block says it has been reached the way an editor says a block has been entered:
-   the rule beside its line numbers is drawn down it, in the accent colour, and stays.
-   It is drawn at a line's pace, so a long block takes longer than a short one (--draw),
-   and blocks reached together are drawn one after another, from the top: main.js gives
-   each its turn. It takes .open away when the view goes back up past the block, at which
-   the same transition winds the line in again, at twice the pace and from wherever it
-   had got to. */
+/* The line beside a block's numbers is where the reading has got to: main.js fills it
+   from the top of the block down to a mark below the middle of the view, so it grows as
+   the block is read past and shrinks again on the way back up. There is one head, at the
+   mark, and one tail, at the top of the block it is in. The short transition only smooths
+   a wheel's steps: the line follows the scroll, so it is no animation of its own. */
 .code-lines::after {
   content: ""; position: absolute; top: 0; right: -2px; width: 3px; height: 100%; border-radius: 3px;
-  background: var(--accent); transform-origin: top; transform: scaleY(0);
+  background: var(--accent); transform-origin: top; transform: scaleY(var(--read, 0));
 }
 @media (prefers-reduced-motion: no-preference) {
-  .code-lines::after { transition: transform calc(var(--draw, 1s) * .5) cubic-bezier(.5, .1, .7, .4); }
-  .example.open .code-lines::after {
-    transform: scaleY(1);
-    transition: transform var(--draw, 1s) cubic-bezier(.3, .7, .35, 1);
-  }
+  .code-lines::after { transition: transform .09s linear; }
 }
-@media (prefers-reduced-motion: reduce) { .example.open .code-lines::after { transform: scaleY(1); } }
-.example.at-once .code-lines::after { transition: none; } /* a block a jump went past, not read */
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
 /* how it works, which can be folded away */
@@ -926,11 +918,8 @@ dialog details p { margin: .4rem 0; }
 .menu-item .not-here a + a { margin-left: .5rem; }
 
 /* the debug report, at the foot of the card: a corner of the page no longer keeps a button of its own */
-#about-debug { margin: 1.2rem 0 0; }
-#about-debug button { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font: inherit; font-size: .85rem; cursor: pointer; }
-#about-debug button:hover, #about-debug button:focus-visible { color: var(--fg); border-color: var(--muted); }
-#about-debug .icon { width: 1.1rem; height: 1.1rem; }
-:root:has(#stats[open]) #about-debug button { color: var(--fg); border-color: var(--muted); }
+/* the debug report is one of the terminal's own tools, and says so while it is open */
+:root:has(#stats[open]) #debug-open { color: var(--fg); background: var(--bar-line); }
 
 /* the same block over an empty terminal, under its first prompt */
 #term-start { position: absolute; left: 0; right: 0; translate: 0 -50%; z-index: 2; margin-block: 0; pointer-events: none; }
