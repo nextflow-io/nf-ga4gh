@@ -560,28 +560,38 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 /* it points at its button: --from is how high that is, --to how far its middle is from
    the page's side, where the window's own side is */
 #queue { width: 22rem; }
-.bubble { width: 24rem; max-width: 75vw; max-height: min(50dvh, 28rem); margin: 0; inset: auto auto calc(var(--from) + 14px + 8px) var(--to); overflow: visible;
-  border: 1px solid var(--line); border-radius: .5rem .5rem .5rem 0; box-shadow: 0 .5rem 2rem rgb(0 0 0 / .35); transform-origin: 0 calc(100% + 1rem); }
+/* The debug report is one of the terminal's own tools, as the queue's panel is, and it
+   is dressed the same: the terminal's surface, its lines and its greys, headings in
+   small capitals, and buttons that show their edge rather than a filled shape. The
+   corner the tail comes out of is the one that stays square. */
+.bubble { --bubble-r: calc(var(--radius) * 2);
+  width: 24rem; max-width: 75vw; max-height: min(50dvh, 28rem); margin: 0; inset: auto auto calc(var(--from) + 14px + 8px) var(--to); overflow: visible;
+  border: 1px solid var(--bar-line); border-radius: var(--bubble-r) var(--bubble-r) var(--bubble-r) 0;
+  background: var(--term); color: var(--bar-fg); box-shadow: 0 16px 48px rgb(0 0 0 / .45); transform-origin: 0 calc(100% + 1rem); }
 .bubble[open] { display: flex; flex-direction: column; }
-.bubble[data-side="right"] { inset: auto var(--to) calc(var(--from) + 14px + 8px) auto; border-radius: .5rem .5rem 0; transform-origin: 100% calc(100% + 1rem); }
+.bubble[data-side="right"] { inset: auto var(--to) calc(var(--from) + 14px + 8px) auto; border-radius: var(--bubble-r) var(--bubble-r) 0; transform-origin: 100% calc(100% + 1rem); }
 /* the point, over the window's own line, with one side straight on from the window's */
 /* The tail's edge is drawn twice as wide and then half covered by its face, so that
    what is left outside is one whole pixel of the card's own border colour. A stroke
    centred on that edge would be half over the page behind, and read as a darker,
    softer line than the border it continues. */
-.bubble .point { position: absolute; top: 100%; right: -1px; width: 14px; height: 14px; overflow: visible; transform: none; fill: none; stroke: var(--line); stroke-width: 2; stroke-miterlimit: 4; pointer-events: none; }
-.bubble .point .face { fill: var(--bg); stroke: none; }
+.bubble .point { position: absolute; top: 100%; right: -1px; width: 14px; height: 14px; overflow: visible; transform: none; fill: none; stroke: var(--bar-line); stroke-width: 2; stroke-miterlimit: 4; pointer-events: none; }
+.bubble .point .face { fill: var(--term); stroke: none; }
 .bubble:not([data-side="right"]) .point { right: auto; left: -1px; transform: scaleX(-1); }
 /* A bubble whose button is near the top of the page grows downwards instead, with
    its tail on top: the queue's button is in the bar, the debug one under the terminal. */
-.bubble[data-place="below"] { inset: calc(var(--from) + 14px + 8px) auto auto var(--to); border-radius: 0 .5rem .5rem; transform-origin: 0 -1rem; }
-.bubble[data-place="below"][data-side="right"] { inset: calc(var(--from) + 14px + 8px) var(--to) auto auto; border-radius: .5rem 0 .5rem .5rem; transform-origin: 100% -1rem; }
+.bubble[data-place="below"] { inset: calc(var(--from) + 14px + 8px) auto auto var(--to); border-radius: 0 var(--bubble-r) var(--bubble-r); transform-origin: 0 -1rem; }
+.bubble[data-place="below"][data-side="right"] { inset: calc(var(--from) + 14px + 8px) var(--to) auto auto; border-radius: var(--bubble-r) 0 var(--bubble-r) var(--bubble-r); transform-origin: 100% -1rem; }
 .bubble[data-place="below"] .point { top: auto; bottom: 100%; transform: scaleY(-1); }
 .bubble[data-place="below"]:not([data-side="right"]) .point { transform: scale(-1, -1); }
 .bubble::backdrop { background: none; }
 .bubble .dialog-body { padding: .7rem .9rem; overflow-y: auto; overscroll-behavior: contain; font-size: .75rem; }
 .bubble :is(.hint, button) { font-size: .72rem; }
-.bubble h2 { margin-bottom: .4rem; font-size: .9rem; }
+.bubble h2 { margin-bottom: .4rem; font-size: .9rem; color: var(--bar-fg); }
+.bubble h3 { margin: .9rem 0 .1rem; font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--bar-muted, #8b93a7); }
+.bubble .hint { color: var(--bar-muted, #8b93a7); }
+.bubble .dialog-close .icon-button { border-color: transparent; background: transparent; color: var(--bar-muted, #8b93a7); }
+.bubble .dialog-close .icon-button:hover { background: var(--bar-hover); color: var(--bar-fg); }
 .bubble .dialog-close { top: .35rem; right: .35rem; }
 /* on a phone there is no room to give a bubble a margin on both sides of the screen */
 @media (max-width: 760px) { .bubble { max-width: calc(100vw - var(--to, 0px) - .85rem); }
@@ -595,15 +605,15 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
   @starting-style { .bubble[data-place="below"][open] { transform: translateY(-8px) scale(.92); } }
 }
 #stats dl { display: grid; grid-template-columns: minmax(0, max-content) 1fr; margin: .4rem 0 .8rem; }
-#stats :is(dt, dd) { margin: 0; padding: .22rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+#stats :is(dt, dd) { margin: 0; padding: .22rem 0; border-top: 1px solid var(--bar-line); }
 #stats dd { padding-left: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#stats dt { color: var(--muted); overflow-wrap: anywhere; } /* a narrow screen breaks the long ones */
-#stats h3 { margin: .8rem 0 0; font-size: .82rem; }
+#stats dt { color: var(--bar-muted, #8b93a7); overflow-wrap: anywhere; } /* a narrow screen breaks the long ones */
+
 .stats-table { overflow-x: auto; }
 #stats table { width: 100%; border-collapse: collapse; font-size: .7rem; font-variant-numeric: tabular-nums; }
-#stats :is(th, td) { padding: .3rem .8rem .3rem 0; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
-#stats .refused { color: #cf222e; font-weight: 600; }
-:root:not([data-theme="light"]) #stats .refused { color: #ff7b72; }
+#stats :is(th, td) { padding: .3rem .8rem .3rem 0; border-top: 1px solid var(--bar-line); text-align: left; white-space: nowrap; }
+#stats th { color: var(--bar-muted, #8b93a7); font-weight: 600; }
+#stats .refused { color: #ff7b72; font-weight: 600; } /* the report is dark in either theme */
 #examples-list .moved { margin: .3rem 0 0; font-size: .85rem; }
 .example.gone h4 > span:first-child { text-decoration: line-through; color: var(--muted); }
 .example.gone .code { opacity: .6; }
@@ -635,6 +645,8 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
 /* how it works, which can be folded away */
 #stats .stats-buttons { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .3rem; }
+#stats .stats-buttons button { border: 1px solid var(--bar-line); background: transparent; color: var(--bar-fg); }
+#stats .stats-buttons button:hover { border-color: var(--bar-fg); background: var(--bar-hover); }
 
 /* Report a problem */
 
