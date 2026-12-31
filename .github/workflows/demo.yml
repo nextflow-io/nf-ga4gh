@@ -216,6 +216,24 @@ jobs:
       - name: Assemble the site
         run: node site.mjs
 
+      # Nothing else here opens the page. This clicks every button and link in a
+      # browser, on a desktop and on a phone, and keeps a picture of every view:
+      # half of what goes wrong in a page is not an error but something standing
+      # where it should not, and the pictures are how a person sees that.
+      - name: Get a browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Click every button in the page
+        run: node clicks.mjs
+
+      - name: Keep the pictures of every view
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+        with:
+          name: views
+          path: demo/out/shots
+          if-no-files-found: ignore
+
       - name: Say whether to publish it
         id: publish
         run: echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"

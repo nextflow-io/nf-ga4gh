@@ -88,6 +88,17 @@ node site.mjs &&            # assemble the page in out/site: 1 or 2 minutes
 node serve.mjs              # then open http://localhost:8080/
 ```
 
+To check the page itself, once it is assembled:
+
+```sh
+npx playwright install --with-deps chromium &&
+node clicks.mjs             # clicks every button and link, on a desktop and a phone
+```
+
+It leaves a picture of every view in `out/shots`, which is worth a look after
+anything that moves: a control standing where it should not is not an error, and
+only a picture shows it.
+
 Each step needs the one before it.
 
 - `run.mjs` runs any command on the saved machine:
@@ -113,6 +124,7 @@ checks it, as CI does.
 | `guide.mjs` | Turns `web/guide.md` into HTML |
 | `reuse.sh` | Lets a merge use the machine that its pull request built, in GitHub Actions |
 | `preview.mjs`, `serve.mjs` | Serve the page while you edit it, and the assembled site |
+| `clicks.mjs` | Clicks every button and link in a browser, and pictures every view |
 | `web/` | The page. Each file starts with what it does |
 | `hello.nf`, `drs.nf`, `examples/` | The examples |
 | `tes.config`, `sprocket.toml`, `funnel/funnel.yaml` | The settings of Nextflow, Sprocket and Funnel |

@@ -8,7 +8,8 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "run": "node run.mjs"
+    "run": "node run.mjs",
+    "clicks": "node clicks.mjs"
   },
   "dependencies": {
     "@xterm/addon-fit": "0.11.0",
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@tabler/icons": "3.60.0",
     "esbuild": "0.28.2",
-    "marked": "18.4.4"
+    "marked": "18.4.4",
+    "playwright": "1.66.1"
   }
 }
