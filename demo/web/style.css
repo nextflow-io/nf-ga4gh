@@ -797,6 +797,9 @@ dialog details p { margin: .4rem 0; }
   #runs { inset: auto .4rem calc(var(--base) + 1rem); }
   .bar .tools #debug-open { bottom: calc(var(--base) + 1rem + 3.3rem - 1.3rem + env(safe-area-inset-bottom)); }
   :root[data-typing] :is(#runs, #menu) { display: none; }
+  /* and the wave with them: the keyboard leaves the foot no room of its own, and the
+     line would be drawn across whatever the terminal has pushed up into its place */
+  :root[data-typing] .term-box::after { display: none; }
   /* --visible: the height the keyboard leaves (main.js) */
   .panes {
     position: fixed; inset: 0 0 auto; height: var(--visible, 100dvh);
