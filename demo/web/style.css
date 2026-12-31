@@ -556,8 +556,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 @media (prefers-reduced-motion: no-preference) {
   .code-lines::after {
     content: ""; position: absolute; top: 0; right: -2px; width: 3px; height: 100%; border-radius: 3px;
-    background: var(--accent); box-shadow: 0 0 5px color-mix(in srgb, var(--accent) 35%, transparent);
-    transform-origin: top; scale: 1 0;
+    background: var(--accent); transform-origin: top; scale: 1 0;
   }
   /* once drawn it stays, and is drawn again if the view leaves the block and comes back */
   .example.open .code-lines::after { animation: scope-draw var(--draw, 1s) cubic-bezier(.3, .7, .35, 1) var(--wait, 0s) forwards; }
