@@ -67,6 +67,8 @@ class TesExecutor extends Executor implements ExtensionPoint {
 
     private final CircuitBreaker pollBreaker = newPollBreaker()
 
+    private final IgnoredDirectives ignoredDirectives = new IgnoredDirectives()
+
     @Override
     protected void register() {
         super.register()
@@ -288,6 +290,7 @@ class TesExecutor extends Executor implements ExtensionPoint {
         assert task
         assert task.workDir
         log.debug "[TES] Launching process > ${task.name} -- work folder: ${task.workDir}"
+        ignoredDirectives.check(task)
         new TesTaskHandler(task, this)
     }
 
