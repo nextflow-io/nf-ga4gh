@@ -58,8 +58,10 @@ import java.nio.file.spi.FileSystemProvider
  * {@code drs://} URI.
  *
  * <h3>Authentication</h3>
- * A Bearer token may be configured via {@code drs.accessToken} in
- * {@code nextflow.config}. It is forwarded to every DRS metadata request.
+ * Credentials for each DRS host may be configured via {@code drs.hosts} in
+ * {@code nextflow.config}, and are sent only to that host. Without it, the
+ * global credentials ({@code drs.accessToken}, or {@code drs.username} and
+ * {@code drs.password}) are sent with every DRS metadata request.
  * The resolved {@link DrsClient.AccessUrl} may itself carry additional headers
  * (e.g. a presigned-URL auth header) that are forwarded to the final download.
  *
@@ -71,7 +73,12 @@ class DrsFileSystemProvider extends FileSystemProvider {
 
     static final String SCHEME = 'drs'
 
+    private static final List<String> HOST_OPTIONS = ['accessToken', 'username', 'password']
+
     private final Map<URI, FileSystem> fileSystemMap = new LinkedHashMap<>(20)
+
+    /** The hosts that were sent the global credentials, to warn when there is more than one */
+    private final Set<String> globalCredentialsHosts = new LinkedHashSet<>()
 
     @Override
     String getScheme() { SCHEME }
@@ -139,7 +146,7 @@ class DrsFileSystemProvider extends FileSystemProvider {
         final drsUri = path.toUri()
         log.debug "[DRS] Opening byte channel for: $drsUri"
 
-        final accessUrl = newDrsClient().resolve(drsUri)
+        final accessUrl = newDrsClient(drsUri).resolve(drsUri)
         log.debug "[DRS] Resolved to: ${accessUrl.url}"
 
         final stream = openAccessUrl(accessUrl)
@@ -173,7 +180,7 @@ class DrsFileSystemProvider extends FileSystemProvider {
         final drsUri = path.toUri()
         log.debug "[DRS] Opening input stream for: $drsUri"
 
-        final accessUrl = newDrsClient().resolve(drsUri)
+        final accessUrl = newDrsClient(drsUri).resolve(drsUri)
         return openAccessUrl(accessUrl)
     }
 
@@ -243,7 +250,8 @@ class DrsFileSystemProvider extends FileSystemProvider {
         checkDrsPath(path)
         if (type != BasicFileAttributes && type != DrsFileAttributes)
             throw new UnsupportedOperationException("Unsupported attributes type '${type}' for DRS file system")
-        final stat = newDrsClient().stat(path.toUri())
+        final drsUri = path.toUri()
+        final stat = newDrsClient(drsUri).stat(drsUri)
         return (A) new DrsFileAttributes(stat)
     }
 
@@ -331,11 +339,16 @@ class DrsFileSystemProvider extends FileSystemProvider {
     }
 
     /**
-     * Create a {@link DrsClient} configured with the optional auth credentials
-     * from {@code nextflow.config}: a Bearer token ({@code drs.accessToken}),
-     * or HTTP Basic credentials ({@code drs.username} / {@code drs.password})
-     * for DRS servers that gate the metadata API with Basic auth instead.
-     * When both are set, the Bearer token takes precedence.
+     * Create a {@link DrsClient} for the host of {@code drsUri}, with the
+     * optional auth credentials from {@code nextflow.config}: a Bearer token
+     * ({@code accessToken}), or HTTP Basic credentials ({@code username} /
+     * {@code password}) for DRS servers that gate the metadata API with Basic
+     * auth instead. When both are set, the Bearer token takes precedence.
+     *
+     * When {@code drs.hosts} is set, only the credentials listed there for the
+     * host are used: a {@code drs://} URI can come from an untrusted
+     * samplesheet, so an unlisted host gets no credentials. Otherwise every
+     * host gets the global credentials from the {@code drs} scope.
      *
      * The metadata API scheme defaults to {@code https}; set
      * {@code drs.metadataScheme = 'http'} in {@code nextflow.config} to target
@@ -343,23 +356,88 @@ class DrsFileSystemProvider extends FileSystemProvider {
      *
      * Falls back gracefully when no Nextflow session is active (e.g. in tests).
      */
-    protected DrsClient newDrsClient() {
-        String token = null
-        String username = null
-        String password = null
-        String metadataScheme = 'https'
+    protected DrsClient newDrsClient(URI drsUri) {
+        final config = drsConfig()
+        final metadataScheme = (config.get('metadataScheme') as String) ?: 'https'
+        final hosts = config.get('hosts')
+        final hasGlobalCredentials = config.get('accessToken') || (config.get('username') && config.get('password'))
+
+        Map credentials = config
+        if (hosts) {
+            credentials = hostCredentials(hosts, drsUri, metadataScheme)
+            if (credentials == null && hasGlobalCredentials)
+                log.warn1("[DRS] Not sending the global `drs` credentials to '${hostAndPort(drsUri)}', because `drs.hosts` is set and doesn't list it")
+        }
+        else if (hasGlobalCredentials) {
+            warnIfSharedCredentials(hostAndPort(drsUri))
+        }
+        return new DrsClient(credentials?.get('accessToken') as String, metadataScheme, credentials?.get('username') as String, credentials?.get('password') as String)
+    }
+
+    private static Map drsConfig() {
+        final config = (Global.session as Session)?.config?.get('drs')
+        return config instanceof Map ? (Map) config : Collections.emptyMap()
+    }
+
+    /**
+     * Find the entry of {@code drs.hosts} for the host of a {@code drs://} URI.
+     * An entry with a port applies to that port only, and is preferred over one
+     * without, which applies to any port.
+     *
+     * Messages name hosts and options only, never their values.
+     *
+     * @return the entry, or {@code null} when the host isn't listed
+     */
+    private static Map hostCredentials(Object hosts, URI drsUri, String metadataScheme) {
+        if (hosts !instanceof Map)
+            throw new IllegalArgumentException("Invalid `drs.hosts` config option -- expected a block for each host")
+
+        final defaultPort = metadataScheme == 'http' ? 80 : 443
+        final port = drsUri.port > 0 ? drsUri.port : defaultPort
+        Map result = null
+        for (Map.Entry entry : ((Map) hosts).entrySet()) {
+            final name = entry.key as String
+            final server = parseHost(name)
+            if (entry.value !instanceof Map)
+                throw new IllegalArgumentException("Invalid `drs.hosts` config option for '${name}' -- expected a block with `accessToken`, or `username` and `password`")
+            final value = (Map) entry.value
+            for (Object option : value.keySet()) {
+                if (option.toString() !in HOST_OPTIONS)
+                    log.warn1("Unrecognized config option 'drs.hosts.'${name}'.${option}'")
+            }
+            if (!server.host.equalsIgnoreCase(drsUri.host))
+                continue
+            if (server.port == port)
+                return value
+            if (server.port == -1)
+                result = value
+        }
+        return result
+    }
+
+    /** Parse a key of {@code drs.hosts}: a host name with an optional port */
+    private static URI parseHost(String name) {
+        URI uri = null
         try {
-            final session = Global.session as Session
-            token = session?.config?.navigate('drs.accessToken') as String
-            username = session?.config?.navigate('drs.username') as String
-            password = session?.config?.navigate('drs.password') as String
-            final configuredScheme = session?.config?.navigate('drs.metadataScheme') as String
-            if (configuredScheme)
-                metadataScheme = configuredScheme
+            uri = new URI("${SCHEME}://${name}")
         }
-        catch (Exception e) {
-            log.trace "[DRS] Could not read session config: ${e.message}"
+        catch (URISyntaxException ignored) { }
+        // Anything else, such as a URL, would never match the intended host
+        if (!uri?.host || uri.userInfo != null || uri.path || uri.query != null || uri.fragment != null)
+            throw new IllegalArgumentException("Invalid host '${name.replaceAll('.*@', '...@')}' in the `drs.hosts` config option -- expected a host name with an optional port, e.g. 'drs.example.org' or 'drs.example.org:8080'")
+        return uri
+    }
+
+    /** Warn, once for each further host, when the global credentials go to more than one. */
+    private void warnIfSharedCredentials(String host) {
+        synchronized (globalCredentialsHosts) {
+            if (globalCredentialsHosts.add(host) && globalCredentialsHosts.size() > 1)
+                log.warn("[DRS] Sending the global `drs` credentials to '${host}' as well as '${globalCredentialsHosts.first()}' -- list each host's credentials in `drs.hosts` to send them only to that host")
         }
-        return new DrsClient(token, metadataScheme, username, password)
+    }
+
+    private static String hostAndPort(URI uri) {
+        final port = uri.port > 0 ? ":${uri.port}" : ''
+        return "${uri.host?.toLowerCase()}${port}"
     }
 }

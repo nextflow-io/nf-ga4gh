@@ -177,20 +177,40 @@ As with other remote files, Nextflow copies a `drs://` input into the pipeline's
 
 ```groovy
 drs {
-    // Bearer token sent on every DRS request. Takes precedence over
-    // username/password if both are set.
-    accessToken = '<token>'
+    // Credentials for each DRS host, sent only to that host
+    hosts {
+        // Bearer token. Takes precedence over username/password if both are set.
+        'drs.example.org' {
+            accessToken = '<token>'
+        }
 
-    // HTTP Basic auth credentials, for DRS servers that gate access this way
-    // instead of (or in addition to) a bearer token.
-    username = '<username>'
-    password = '<password>'
+        // HTTP Basic auth credentials, for DRS servers that gate access this way
+        // instead of (or in addition to) a bearer token.
+        'drs.example.com:8443' {
+            username = '<username>'
+            password = '<password>'
+        }
+    }
 
     // Scheme used to contact the DRS metadata API. Defaults to 'https';
     // set to 'http' to target a plain-HTTP DRS server (e.g. local development).
     metadataScheme = 'https'
 }
 ```
+
+Put host names in quotes. They have to match the host of the `drs://` URI exactly, apart from upper and lower case; wildcards and subdomains don't match. With a port, the credentials are only for that port; without one, they are for any port on the host.
+
+If you use a single DRS server, you can also set `accessToken`, or `username` and `password`, directly in the `drs` scope:
+
+```groovy
+drs {
+    accessToken = '<token>'
+}
+```
+
+> [!WARNING]
+>
+> Credentials set directly in the `drs` scope are sent to every host that a `drs://` URI names, including URIs in a samplesheet you got from someone else. Nextflow warns when they go to more than one host. Set `drs.hosts` instead if you don't control every `drs://` URI in your inputs: once it is set, a host it doesn't list gets no credentials, not even those set directly in the `drs` scope.
 
 > [!NOTE]
 >
