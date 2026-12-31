@@ -7,5 +7,7 @@
 
 See [more examples](#tab/examples), some with real data, or [which TES server fits you](matrix/).
 
+Your own files can go in too: **Open a folder** in the menu hands the machine a folder from your computer, which a workflow then reads and writes where it sits. Nothing is uploaded, and nothing leaves the tab. Requires the [File System API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API) ([Chrome and Edge](https://caniuse.com/native-filesystem-api)).
+
 > [!TIP]
 > **This page is a demo.** For real work, run Nextflow with the plugin installed on your own machine or cluster, against a TES server you can reach.

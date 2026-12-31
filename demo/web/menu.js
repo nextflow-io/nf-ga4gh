@@ -38,7 +38,7 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.sv
 // `run` runs a command, `code` shows an example's code, `folders` opens and closes a
 // folder from the visitor's computer, and `away` names the examples this browser cannot
 // run, which is known only once the machine has started (main.js).
-export function setUpMenu(menu, button, { run, code, folders, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
+export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folders, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
   const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes, tab) => {
     menu.hidden = !yes;
@@ -125,10 +125,12 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
   const workflows = addTab("workflows", "Workflows");
   const shell = addTab("commands", "Commands");
 
-  if (folders?.can) {
+  if (folders) {
     workflows.append(make("h3", "", "Your computer"));
     const item = make("div", "menu-item"), pick = make("button", "menu-run"), title = make("b"), about = make("small");
     pick.type = "button";
+    pick.disabled = !folders.can;
+    let note = null;
     const words = make("span");
     words.append(title, about);
     pick.append(words);
@@ -140,21 +142,43 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
         console.error(err);
       }
     };
-    folders.watch(() => {
+    if (!folders.can) {
+      // the entry is here all the same, so that it is plain what this browser is missing
+      pick.innerHTML = icon("folder");
+      pick.append(words);
+      title.textContent = "Open a folder\u2026";
+      about.textContent = "This browser cannot hand a folder to a page.";
+      pick.title = "Chrome and Edge can open a folder";
+      item.append(pick);
+      note = make("p", "menu-note"); // under the entry, not beside it
+      note.innerHTML = `Requires the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a> (<a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome and Edge</a>).`;
+    } else folders.watch(() => {
       pick.innerHTML = icon(folders.at ? "x" : "folder");
       pick.append(words);
       title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
       about.textContent = folders.at ? "The machine stops reading and writing it." : "Run a workflow on your own files. They stay on your computer.";
       pick.title = folders.at ? `Unmount ${folders.at}` : "Pick a folder for the machine to read and write";
+      item.append(pick);
     });
-    item.append(pick);
     workflows.append(item);
+    if (note) workflows.append(note);
   }
   // The first group is what the panel is for, so it needs no heading of its own —
   // unless the folder block is above it, whose heading its examples would fall under.
-  let group = folders?.can ? undefined : EXAMPLES[0]?.group;
+  let group = folders ? undefined : EXAMPLES[0]?.group;
   for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
-    if (name !== group) workflows.append(make("h3", "", group = name));
+    if (name !== group) {
+      // the heading, and a way to read every workflow under it
+      const head = make("div", "menu-group");
+      const all = Object.assign(make("button", "see-code"), { type: "button", title: `Show the code of ${name}` });
+      all.innerHTML = `${icon("file-text")}<span>View all</span>`;
+      all.onclick = () => {
+        open(false);
+        codeGroup(name); // this heading's group, not whichever the loop ended on
+      };
+      head.append(make("h3", "", group = name), all);
+      workflows.append(head);
+    }
     const item = make("div", "menu-item"), play = make("button", "menu-run"), title = make("b"), side = make("span", "menu-side");
     play.type = "button";
     play.innerHTML = icon("player-play");
@@ -175,7 +199,8 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
       side.append(again);
       onMoved(() => (again.disabled = !whereIs(file)));
     }
-    const see = Object.assign(make("button", "icon-button"), { type: "button", title: "Show the code", innerHTML: icon("file-text") });
+    const see = Object.assign(make("button", "see-code"), { type: "button", title: "Show the code" });
+    see.innerHTML = `${icon("file-text")}<span>View</span>`;
     see.onclick = () => {
       open(false);
       code(file);

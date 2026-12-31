@@ -2,7 +2,7 @@
 import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
 import { EXAMPLES, HOME, remember, takesFor } from "./examples.js";
-import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
+import { connect, connected, firstText, look, nameOf, onMoved, onSee, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
 import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
@@ -27,6 +27,8 @@ import { FitAddon } from "./xterm/addon-fit.mjs";
 import { WebLinksAddon } from "./xterm/addon-web-links.mjs";
 
 const $ = (id) => document.getElementById(id);
+// a group of examples, as an id: "Real data, from public sites" -> "group-real-data-from-public-sites"
+const groupId = (group) => `group-${group.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 const root = document.documentElement;
 const phone = matchMedia("(max-width: 760px)"); // as in style.css: one view at a time
 const touch = matchMedia("(pointer: coarse)");
@@ -754,23 +756,44 @@ function setUpExamples() {
       }
     }
   }));
-  // each one's code opens as it comes into view
-  const opening = new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting } of entries) {
-      if (!isIntersecting) continue;
-      target.classList.add("open");
-      opening.unobserve(target);
-    }
-  }, { rootMargin: "0px 0px -10%", threshold: 0.05 });
-  let last;
+  // Each group is a section with a head of its own, as a source is on the DRS tab: its
+  // name, where its files sit in the machine, and how many there are. A section can be
+  // folded away; land() opens one that is folded before it goes to a file inside it.
+  let last, files = null;
+  const section = (name, where, id = groupId(name)) => {
+    const group = document.createElement("li");
+    group.className = "example-group";
+    group.id = id;
+    const fold = document.createElement("details");
+    fold.className = "file-group";
+    fold.open = true;
+    const head = document.createElement("summary");
+    const title = document.createElement("b"), at = document.createElement("span");
+    title.textContent = name;
+    at.className = "drs-where";
+    at.textContent = where;
+    head.append(title, at);
+    fold.append(head);
+    group.append(fold);
+    $("examples-list").append(group);
+    return fold;
+  };
+  // A folder of their own, above the files that come with the demo (folder.js)
+  const yours = section("Your computer", "", groupId("Your computer"));
+  const picking = document.createElement("div");
+  picking.className = "file-pick";
+  yours.append(picking);
   for (const { file, about, group, client, project, run: main, then } of EXAMPLES) {
     if (group !== last) {
       last = group;
-      const heading = document.createElement("li");
-      heading.className = "example-group";
-      heading.innerHTML = "<h3></h3>";
-      heading.firstChild.textContent = group;
-      $("examples-list").append(heading);
+      const fold = section(group, "~/");
+      const count = document.createElement("span");
+      count.className = "count";
+      count.textContent = String(EXAMPLES.filter((e) => e.group === group).length);
+      fold.querySelector("summary").append(count);
+      files = document.createElement("ul");
+      files.className = "file-list";
+      fold.append(files);
     }
     const item = document.createElement("li");
     item.className = "example";
@@ -815,14 +838,52 @@ function setUpExamples() {
       moved.textContent = !at ? "It has been removed from the machine." : nameOf(file) !== file ? `It was ${file}.` : "";
       moved.hidden = !moved.textContent;
     });
-    item.append(title, moved, buttons, code.box);
-    $("examples-list").append(item);
-    opening.observe(item);
+    const head = document.createElement("div"); // the file's name and what to do with it, in one strip
+    head.className = "example-head";
+    head.append(title, buttons, moved);
+    item.append(head, code.box);
+    files.append(item);
   }
   return {
     get unsaved() { return unsaved.size > 0; },
     save,
     put,
+    // the folder entry, once main.js has the machine to mount one in
+    folders(folders) {
+      const pick = Object.assign(document.createElement("button"), { type: "button", className: "file-open" });
+      const words = document.createElement("span"), title = document.createElement("b"), about = document.createElement("small");
+      words.append(title, about);
+      const mark = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
+      pick.onclick = async () => {
+        try {
+          await (folders.at ? folders.close() : folders.open());
+        } catch (err) {
+          console.error(err);
+        }
+      };
+      const where = yours.querySelector(".drs-where");
+      if (!folders.can) { // the entry is here all the same, so what this browser lacks is plain
+        pick.disabled = true;
+        pick.innerHTML = mark("folder");
+        pick.append(words);
+        title.textContent = "Open a folder\u2026";
+        about.textContent = "This browser cannot hand a folder to a page.";
+        picking.append(pick);
+        const note = document.createElement("p");
+        note.className = "hint file-note";
+        note.innerHTML = `Requires the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a> (<a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome and Edge</a>).`;
+        picking.append(note);
+      } else folders.watch(() => {
+        pick.innerHTML = mark(folders.at ? "x" : "folder");
+        pick.append(words);
+        title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
+        about.textContent = folders.at
+          ? "The machine stops reading and writing it."
+          : "Run a workflow on your own files. They stay on your computer.";
+        where.textContent = folders.at ? `${folders.at.replace(HOME, "~")}/` : "";
+        picking.append(pick);
+      });
+    },
     connect(exec) {
       connect(exec);
       return save();
@@ -835,9 +896,31 @@ function setUpExamples() {
     // opens the tab at one of them
     show(file) {
       openView("examples");
-      $(`example-${file}`).scrollIntoView({ block: "start" });
+      land($(`example-${file}`));
+    },
+    // or at the head of a group of them
+    showGroup(group) {
+      openView("examples");
+      land(document.getElementById(groupId(group)));
     },
   };
+}
+
+// Takes the Examples tab to a card or to a group's heading. What it lands on says so
+// for a moment: the list is long, and a jump alone leaves you hunting.
+function land(el) {
+  if (!el) return;
+  for (let fold = el.closest("details"); fold; fold = fold.parentElement?.closest("details")) fold.open = true;
+  const easy = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const card = el.closest(".example") ?? el;
+  // near enough to follow with the eye, it glides; further than that it would be a
+  // long slow ride, so it goes there at once and the ring says where it landed
+  const view = $("examples-view").getBoundingClientRect();
+  const far = Math.abs(el.getBoundingClientRect().top - view.top) > view.height * 1.5;
+  el.scrollIntoView({ block: "start", behavior: easy && !far ? "smooth" : "auto" });
+  card.classList.remove("landed");
+  void card.offsetWidth; // so that a second visit plays it again
+  card.classList.add("landed");
 }
 
 function toast(text, seconds = 6) {
@@ -1053,6 +1136,7 @@ async function main() {
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
   examples = setUpExamples();
+  onSee(examples.show); // every example's name, wherever it is offered, can show its code
   $("run-hello").onclick = () => run("nextflow run hello.nf");
   // the one command of the Commands tab that is used often enough to be on the bar
   $("list-tasks").onclick = () => run(`curl -s '${tes.endpoint.replace("http://", "")}/v1/tasks?view=MINIMAL' | jq`);
@@ -1060,7 +1144,7 @@ async function main() {
     $("run-hello").disabled = !whereIs("hello.nf");
     $("run-hello").querySelector(".label").textContent = `Run ${nameOf("hello.nf")}`;
   });
-  const drsChanged = setUpDrs({ choice: $("drs-servers"), hint: $("drs-hint"), body: $("drs-body"), more: $("drs-more") }, run);
+  const drsChanged = setUpDrs({ box: $("drs-sources"), hint: $("drs-hint") }, run);
   const openStats = setUpStats($("stats"), () => live.last);
   let machine = null; // a way to run a command in it, once it is up
   let host = null; // the machine itself, for mounting a folder
@@ -1099,9 +1183,10 @@ async function main() {
     },
   };
   // The runner's circle sits in the terminal's corner, with what runs, waits and has run
+  examples.folders(folders); // the Examples tab's own entry for a folder of theirs
   queue = setUpQueue({ box: document.querySelector(".term-box"), run });
   setUpMenu($("menu"), $("menu-open"), {
-    run, code: examples.show, folders, say: (words) => toast(words, 2),
+    run, code: examples.show, codeGroup: examples.showGroup, folders, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
     why: (file) => ({ words: WHY[file], sources: SOURCES }),
     commands: () => {
@@ -1126,14 +1211,15 @@ async function main() {
     $("stats").close();
     openReport();
   };
-  // A bubble grows out of the button that opens it, over the side of the page it is on
+  // A window stands over the button that opens it, on its own side of the page and with
+  // its near edge over the button's, as the queue's panel stands over the queue's button
   const anchor = (bubble, button) => {
-    const { left, top, bottom, width } = button.getBoundingClientRect();
+    const { left, right, top, bottom, width } = button.getBoundingClientRect();
     const middle = left + width / 2, onLeft = middle < innerWidth / 2, below = top < innerHeight / 2;
     bubble.dataset.side = onLeft ? "left" : "right";
     bubble.dataset.place = below ? "below" : "above";
     bubble.style.setProperty("--from", `${Math.round(below ? bottom : innerHeight - top)}px`);
-    bubble.style.setProperty("--to", `${Math.round(onLeft ? middle : innerWidth - middle)}px`);
+    bubble.style.setProperty("--to", `${Math.round(onLeft ? left : innerWidth - right)}px`);
   };
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();
@@ -1168,6 +1254,34 @@ async function main() {
   let atPrompt = false;
   let folder = HOME, tail = ""; // the shell's folder, which its prompt has
   let running = null; // the command the page typed, while it runs: for how long it takes
+  // The terminal starts empty, which says nothing about what it is for. Under its
+  // first prompt it shows the block the diagram and the task list show when they
+  // have nothing yet: a line, and the workflows, each one a click away. It goes as
+  // soon as anything runs.
+  function hint(on) {
+    const box = $("term-start");
+    if (!on) {
+      box.hidden = true;
+      return;
+    }
+    if (!box.childElementCount) {
+      const says = document.createElement("p"), row = document.createElement("div");
+      says.innerHTML = "<b>Example workflows</b> Try one, or type a command of your own:";
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", "Workflows to run");
+      box.append(says, row);
+      pills(row, EXAMPLES.filter((e) => e.run.command.startsWith("nextflow run ")), ({ run: { command } }) => {
+        hint(false);
+        run(command);
+      });
+    }
+    box.hidden = false;
+    // in the middle of what is under the bar, as the diagram's block is in the
+    // middle of what is under its tabs, so that the two sit at the same height
+    const area = $("terminal").getBoundingClientRect(), under = box.offsetParent?.getBoundingClientRect();
+    if (under) box.style.top = `${Math.round((area.top - under.top + under.height) / 2)}px`;
+  }
+
   // A command typed by hand, kept as it is typed: the page knows the commands it sends
   // itself, and this is how it knows the rest, for the runner's history and its times.
   // The screen can't be read for it, since the machine's echo is behind the typing.
@@ -1188,6 +1302,7 @@ async function main() {
       // typed by hand: what was typed, or what the screen says where that is unknown
       if (!ours) running = typed.trim() || atTheLine();
       typed = "";
+      hint(false);
       setTimeout(busy, 300); // unless the prompt is back by then
     } else if (!ours) keep(data);
     if (ctrl && data.length === 1) {
@@ -1339,7 +1454,10 @@ async function main() {
           busy();
           const next = queue.take();
           if (next !== null) type(next);
-          else live.idle();
+          else {
+            live.idle();
+            if (prompts === 1) hint(true); // an empty terminal says what to type
+          }
         }
       },
     })).catch(() => {});
@@ -1457,13 +1575,7 @@ async function main() {
     const res = await vm.fetch(tes.endpoint + path);
     if (!res.ok) throw new Error(`${path}: ${res.status}`);
     return res.json();
-  });
-  // the examples, over the list too
-  const more = Object.assign(document.createElement("div"), { className: "pill-line" });
-  more.setAttribute("role", "group");
-  more.setAttribute("aria-label", "Examples to run");
-  pills(more, EXAMPLES, (example) => run(example.run.command));
-  $("tasks-list").prepend(more);
+  }, run);
   let dashboard = startDashboard();
   const direct = await dashboardReady ? null : setUpDirectDashboard($("dashboard"), vm, tes.endpoint);
   let opened = false;

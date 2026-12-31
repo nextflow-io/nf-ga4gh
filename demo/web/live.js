@@ -241,7 +241,7 @@ export function setUpLive(box, type, shown, news) {
       </figcaption>
     </figure>
     <ol class="flow-events"></ol>
-    <div class="flow-pick"><p>${PICK}</p><div role="group" aria-label="Workflows to run"></div></div>`;
+    <div class="pick flow-pick"><p>${PICK}</p><div role="group" aria-label="Workflows to run"></div></div>`;
   const $ = (selector) => box.querySelector(selector);
   // those that aren't Nextflow's have no log to draw
   pills($(".flow-pick div"), EXAMPLES.filter((e) => e.run.command.startsWith("nextflow run ")), ({ run: { command } }) => {

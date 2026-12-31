@@ -13,16 +13,17 @@ import { routes as drsRoutes } from "./drs.js";
 const PLAIN = ["1000genomes.s3.amazonaws.com", "ftp.sra.ebi.ac.uk", "hgdownload.soe.ucsc.edu", "api.gdc.cancer.gov"];
 
 // Why each of the two needs the page, in a line, and where to read why this browser
-// will not let it: the specification has a worker made from a blob: URL inherit its
+// will not let it. The specification has a worker made from a blob: URL inherit its
 // owner's service worker, and w3c/ServiceWorker#1554 is where the browsers that do
-// not are kept.
+// not are kept; the links below are the ones a visitor can read, rather than that
+// thread or the specification itself.
 export const WHY = {
   "tcga.nf": "It reads NCI's server through the page, which this browser will not let the page do for the machine.",
   "genome.nf": "It reads GitHub through the page, which this browser will not let the page do for the machine.",
 };
 export const SOURCES = [
-  ["specification", "https://w3c.github.io/ServiceWorker/#control-and-use"],
-  ["W3C support", "https://github.com/w3c/ServiceWorker/issues/1554"],
+  ["service workers", "https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API"],
+  ["which browsers have them", "https://caniuse.com/?search=service%20worker"],
 ];
 export const NEEDS_WORKER = Object.keys(WHY);
 

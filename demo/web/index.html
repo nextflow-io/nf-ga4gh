@@ -80,7 +80,6 @@
   <!-- how the page is doing: stats.js -->
 
   <dialog id="stats" class="bubble" aria-labelledby="stats-title">
-    <svg class="point" viewBox="0 0 14 14" aria-hidden="true"><path class="edge" d="M.5 .5L13.5 13.5V-1"/><path class="face" d="M.5 .5L13.5 13.5V-1H2Z"/></svg>
     <div class="dialog-body">
       <form method="dialog" class="dialog-close">
         <button class="icon-button" aria-label="Close" title="Close (Esc)">
@@ -132,13 +131,11 @@
           <button id="run-hello" class="primary" type="button" title="Type nextflow run hello.nf">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span class="label">Run hello.nf</span></button>
           <button id="list-tasks" class="icon-only" type="button" aria-label="List tasks" title="List tasks: ask the server for its tasks over the TES API">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg></button>
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#list-details"/></svg><span class="label">List tasks</span></button>
           <button id="stop" type="button" disabled title="Stop the running command (Ctrl-C)">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#player-stop"/></svg><span class="label">Stop</span></button>
-          <button id="menu-open" type="button" aria-label="Commands" aria-expanded="false" aria-controls="menu" title="Examples and commands">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#playlist"/></svg><span class="label">Commands</span></button>
-          <button class="stats-open phone" type="button" aria-label="Debug: performance and network">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
+          <button id="menu-open" type="button" aria-label="Examples" aria-expanded="false" aria-controls="menu" title="Examples: workflows and commands">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#playlist"/></svg><span class="label">Examples</span></button>
         </div>
         <span class="sep" aria-hidden="true"></span>
         <div class="actions tools">
@@ -146,6 +143,9 @@
             <svg class="icon" aria-hidden="true"><use href="icons.svg#text-decrease"/></svg></button>
           <button id="font-larger" class="icon-only" type="button" aria-label="Larger terminal text" title="Larger terminal text">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#text-increase"/></svg></button>
+          <button id="debug-open" class="stats-open icon-only" type="button" aria-label="Debug report"
+            title="Debug report: how long the start took, and what the page downloaded">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
           <button id="about-open" class="icon-only" type="button" aria-label="About this demo" title="About this demo">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#info-circle"/></svg></button>
           <button id="share-open" class="icon-only" type="button" aria-label="Copy a link to this view" title="Copy a link to this view"><svg class="icon" aria-hidden="true"><use href="icons.svg#share"/></svg></button>
@@ -162,6 +162,9 @@
       <div id="menu" role="group" aria-label="Examples" hidden></div>
 
       <div id="terminal" class="waiting"></div>
+
+      <!-- over an empty terminal, under its first prompt: what to run (main.js) -->
+      <div id="term-start" class="pick middle" hidden></div>
 
       <!-- over the terminal until the machine has started: an animation, or what went wrong -->
       <div id="loading">
@@ -189,10 +192,6 @@
 
       <!-- what runs in the machine, with links (credits.js) -->
       <footer id="runs"><p class="credit"></p></footer>
-
-      <!-- how the page is doing (stats.js) -->
-      <button class="stats-open icon-button not-phone" type="button" aria-label="Debug: performance and network" title="Debug: how long the start took, and what the page downloaded">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#bug"/></svg></button>
 
       <!-- how far the machine has got, and later, short messages -->
       <div id="toast" class="loading opening">
@@ -242,18 +241,16 @@
         <footer id="tes-credit"><p class="credit"></p></footer>
       </div>
       <div id="drs-view" class="view" role="tabpanel" aria-labelledby="tab-drs" hidden>
-        <div id="drs-servers" class="choice" role="group" aria-label="DRS server"></div>
-        <p class="hint" id="drs-hint">
-          The files under <code>~/drs</code>, which <code>drs-lite</code>, a
-          <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
-          server, serves at <code>drs://localhost:5000/</code>. <code>drs.nf</code> reads one and publishes
-          another. Pick one to fetch it over the DRS API.
+        <p class="hint" id="drs-about">
+          Objects on every <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
+          server the demo knows: the one in the machine, then public ones. Pick an object to fetch it over the DRS API.
         </p>
-        <table>
-          <thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">Checksum</th></tr></thead>
-          <tbody id="drs-body"></tbody>
-        </table>
-        <button id="drs-more" type="button" hidden>Show more</button>
+        <!-- a section a source, from drs.js; this is the first one's own line -->
+        <p class="hint" id="drs-hint">
+          The files under <code>~/drs</code>, which <code>drs-lite</code> serves at
+          <code>drs://localhost:5000/</code>. <code>drs.nf</code> reads one and publishes another.
+        </p>
+        <div id="drs-sources"></div>
       </div>
       <div id="live-view" class="view" role="tabpanel" aria-labelledby="tab-live" hidden></div>
       <!-- the examples in the machine's home folder, from examples.js -->

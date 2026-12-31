@@ -27,7 +27,7 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   ring.innerHTML = `<svg class="runner-dial" viewBox="0 0 40 40" aria-hidden="true">
       <circle class="runner-track" cx="20" cy="20" r="17"/>
       <circle class="runner-arc" cx="20" cy="20" r="17" stroke-dasharray="${ROUND}" stroke-dashoffset="${ROUND}"/>
-    </svg><span class="runner-face" aria-hidden="true">${icon("playlist")}</span><span class="runner-count count" hidden></span>`;
+    </svg><span class="runner-face" aria-hidden="true">${icon("list-check")}</span><span class="runner-count count" hidden></span>`;
   const face = ring.querySelector(".runner-face");
   const arc = ring.querySelector(".runner-arc");
   const count = ring.querySelector(".runner-count");
@@ -42,7 +42,12 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   bar.append(make("i"));
   const nowTime = make("p", "hint");
   now.append(make("h3", "", "Running"), nowLine, bar, nowTime);
-  const nothing = make("p", "hint", "Nothing is running. Pick an example or type a command, and this says how it is getting on.");
+  const nothing = make("p", "hint");
+  const NOTHING = {
+    fresh: "<b>No tasks run yet.</b> Pick an example or type a command, and see the task progress here\u2026",
+    again: "<b>Nothing is running.</b> Pick an example, type a command, or run one below again.",
+  };
+  let said; // which of the two it says now
   const nextHead = make("h3", "", "Waiting");
   const list = document.createElement("ol");
   list.className = "queue-list";
@@ -57,6 +62,15 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   function drawNow() {
     now.hidden = !at;
     nothing.hidden = Boolean(at);
+    // with nothing above or below it, the line sits in the middle and says that
+    // nothing has run at all, as the other views do; over a list of what has run,
+    // it heads the panel and says only that none of it is running now
+    const fresh = !waiting.length && !done.length;
+    if (said !== fresh) {
+      said = fresh;
+      nothing.innerHTML = fresh ? NOTHING.fresh : NOTHING.again;
+      nothing.classList.toggle("middle", fresh);
+    }
     if (!at) return;
     const { line, ms, takes, over } = at;
     const says = line ?? "a command you typed";
@@ -167,7 +181,7 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
     arc.style.strokeDashoffset = String(ROUND * (1 - part));
     widget.classList.toggle("going", Boolean(at));
     widget.classList.toggle("over", Boolean(at?.over));
-    face.innerHTML = at ? SPIN[frame % SPIN.length] : icon("playlist");
+    face.innerHTML = at ? SPIN[frame % SPIN.length] : icon("list-check");
     count.textContent = String(waiting.length);
     count.hidden = waiting.length === 0;
     ring.title = at

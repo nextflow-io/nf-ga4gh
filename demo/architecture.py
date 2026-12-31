@@ -82,9 +82,15 @@ class Figure:
     # ---- the frame: the machine
     def frame(self):
         n = self.narrow
-        # no name on it: the plugin's place is a machine or a cluster, and this
-        # page's browser tab is only where the demo happens to run it
-        self.static += [f'<rect class="module" x="4" y="4" width="{self.W - 8}" height="{self.H - 8}" rx="{14 if n else 16}"/>']
+        # the frame is where the workflow runs: a browser tab in this demo, and an
+        # HPC node, a notebook or a laptop anywhere else. Its name goes in the band
+        # above the cards, which every view leaves clear.
+        x, y = (16, 28) if n else (28, 34)
+        self.static += [
+            f'<rect class="module" x="4" y="4" width="{self.W - 8}" height="{self.H - 8}" rx="{14 if n else 16}"/>',
+            txt(x, y, "COMPUTE", "tag green"),
+            txt(x + (66 if n else 74), y, "a browser tab" if n else "a browser tab here; an HPC node, a notebook or a laptop elsewhere", "small"),
+        ]
 
     # ---- one view
     def layout(self, v):
