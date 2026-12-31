@@ -424,6 +424,9 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 .flow-head[hidden], .flow-figure[hidden] { display: none; }
 /* a view with nothing in it yet: a line, and the workflows to run (the diagram, the
    task list and the terminal all say it the same way) */
+/* the height the three empty blocks are placed by, whatever each one's own is: the
+   terminal's examples, the task list's and the diagram's start on one line (main.js) */
+:root { --empty-block: 19rem; }
 .pick { width: 100%; max-width: 46rem; margin: 1.25rem auto .5rem; }
 .pick.middle, .flow-head[hidden] ~ .pick { max-width: 30rem; margin-block: auto; padding: 1rem; text-align: center; }
 .pick p { margin: 0 0 .75rem; color: var(--muted); }
