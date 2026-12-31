@@ -1230,7 +1230,7 @@ async function main() {
     }
     if (!box.childElementCount) {
       const says = document.createElement("p"), row = document.createElement("div");
-      says.innerHTML = "<b>Nothing has run yet.</b> Try one, or type a command of your own:";
+      says.innerHTML = "<b>Example workflows</b> Try one, or type a command of your own:";
       row.setAttribute("role", "group");
       row.setAttribute("aria-label", "Workflows to run");
       box.append(says, row);
