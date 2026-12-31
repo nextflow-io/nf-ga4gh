@@ -193,7 +193,10 @@ and saves the machine with it. `nextflow run` hands its arguments to that JVM.
 
 **The files are on a disk, not in memory.** `root.erofs` has Java, Nextflow, Funnel and
 the rest. The page reads the parts it needs with Range requests, and `site.mjs` puts
-those that the examples read (`out/reads.json`, from `run.mjs --examples`) first.
+those that the examples read (`out/reads.json`, from `run.mjs --examples`) first — the
+pieces the machine's start reads ahead of the rest, and how many those are. A first
+visit asks for the start's pieces in one request, and leaves an example's until it is
+run (`web/disk.js`).
 
 **Java and Nextflow are cut down.** Java is a `jlink` runtime with only the modules
 that Nextflow uses. Nextflow starts straight from its jar, without its launcher.
