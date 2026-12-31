@@ -8,6 +8,7 @@ import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
 import { askForFolder, canOpenFolder, folderFs, placeFor, whereFolderWorks, whyNoFolder } from "./folder.js";
+import { FilesFs, askForFiles, filesEntry, filesFs } from "./picked.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
@@ -42,7 +43,7 @@ const focusTerminal = () => touch.matches || term?.focus();
 // each change of the detail.
 let loading = null; // the animation, until the machine has started
 let retryAt = 0; // when to ask GitHub again, after it refused a download
-let placeHint = null; // set once the terminal has its block: the pill's lane changes where it sits
+let placeHint = null; // set once the terminal has its block: it puts the blocks on their line
 let writeReport = null; // set once the page is up: fills the report's links in, for GitHub
 function status(stage, detail = "") {
   $("error").hidden = true;
@@ -61,7 +62,22 @@ function showToast(again = false) {
   el.classList.remove("opening", "closing");
   void el.offsetWidth; // from the start, if it was already opening
   el.classList.add("opening");
+  standPill();
   placeHint?.();
+}
+// Where the pill stands. At the foot of the terminal, as a status line does — except
+// while the examples are up: there it stands at the top of the terminal's area instead,
+// above them. The blocks then keep their line whether it is up or not, and the pill
+// covers none of them.
+function standPill() {
+  const el = $("toast"), over = !$("term-start").hidden;
+  const area = $("terminal").getBoundingClientRect(), under = el.offsetParent?.getBoundingClientRect();
+  if (!over || !under || !area.height) {
+    el.style.top = el.style.bottom = "";
+    return;
+  }
+  el.style.top = `${Math.round(area.top - under.top) + 8}px`;
+  el.style.bottom = "auto";
 }
 function hideToast() {
   const el = $("toast");
@@ -72,7 +88,7 @@ function hideToast() {
   const closed = () => {
     if (!el.classList.contains("closing")) return;
     el.hidden = true;
-    placeHint?.(); // the block takes the lane back
+    el.style.top = el.style.bottom = "";
   };
   el.onanimationend = (e) => e.target === el && closed();
   toast.timer = setTimeout(closed, 1000); // a tab in the background doesn't animate
@@ -855,7 +871,7 @@ function setUpExamples() {
     save,
     put,
     // the folder entry, once main.js has the machine to mount one in
-    folders(folders) {
+    folders(folders, picks) {
       const pick = Object.assign(document.createElement("button"), { type: "button", className: "file-open" });
       const words = document.createElement("span"), title = document.createElement("b"), about = document.createElement("small");
       words.append(title, about);
@@ -889,6 +905,7 @@ function setUpExamples() {
         where.textContent = folders.at ? `${folders.at.replace(HOME, "~")}/` : "";
         picking.append(pick);
       });
+      yours.append(filesEntry(picks, { mark })); // and files, which every browser can hand over
     },
     connect(exec) {
       connect(exec);
@@ -1188,11 +1205,51 @@ async function main() {
       await mount?.unmount().catch(console.warn);
     },
   };
+  // Files they pick, read-only in the machine (picked.js). Every browser can hand a page
+  // files, including the ones that cannot hand over a folder, which is most phones.
+  const picks = {
+    at: null, // where they are in the machine, while any are there
+    fs: null,
+    count: 0,
+    bytes: 0,
+    where: "~/files",
+    watchers: new Set(),
+    watch(fn) {
+      picks.watchers.add(fn);
+      fn();
+    },
+    tell: () => picks.watchers.forEach((fn) => fn()),
+    ready: () => Boolean(host && machine),
+    async add() {
+      const files = await askForFiles();
+      if (!files.length || !picks.ready()) return null;
+      const place = `${HOME}/files`;
+      if (picks.fs) picks.fs.add(files);
+      else {
+        picks.fs = new FilesFs(files);
+        await machine("mkdir", ["-p", place]);
+        await host.mount(place, filesFs(picks.fs));
+        picks.at = place;
+      }
+      picks.count = picks.fs.count;
+      picks.bytes = picks.fs.bytes;
+      picks.tell();
+      run(`ls -l ${picks.where}`);
+      return place;
+    },
+    async close() {
+      const mount = picks.at && host?.mounts.get(picks.at);
+      picks.at = picks.fs = null;
+      picks.count = picks.bytes = 0;
+      picks.tell();
+      await mount?.unmount().catch(console.warn);
+    },
+  };
   // The runner's circle sits in the terminal's corner, with what runs, waits and has run
-  examples.folders(folders); // the Examples tab's own entry for a folder of theirs
+  examples.folders(folders, picks); // the Examples tab's own entries for files of theirs
   queue = setUpQueue({ box: document.querySelector(".term-box"), run });
   setUpMenu($("menu"), $("menu-open"), {
-    run, code: examples.show, codeGroup: examples.showGroup, folders, say: (words) => toast(words, 2),
+    run, code: examples.show, codeGroup: examples.showGroup, folders, picks, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
     why: (file) => ({ words: WHY[file], sources: SOURCES }),
     commands: () => {
@@ -1263,6 +1320,8 @@ async function main() {
     const box = $("term-start");
     if (!on) {
       box.hidden = true;
+      standPill(); // back to the foot, with nothing to stand over
+      lineUp();
       return;
     }
     if (!box.childElementCount) {
@@ -1277,19 +1336,59 @@ async function main() {
       });
     }
     box.hidden = false;
+    standPill(); // it stands above the block while the block is up
     // in the middle of what is under the bar, as the diagram's block is in the middle of
     // what is under its tabs, so that the two sit at the same height; but never over the
     // foot's own strip, nor over the pill that counts the machine's start, which takes a
     // lane at the bottom of the terminal's area while it is up. On a tall window the
     // block keeps the height it shares with the diagram; on a short one it rises.
-    const area = $("terminal").getBoundingClientRect(), under = box.offsetParent?.getBoundingClientRect();
-    if (!under) return;
-    const pill = $("toast"), lane = pill.hidden ? 0 : pill.getBoundingClientRect().height + 16;
-    const half = box.getBoundingClientRect().height / 2;
-    const level = (area.top + under.bottom) / 2, lowest = area.bottom - lane - half;
-    box.style.top = `${Math.round(Math.max(area.top + half, Math.min(level, lowest)) - under.top)}px`;
+    lineUp();
   }
-  placeHint = () => !$("term-start").hidden && hint(true);
+  // The three blocks that stand in for a view with nothing in it yet — the terminal's
+  // examples, the task list's, the diagram's — start on one line, so moving between the
+  // views does not move the eye. The line is where the tallest of them would sit if it
+  // were in the middle of the pane; each block hangs from it. The pill never moves them:
+  // while they are up it stands above them (showToast), out of their way.
+  function lineUp() {
+    const box = $("term-start"); // the panel's own view, whichever of them is up: they share a box
+    const pane = document.querySelector("#tasks .view:not([hidden])")?.getBoundingClientRect();
+    const area = $("terminal").getBoundingClientRect();
+    if (!pane?.height || !area.height) return;
+    // One height stands for all of them (--empty-block), so the line does not depend on
+    // which view is up and how tall its own block is. The tallest would be in the middle
+    // of the pane, unless that would push it past the end of the terminal's own area,
+    // which stops above the foot: then they all rise by as much as it needs.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const block = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--empty-block")) || 21) * rem;
+    const line = pane.top + Math.max(0, Math.round(Math.min((pane.height - block) / 2, area.bottom - pane.top - block)));
+    if (!box.hidden) { // its own top is its middle: the block hangs from the line by half
+      const under = box.offsetParent?.getBoundingClientRect(), half = box.getBoundingClientRect().height / 2;
+      if (under) box.style.top = `${Math.round(Math.max(area.top + half, line + half) - under.top)}px`;
+    }
+    for (const el of [$("tasks-list")?.querySelector(".pick"), $("live-view")?.querySelector(".pick")]) {
+      if (!el) continue;
+      const own = el.parentElement.getBoundingClientRect();
+      if (!own.height) continue; // its view is not up: it is placed when it is
+      const pad = parseFloat(getComputedStyle(el.parentElement).paddingTop) || 0; // the block starts under it
+      el.style.marginTop = `${Math.max(0, Math.round(line - own.top - pad))}px`;
+      el.style.marginBottom = "auto";
+    }
+  }
+  // Both of those views build their block when they open, which is after the view
+  // changed: it is placed again when it appears.
+  for (const id of ["tasks-list", "live-view"]) {
+    const where = $(id);
+    if (!where) continue;
+    let soon = 0;
+    new MutationObserver(() => {
+      cancelAnimationFrame(soon);
+      soon = requestAnimationFrame(lineUp);
+    }).observe(where, { childList: true, subtree: true });
+  }
+  placeHint = () => (!$("term-start").hidden ? hint(true) : lineUp());
+  addEventListener("resize", () => placeHint?.());
+  // a view that was not laid out places its block when it comes up
+  document.addEventListener("viewchange", () => requestAnimationFrame(lineUp));
 
   // A command typed by hand, kept as it is typed: the page knows the commands it sends
   // itself, and this is how it knows the rest, for the runner's history and its times.

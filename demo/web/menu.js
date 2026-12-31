@@ -3,6 +3,7 @@
 import { EXAMPLES, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
 import { whereFolderWorks, whyNoFolder } from "./folder.js";
+import { filesEntry } from "./picked.js";
 
 // Dragging `handle` downwards moves `box` with the finger, and far enough lets `go` close it.
 // Only where the panel is a sheet: a window with a pointer has the x, and no grabber
@@ -39,7 +40,7 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.sv
 // `run` runs a command, `code` shows an example's code, `folders` opens and closes a
 // folder from the visitor's computer, and `away` names the examples this browser cannot
 // run, which is known only once the machine has started (main.js).
-export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folders, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
+export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folders, picks, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
   const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes, tab) => {
     menu.hidden = !yes;
@@ -163,6 +164,14 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folde
     });
     workflows.append(item);
     if (note) workflows.append(note);
+    // and files, which every browser can hand over, folder or no folder
+    if (picks) {
+      const theirs = filesEntry(picks, { mark: icon });
+      theirs.classList.add("menu-item");
+      theirs.querySelector(".file-open").classList.add("menu-run");
+      theirs.querySelector(".file-open").addEventListener("click", () => open(false));
+      workflows.append(theirs);
+    }
   }
   // The first group is what the panel is for, so it needs no heading of its own —
   // unless the folder block is above it, whose heading its examples would fall under.

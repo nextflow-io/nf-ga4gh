@@ -424,6 +424,9 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 .flow-head[hidden], .flow-figure[hidden] { display: none; }
 /* a view with nothing in it yet: a line, and the workflows to run (the diagram, the
    task list and the terminal all say it the same way) */
+/* the height the three empty blocks are placed by, whatever each one's own is: the
+   terminal's examples, the task list's and the diagram's start on one line (main.js) */
+:root { --empty-block: 19rem; }
 .pick { width: 100%; max-width: 46rem; margin: 1.25rem auto .5rem; }
 .pick.middle, .flow-head[hidden] ~ .pick { max-width: 30rem; margin-block: auto; padding: 1rem; text-align: center; }
 .pick p { margin: 0 0 .75rem; color: var(--muted); }
@@ -560,6 +563,17 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .file-open small { color: var(--muted); font-size: .8rem; }
 @media (hover: hover) { .file-open:not(:disabled):hover { border-color: var(--accent); } }
 .file-note { margin: .4rem 0 0; padding-left: .2rem; font-size: .8rem; }
+/* the files they picked: the same entry as the folder's, with a way to take them out */
+.file-add { display: flex; align-items: center; gap: .4rem; padding-top: .5rem; }
+.file-drop { flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 2.1rem; height: 2.1rem; padding: 0; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--bg); color: var(--muted); cursor: pointer; }
+.file-drop .icon { width: 1.1rem; height: 1.1rem; }
+.file-drop[hidden] { display: none; }
+@media (hover: hover) { .file-drop:hover { border-color: var(--accent); color: inherit; } }
+#menu .file-add { padding: 0 .3rem 0 0; }
+#menu .file-add .file-open { border: 0; background: none; }
+#menu .file-drop { background: none; border-color: color-mix(in srgb, var(--bar-line) 60%, transparent); color: var(--bar-muted, #8b93a7); }
 .client { margin-left: .5rem; padding: .1rem .5rem; border-radius: 1rem; background: color-mix(in srgb, var(--accent) 14%, transparent); font: 600 .75rem system-ui, sans-serif; vertical-align: .1em; }
 .client a { color: inherit; }
 /* Performance and network */
