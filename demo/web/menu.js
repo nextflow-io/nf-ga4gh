@@ -38,7 +38,7 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.sv
 // `run` runs a command, `code` shows an example's code, `folders` opens and closes a
 // folder from the visitor's computer, and `away` names the examples this browser cannot
 // run, which is known only once the machine has started (main.js).
-export function setUpMenu(menu, button, { run, code, folders, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
+export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folders, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
   const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes, tab) => {
     menu.hidden = !yes;
@@ -154,7 +154,18 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
   // unless the folder block is above it, whose heading its examples would fall under.
   let group = folders?.can ? undefined : EXAMPLES[0]?.group;
   for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
-    if (name !== group) workflows.append(make("h3", "", group = name));
+    if (name !== group) {
+      // the heading, and a way to read every workflow under it
+      const head = make("div", "menu-group");
+      const all = Object.assign(make("button", "see-code"), { type: "button", title: `Show the code of ${name}` });
+      all.innerHTML = `${icon("file-text")}<span>View all</span>`;
+      all.onclick = () => {
+        open(false);
+        codeGroup(name); // this heading's group, not whichever the loop ended on
+      };
+      head.append(make("h3", "", group = name), all);
+      workflows.append(head);
+    }
     const item = make("div", "menu-item"), play = make("button", "menu-run"), title = make("b"), side = make("span", "menu-side");
     play.type = "button";
     play.innerHTML = icon("player-play");
@@ -175,7 +186,8 @@ export function setUpMenu(menu, button, { run, code, folders, away = () => [], w
       side.append(again);
       onMoved(() => (again.disabled = !whereIs(file)));
     }
-    const see = Object.assign(make("button", "icon-button"), { type: "button", title: "Show the code", innerHTML: icon("file-text") });
+    const see = Object.assign(make("button", "see-code"), { type: "button", title: "Show the code" });
+    see.innerHTML = `${icon("file-text")}<span>View</span>`;
     see.onclick = () => {
       open(false);
       code(file);

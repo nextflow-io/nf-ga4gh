@@ -103,7 +103,14 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #menu h3 { margin: .9rem 0 .2rem; font-size: .78rem; font-weight: 600; color: color-mix(in srgb, var(--bar-fg) 65%, transparent); }
 #menu h3:first-child { margin-top: .2rem; }
 .menu-item { display: flex; align-items: center; gap: .4rem; border-top: 1px solid color-mix(in srgb, var(--bar-line) 50%, transparent); }
-.menu-panel > .menu-item:first-child, .menu-panel > h3:first-child + .menu-item { border-top: 0; }
+.menu-panel > .menu-item:first-child, .menu-panel > :is(h3, .menu-group):first-child + .menu-item { border-top: 0; }
+/* a group's heading, with a way to read all of its code */
+.menu-group { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.see-code { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.see-code .icon { width: .9rem; height: .9rem; }
+#menu .menu-group .see-code { padding: .1rem .35rem; border-color: transparent; background: none; font-size: .72rem; color: color-mix(in srgb, var(--link) 90%, var(--bar-fg)); }
+#menu .menu-group .see-code:hover { border-color: color-mix(in srgb, var(--bar-line) 70%, transparent); }
+#menu .menu-group .see-code .icon { width: .8rem; height: .8rem; }
 .menu-item.runs { cursor: pointer; }
 #menu .menu-run { flex: 1; min-width: 0; align-items: flex-start; gap: .6rem; padding: .5rem .3rem; border: 0; text-align: left; }
 .menu-run .icon { width: 1rem; height: 1rem; margin-top: .15rem; color: var(--link); }
@@ -250,6 +257,12 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #compliance { flex: 1; min-height: 0; padding: .7rem .9rem .9rem; overflow: auto; }
 #compliance[hidden] { display: none; }
 #compliance .hint { margin: 0; font-size: .85rem; }
+/* before any run: the heading, its line and the button sit in the middle together */
+#compliance:not([hidden]):has([data-ran="no"]) { display: flex; flex-direction: column; }
+#compliance [data-ran="no"] { margin-block: auto; }
+#compliance [data-ran="no"] .compliance-head { flex-direction: column; align-items: center; margin: 0; text-align: center; }
+#compliance [data-ran="no"] .compliance-title { font-size: 1.3rem; }
+#compliance [data-ran="no"] .compliance-head .hint { margin-top: .3rem; }
 .compliance-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .6rem 1rem; margin: .9rem 0 .3rem; }
 .compliance-title { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .compliance-buttons { display: flex; gap: .4rem; }
@@ -280,6 +293,8 @@ div.compliance-test { display: flex; gap: .6rem; padding: .5rem .7rem; }
 .checks pre { margin-top: .25rem; }
 .starts > :only-child { grid-column: 1 / -1; }
 #tasks-list { flex: 1; min-height: 0; padding: .6rem .6rem 2rem; overflow: auto; }
+/* nothing has run: its block sits in the middle, as the diagram's does */
+#tasks-list:not([hidden]):has(> .pick.middle) { display: flex; flex-direction: column; padding-block: .75rem; }
 #tasks-list > .hint { margin: 1rem .3rem; font-size: .9rem; }
 .task { border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.5); margin-bottom: .45rem; }
 .task > summary { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; cursor: pointer; list-style: none; }
@@ -508,10 +523,13 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-tools { display: flex; gap: .3rem; margin-left: auto; }
 .code-tools [hidden] { display: none; }
 @media (forced-colors: active) { .code textarea { color: CanvasText; } .code-text > pre { visibility: hidden; } }
-/* it opens as it comes into view */
+/* it opens as it comes into view: the whole card rises, and its code is drawn
+   on a moment later, so that the name, the button and the code arrive as one */
 @media (prefers-reduced-motion: no-preference) {
-  .example .code { opacity: 0; clip-path: inset(0 0 100% 0 round 6px); translate: 0 .8rem; transition: opacity .5s, clip-path .7s cubic-bezier(.2, .7, .2, 1), translate .5s; }
-  .example.open .code { opacity: 1; clip-path: inset(0 0 0 0 round 6px); translate: 0; }
+  .example { opacity: 0; translate: 0 .6rem; transition: opacity .3s ease-out var(--wait, 0s), translate .34s cubic-bezier(.2, .8, .3, 1) var(--wait, 0s); }
+  .example.open { opacity: 1; translate: 0; }
+  .example .code { clip-path: inset(0 0 100% 0 round 6px); transition: clip-path .45s cubic-bezier(.2, .7, .2, 1) calc(var(--wait, 0s) + 80ms); }
+  .example.open .code { clip-path: inset(0 0 0 0 round 6px); }
 }
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }

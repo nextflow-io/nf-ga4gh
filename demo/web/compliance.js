@@ -103,6 +103,7 @@ export function setUpCompliance(box, run) {
   };
 
   const show = ({ said, more = "", tests, busy = false, whole = false }) => {
+    box.dataset.ran = tests.length ? "yes" : "no"; // nothing yet: the head sits in the middle
     title.textContent = said;
     note.textContent = more;
     again.disabled = busy;

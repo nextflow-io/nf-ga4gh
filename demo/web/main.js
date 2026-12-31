@@ -27,6 +27,8 @@ import { FitAddon } from "./xterm/addon-fit.mjs";
 import { WebLinksAddon } from "./xterm/addon-web-links.mjs";
 
 const $ = (id) => document.getElementById(id);
+// a group of examples, as an id: "Real data, from public sites" -> "group-real-data-from-public-sites"
+const groupId = (group) => `group-${group.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 const root = document.documentElement;
 const phone = matchMedia("(max-width: 760px)"); // as in style.css: one view at a time
 const touch = matchMedia("(pointer: coarse)");
@@ -756,8 +758,10 @@ function setUpExamples() {
   }));
   // each one's code opens as it comes into view
   const opening = new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting } of entries) {
-      if (!isIntersecting) continue;
+    // those that arrive together open one after another, from the top: a cascade, not a wall
+    const coming = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    for (const [i, { target }] of coming.entries()) {
+      target.style.setProperty("--wait", `${Math.min(i, 4) * 70}ms`);
       target.classList.add("open");
       opening.unobserve(target);
     }
@@ -768,6 +772,7 @@ function setUpExamples() {
       last = group;
       const heading = document.createElement("li");
       heading.className = "example-group";
+      heading.id = groupId(group);
       heading.innerHTML = "<h3></h3>";
       heading.firstChild.textContent = group;
       $("examples-list").append(heading);
@@ -836,6 +841,11 @@ function setUpExamples() {
     show(file) {
       openView("examples");
       $(`example-${file}`).scrollIntoView({ block: "start" });
+    },
+    // or at the head of a group of them
+    showGroup(group) {
+      openView("examples");
+      document.getElementById(groupId(group))?.scrollIntoView({ block: "start" });
     },
   };
 }
@@ -1101,7 +1111,7 @@ async function main() {
   // The runner's circle sits in the terminal's corner, with what runs, waits and has run
   queue = setUpQueue({ box: document.querySelector(".term-box"), run });
   setUpMenu($("menu"), $("menu-open"), {
-    run, code: examples.show, folders, say: (words) => toast(words, 2),
+    run, code: examples.show, codeGroup: examples.showGroup, folders, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
     why: (file) => ({ words: WHY[file], sources: SOURCES }),
     commands: () => {
