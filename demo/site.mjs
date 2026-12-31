@@ -98,14 +98,20 @@ async function writeSnapshot(site, from, name, hash) {
 
 // The machine's disk, with the pieces that its start and the examples read at the
 // front, in the order they are read (reads.json, from `node run.mjs --examples`):
-// the page gets them in few requests. Returns its name and its layout, which
-// web/disk.js reads.
+// the page gets them in few requests. The start's own pieces come first, and its
+// count goes into the layout, so that a request for them never drags in a piece that
+// only an example needs. Returns the disk's name and its layout, which web/disk.js
+// reads.
 async function writeDisk(site, out, hash) {
   const PIECE = 262144;
   const image = await readFile(join(out, "root.erofs"));
   const reads = join(out, "reads.json");
-  const front = existsSync(reads) ? JSON.parse(await readFile(reads, "utf8")) : [];
+  const noted = existsSync(reads) ? JSON.parse(await readFile(reads, "utf8")) : [];
+  // an older reads.json is a plain array: then the start's share of it is unknown
+  const front = Array.isArray(noted) ? noted : noted.order;
+  const start = Array.isArray(noted) ? front.length : noted.start;
   if (!front.length) console.log("no reads.json: the page will need more requests (run node run.mjs --examples first)");
+  if (!(start >= 0 && start <= front.length)) throw new Error("reads.json has no sensible start: run node run.mjs --examples again");
   const count = Math.ceil(image.length / PIECE);
   if (new Set(front).size !== front.length || front.some((i) => !(i >= 0 && i < count))) throw new Error("reads.json is not of this disk: run node run.mjs --examples again");
   const first = new Set(front);
@@ -114,7 +120,7 @@ async function writeDisk(site, out, hash) {
   order.forEach((piece, at) => image.copy(laidOut, at * PIECE, piece * PIECE, (piece + 1) * PIECE));
   const file = `root.${hash(laidOut)}.erofs`;
   await writeFile(join(site, file), laidOut);
-  return `${file}#disk=${[image.length, ...front].map((n) => n.toString(36)).join(".")}`;
+  return `${file}#disk=${[image.length, start, ...front].map((n) => n.toString(36)).join(".")}`;
 }
 
 // The service worker sends some addresses to the server in the machine. A file of the
