@@ -130,6 +130,10 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .menu-run b { display: block; font: 600 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .menu-run .what { display: block; }
 .menu-run small { font-size: .78rem; line-height: 1.35; color: color-mix(in srgb, var(--bar-fg) 72%, transparent); }
+/* an entry this browser cannot act on: it is still shown, with where to read why */
+.menu-run:disabled { opacity: .5; cursor: default; }
+.menu-note { margin: 0 0 .3rem; padding: 0 .3rem .2rem 2.1rem; font-size: .78rem; line-height: 1.35; color: color-mix(in srgb, var(--bar-fg) 72%, transparent); }
+.menu-note a { color: inherit; }
 .menu-side { flex: none; display: flex; align-items: center; gap: .3rem; }
 .menu-side button { font-size: .75rem; padding: .25rem .55rem; }
 #menu .menu-side .icon-button { border-color: transparent; padding: .4rem; }
@@ -566,23 +570,22 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-tools { display: flex; gap: .3rem; margin-left: auto; }
 .code-tools [hidden] { display: none; }
 @media (forced-colors: active) { .code textarea { color: CanvasText; } .code-text > pre { visibility: hidden; } }
-/* a block says it has been entered the way an editor does: the rule beside its
-   line numbers is drawn down the block and stays there. It is drawn at a line's
-   pace, so a long block takes longer than a short one (--draw), and blocks that
-   come into view together are drawn one after another (--wait); main.js measures
-   both, and winds the line back in at twice the pace once the view has gone back
-   up past the block. */
-@keyframes scope-draw { from { scale: 1 0; } to { scale: 1 1; } }
-/* a name of its own, so that the browser starts it rather than carrying the draw on */
-@keyframes scope-back { from { scale: 1 1; } to { scale: 1 0; } }
+/* a block says it has been entered the way an editor does: the rule beside its line
+   numbers is drawn down the block and stays. It is drawn at a line's pace, so a long
+   block takes longer than a short one (--draw), and blocks that come into view
+   together are drawn one after another, from the top (--wait); main.js measures both.
+   Going back up takes .open away again, and the same transition winds the line back
+   in, at twice the pace and from wherever it had got to. */
 @media (prefers-reduced-motion: no-preference) {
   .code-lines::after {
     content: ""; position: absolute; top: 0; right: -2px; width: 3px; height: 100%; border-radius: 3px;
-    background: var(--accent); transform-origin: top; scale: 1 0;
+    background: var(--accent); transform-origin: top; transform: scaleY(0);
+    transition: transform calc(var(--draw, 1s) * .5) cubic-bezier(.5, .1, .7, .4);
   }
-  /* once drawn it stays; going back up winds it in again, the way it was drawn */
-  .example.open .code-lines::after { animation: scope-draw var(--draw, 1s) cubic-bezier(.3, .7, .35, 1) var(--wait, 0s) forwards; }
-  .example.rewind .code-lines::after { animation: scope-back calc(var(--draw, 1s) * .5) cubic-bezier(.5, .1, .7, .4) forwards; }
+  .example.open .code-lines::after {
+    transform: scaleY(1);
+    transition: transform var(--draw, 1s) cubic-bezier(.3, .7, .35, 1) var(--wait, 0s);
+  }
 }
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }

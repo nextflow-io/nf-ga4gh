@@ -125,10 +125,12 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folde
   const workflows = addTab("workflows", "Workflows");
   const shell = addTab("commands", "Commands");
 
-  if (folders?.can) {
+  if (folders) {
     workflows.append(make("h3", "", "Your computer"));
     const item = make("div", "menu-item"), pick = make("button", "menu-run"), title = make("b"), about = make("small");
     pick.type = "button";
+    pick.disabled = !folders.can;
+    let note = null;
     const words = make("span");
     words.append(title, about);
     pick.append(words);
@@ -140,19 +142,30 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folde
         console.error(err);
       }
     };
-    folders.watch(() => {
+    if (!folders.can) {
+      // the entry is here all the same, so that it is plain what this browser is missing
+      pick.innerHTML = icon("folder");
+      pick.append(words);
+      title.textContent = "Open a folder\u2026";
+      about.textContent = "This browser cannot hand a folder to a page.";
+      pick.title = "Chrome and Edge can open a folder";
+      item.append(pick);
+      note = make("p", "menu-note"); // under the entry, not beside it
+      note.innerHTML = `It needs the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a>, which <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome and Edge have</a>.`;
+    } else folders.watch(() => {
       pick.innerHTML = icon(folders.at ? "x" : "folder");
       pick.append(words);
       title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
       about.textContent = folders.at ? "The machine stops reading and writing it." : "Run a workflow on your own files. They stay on your computer.";
       pick.title = folders.at ? `Unmount ${folders.at}` : "Pick a folder for the machine to read and write";
+      item.append(pick);
     });
-    item.append(pick);
     workflows.append(item);
+    if (note) workflows.append(note);
   }
   // The first group is what the panel is for, so it needs no heading of its own —
   // unless the folder block is above it, whose heading its examples would fall under.
-  let group = folders?.can ? undefined : EXAMPLES[0]?.group;
+  let group = folders ? undefined : EXAMPLES[0]?.group;
   for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
     if (name !== group) {
       // the heading, and a way to read every workflow under it

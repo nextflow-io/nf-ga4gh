@@ -757,15 +757,18 @@ function setUpExamples() {
     }
   }));
   // each one's code opens as it comes into view
+  let turn = 0; // when the line of the last block to be drawn starts: they take it in turns
   const opening = new IntersectionObserver((entries) => {
-    // those that arrive together open one after another, from the top: a cascade, not a wall
-    const coming = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-    for (const [i, { target }] of coming.entries()) {
-      if (target.classList.contains("open")) continue;
-      target.style.setProperty("--wait", `${Math.min(i, 4) * 140}ms`);
+    // one after another, from the top, however they arrived: a cascade, not a wall
+    const now = performance.now();
+    turn = Math.max(turn, now);
+    const coming = entries.filter((e) => e.isIntersecting && !e.target.classList.contains("open"))
+      .sort((a, b) => a.target.offsetTop - b.target.offsetTop);
+    for (const { target } of coming) {
+      target.style.setProperty("--wait", `${Math.round(turn - now)}ms`);
       drawsIn(target);
-      target.classList.remove("rewind");
       target.classList.add("open");
+      turn = Math.min(turn + 140, now + 840); // a queue of them never waits long
     }
     // going back up winds the line in again, from the end it was drawn to, and the
     // block is left as it was found, to be drawn afresh on the way back down
@@ -773,8 +776,7 @@ function setUpExamples() {
     for (const { target, isIntersecting } of entries) {
       if (isIntersecting || target.getBoundingClientRect().top <= view.top) continue;
       if (!target.classList.contains("open")) continue;
-      target.classList.remove("open");
-      target.classList.add("rewind");
+      target.classList.remove("open"); // the line winds itself back in, from where it is
       target.style.removeProperty("--wait");
     }
     // -35%: a block is let go while it is still well in the view, so that the line is
@@ -869,6 +871,7 @@ function setUpExamples() {
 
 // How long the line beside an example's line numbers takes to be drawn: a line's pace,
 // so that it reads as being drawn rather than switched on, whatever the block's length.
+// Winding it back in takes half as long (style.css).
 function drawsIn(card) {
   const deep = card.querySelector(".code-lines")?.offsetHeight ?? 0;
   card.style.setProperty("--draw", `${Math.min(2.2, Math.max(.6, deep / 260)).toFixed(2)}s`);
