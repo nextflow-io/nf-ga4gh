@@ -160,8 +160,10 @@ export async function showDiagram(box, player, back, story = ANY_RUN) {
   });
   box.addEventListener("keydown", (e) => {
     const area = e.target.dataset?.area;
-    if (area && (e.key === "Enter" || e.key === " ")) {
-      e.preventDefault(); // Space would scroll
+    // Enter opens a part, and Space is left alone: a part keeps the focus once it is
+    // clicked, and Space is how the card under it is read on, not a second way in
+    if (area && e.key === "Enter") {
+      e.preventDefault();
       toggle(area);
     }
   });

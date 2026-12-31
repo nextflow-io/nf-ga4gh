@@ -40,6 +40,8 @@
     </marker>
   </defs>
   <rect class="module" x="4" y="4" width="720" height="488" rx="16"/>
+  <text class="tag green" x="28" y="34" xml:space="preserve">COMPUTE</text>
+  <text class="small" x="102" y="34" xml:space="preserve">a browser tab here; an HPC node, a notebook or a laptop elsewhere</text>
   <path class="wire" d="M248,148 L480,148" marker-end="url(#arrow)"/>
   <path class="wire" d="M480,180 L248,180" marker-end="url(#arrow)"/>
   <path class="wire" d="M248,276 L480,276" marker-end="url(#arrow)"/>
