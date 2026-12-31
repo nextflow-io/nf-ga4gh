@@ -49,13 +49,15 @@ await mkdir(shots, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ["--no-sandbox"] });
 const { defaultBrowserType, ...phone } = devices["iPhone 13"];
 const errors = [];
-const walk = async (size, options, tabs) => {
+const walk = async (size, options, tabs, folders = true) => {
   // the copy buttons need the clipboard, which a browser gives a person on a click
   // and a browser run by a machine only when it is asked for
   const page = await (await browser.newContext({ ...options, permissions: ["clipboard-read", "clipboard-write"] })).newPage();
   page.on("pageerror", (e) => errors.push(`${size}: ${e.message.slice(0, 160)}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${size}: ${m.text().slice(0, 160)}`));
   await page.addInitScript(() => localStorage.setItem("about", "skip"));
+  // the phone is an iPhone, which cannot open a folder, though the browser playing it can
+  if (!folders) await page.addInitScript(() => { delete Window.prototype.showDirectoryPicker; delete window.showDirectoryPicker; });
   await page.goto(base);
   await page.waitForFunction(() => document.querySelector("#loading")?.hidden, null, { timeout: 180000 });
   await page.waitForTimeout(1500);
@@ -105,6 +107,41 @@ const walk = async (size, options, tabs) => {
   await press("#menu .menu-tab >> nth=0", "back to the panel's first tab");
   await press("#menu .menu-close", "the panel's close button");
 
+  // Their own files: picked in the panel, read in the machine, and not written
+  await press("#menu-open", "Examples, for files");
+  ok(await page.locator("#menu").getByText("Open a folder\u2026").count() === (folders ? 1 : 0), `${size}: a folder is offered only where one can be opened`);
+  const beside = async () => (await page.locator("#menu .menu-item:has-text('Add files') .menu-side button:visible").allInnerTexts()).join(", ");
+  ok(await beside() === (folders ? "Copy a folder\u2026" : ""), `${size}: a folder is copied only on a computer, and nothing is there to remove yet`, await beside());
+  const add = async (where, files, what) => {
+    try {
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 6000 }), page.locator(where).click({ timeout: 6000 })]);
+      await chooser.setFiles(files);
+      ok(true, `${size}: ${what}`);
+    } catch (err) {
+      ok(false, `${size}: ${what}`, err.message.split("\n")[0]);
+    }
+  };
+  // without the spaces, as a narrow terminal breaks a line anywhere
+  const says = async (words, what) => page.waitForFunction((words) => document.querySelector("#terminal").innerText.replace(/\s+/g, "").includes(words), words.replace(/\s+/g, ""), { timeout: 30000 })
+    .then(() => ok(true, `${size}: ${what}`), () => ok(false, `${size}: ${what}`, `the terminal never said "${words}"`));
+  const type = async (line) => {
+    await page.locator("#terminal textarea").focus();
+    await page.keyboard.type(`${line}\n`, { delay: 20 });
+    await page.evaluate(() => document.activeElement?.blur()); // a phone's tabs make room for its keyboard
+  };
+  const reads = (text) => ({ name: "image.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+  await add('#menu .menu-run:has-text("Add files")', [reads("picked first\n")], "Add files, in the panel");
+  await says("image.txt", "the file is in the machine");
+  await page.waitForTimeout(1000); // for the prompt
+  await press(tabs.find(([what]) => what === "examples")[1], "the Examples tab, for files");
+  await add('#examples-view .file-open:has-text("Add more files")', [reads("and this second\n")], "Add more files, in the Examples tab");
+  await says("image-2.txt", "a second file of the same name is beside the first");
+  await page.waitForTimeout(1000);
+  await type("clear; cat ~/files/*.txt; touch ~/files/new");
+  await says("and this second", "the machine reads them");
+  await says("picked first", "both of them");
+  await says("Read-only file system", "and cannot write there");
+
   let n = 1;
   await page.screenshot({ path: join(shots, `${size}-${n++}-terminal.png`) });
   for (const [what, where] of tabs) {
@@ -130,7 +167,7 @@ const walk = async (size, options, tabs) => {
 await walk("desk", { viewport: { width: 1360, height: 900 } },
   [["tes", "#tab-tes"], ["drs", "#tab-drs"], ["diagram", "#tab-live"], ["examples", "#tab-examples"]]);
 await walk("phone", phone, [["tes", '#views button[data-view="tes"]'], ["drs", '#views button[data-view="drs"]'],
-  ["diagram", '#views button[data-view="live"]'], ["examples", '#views button[data-view="examples"]']]);
+  ["diagram", '#views button[data-view="live"]'], ["examples", '#views button[data-view="examples"]']], false);
 await browser.close();
 
 ok(!errors.length, "nothing threw in the whole walk", errors.slice(0, 5).join(" | "));

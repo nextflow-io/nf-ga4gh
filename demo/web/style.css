@@ -173,12 +173,13 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .menu-run b { display: block; font: 600 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .menu-run .what { display: block; }
 .menu-run small { font-size: .78rem; line-height: 1.35; color: color-mix(in srgb, var(--bar-fg) 72%, transparent); }
-/* an entry this browser cannot act on: it is still shown, with where to read why */
+/* an entry that cannot be used here */
 .menu-run:disabled { opacity: .5; cursor: default; }
 .menu-note { margin: 0 0 .3rem; padding: 0 .3rem .2rem 2.1rem; font-size: .78rem; line-height: 1.35; color: color-mix(in srgb, var(--bar-fg) 72%, transparent); }
 .menu-note a { color: inherit; }
 .menu-side { flex: none; display: flex; align-items: center; gap: .3rem; }
 .menu-side button { font-size: .75rem; padding: .25rem .55rem; }
+.menu-side button[hidden], .file-row button[hidden] { display: none; }
 #menu .menu-side .icon-button { border-color: transparent; padding: .4rem; }
 .menu-side .icon-button .icon { width: 1.1rem; height: 1.1rem; }
 #about-runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.75rem; list-style: none; margin: .6rem 0 0; padding: 0; font-size: .85rem; line-height: 1.45; color: var(--muted); border-bottom: 1px solid var(--line); }
@@ -549,17 +550,19 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .file-group > summary b { font-size: .95rem; }
 .file-group > summary .count { margin-left: auto; }
 .file-list { list-style: none; margin: 0; padding: 0; }
-/* the folder of their own, in the same frame as the files that come with the demo */
-.file-pick { padding: 0 0 .5rem; }
+/* the folder and the files of their own, in the same frame as the files that come with the demo */
+.file-pick { display: grid; gap: .4rem; padding: 0 0 .5rem; }
+.file-row { display: flex; align-items: stretch; gap: .4rem; }
+.file-row .file-open { flex: 1; min-width: 0; }
+.file-row > button:not(.file-open) { flex: none; font-size: .8rem; }
 .file-open { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .55rem .7rem;
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.file-open:disabled { opacity: .55; cursor: default; }
 .file-open .icon { flex: none; width: 1.25rem; height: 1.25rem; }
 .file-open span { display: grid; gap: .1rem; min-width: 0; }
 .file-open b { font-size: .92rem; }
 .file-open small { color: var(--muted); font-size: .8rem; }
-@media (hover: hover) { .file-open:not(:disabled):hover { border-color: var(--accent); } }
-.file-note { margin: .4rem 0 0; padding-left: .2rem; font-size: .8rem; }
+@media (hover: hover) { .file-open:hover { border-color: var(--accent); } }
+.file-note { margin: 0; padding-left: .2rem; font-size: .8rem; }
 .client { margin-left: .5rem; padding: .1rem .5rem; border-radius: 1rem; background: color-mix(in srgb, var(--accent) 14%, transparent); font: 600 .75rem system-ui, sans-serif; vertical-align: .1em; }
 .client a { color: inherit; }
 /* Performance and network */
