@@ -570,23 +570,25 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-tools { display: flex; gap: .3rem; margin-left: auto; }
 .code-tools [hidden] { display: none; }
 @media (forced-colors: active) { .code textarea { color: CanvasText; } .code-text > pre { visibility: hidden; } }
-/* a block says it has been entered the way an editor does: the rule beside its line
-   numbers is drawn down the block and stays. It is drawn at a line's pace, so a long
-   block takes longer than a short one (--draw), and blocks that come into view
-   together are drawn one after another, from the top (--wait); main.js measures both.
-   Going back up takes .open away again, and the same transition winds the line back
-   in, at twice the pace and from wherever it had got to. */
+/* A block says it has been reached the way an editor says a block has been entered:
+   the rule beside its line numbers is drawn down it, in the accent colour, and stays.
+   It is drawn at a line's pace, so a long block takes longer than a short one (--draw),
+   and blocks that come into view together are drawn one after another, from the top
+   (--wait); main.js measures both, and takes .open away when the view goes back up past
+   the block, at which the same transition winds the line in again, at twice the pace and
+   from wherever it had got to. */
+.code-lines::after {
+  content: ""; position: absolute; top: 0; right: -2px; width: 3px; height: 100%; border-radius: 3px;
+  background: var(--accent); transform-origin: top; transform: scaleY(0);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .code-lines::after {
-    content: ""; position: absolute; top: 0; right: -2px; width: 3px; height: 100%; border-radius: 3px;
-    background: var(--accent); transform-origin: top; transform: scaleY(0);
-    transition: transform calc(var(--draw, 1s) * .5) cubic-bezier(.5, .1, .7, .4);
-  }
+  .code-lines::after { transition: transform calc(var(--draw, 1s) * .5) cubic-bezier(.5, .1, .7, .4); }
   .example.open .code-lines::after {
     transform: scaleY(1);
     transition: transform var(--draw, 1s) cubic-bezier(.3, .7, .35, 1) var(--wait, 0s);
   }
 }
+@media (prefers-reduced-motion: reduce) { .example.open .code-lines::after { transform: scaleY(1); } }
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
 /* how it works, which can be folded away */

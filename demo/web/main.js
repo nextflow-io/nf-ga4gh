@@ -756,32 +756,48 @@ function setUpExamples() {
       }
     }
   }));
-  // each one's code opens as it comes into view
-  let turn = 0; // when the line of the last block to be drawn starts: they take it in turns
-  const opening = new IntersectionObserver((entries) => {
-    // one after another, from the top, however they arrived: a cascade, not a wall
+  // A block's line is drawn when the block itself comes into view, not as the page
+  // scrolls: its top passing a mark below the middle of the view is what starts it, and
+  // the line is then drawn down the block at a line's pace. Going back up past that mark
+  // takes it away again, from wherever it had got to, so the block is new again on the
+  // way back down. Blocks that arrive together take their turn, from the top.
+  const MARK = .62; // how far down the view a block has to reach to be read
+  const lines = [];
+  let asked = 0, turn = 0;
+  const follow = () => {
+    asked = 0;
+    const view = $("examples-view"), vr = view.getBoundingClientRect();
+    if (!vr.height) return; // the tab is not open: nothing has come into view yet
+    // at the foot of the list there is no more scrolling to do, so the mark goes down
+    // to the foot of the view, and the last blocks are read as they are reached
+    const left = Math.max(0, view.scrollHeight - view.clientHeight - view.scrollTop);
+    const mark = vr.top + vr.height * MARK + Math.max(0, vr.height * (1 - MARK) - left);
     const now = performance.now();
     turn = Math.max(turn, now);
-    const coming = entries.filter((e) => e.isIntersecting && !e.target.classList.contains("open"))
-      .sort((a, b) => a.target.offsetTop - b.target.offsetTop);
-    for (const { target } of coming) {
-      target.style.setProperty("--wait", `${Math.round(turn - now)}ms`);
-      drawsIn(target);
-      target.classList.add("open");
+    const coming = [];
+    for (const one of lines) {
+      const here = one.gutter.getBoundingClientRect().top <= mark;
+      const drawn = one.card.classList.contains("open");
+      if (here && !drawn) coming.push(one); // in the order they are on the page
+      else if (!here && drawn) {
+        one.card.classList.remove("open"); // the line winds itself back in, from where it is
+        one.card.style.removeProperty("--wait");
+      }
+    }
+    for (const { card, gutter } of coming) {
+      const deep = gutter.offsetHeight;
+      card.style.setProperty("--draw", `${Math.min(2.2, Math.max(.6, deep / 260)).toFixed(2)}s`);
+      card.style.setProperty("--wait", `${Math.round(turn - now)}ms`);
+      card.classList.add("open");
       turn = Math.min(turn + 140, now + 840); // a queue of them never waits long
     }
-    // going back up winds the line in again, from the end it was drawn to, and the
-    // block is left as it was found, to be drawn afresh on the way back down
-    const view = $("examples-view").getBoundingClientRect();
-    for (const { target, isIntersecting } of entries) {
-      if (isIntersecting || target.getBoundingClientRect().top <= view.top) continue;
-      if (!target.classList.contains("open")) continue;
-      target.classList.remove("open"); // the line winds itself back in, from where it is
-      target.style.removeProperty("--wait");
-    }
-    // -35%: a block is let go while it is still well in the view, so that the line is
-    // seen winding in rather than going off the bottom edge
-  }, { rootMargin: "0px 0px -35%", threshold: 0.05 });
+  };
+  const followSoon = () => { asked ||= requestAnimationFrame(follow); };
+  $("examples-view").addEventListener("scroll", followSoon, { passive: true });
+  addEventListener("resize", followSoon);
+  const watching = new ResizeObserver(followSoon); // the list growing, and the tab opening
+  watching.observe($("examples-list"));
+  watching.observe($("examples-view"));
   let last;
   for (const { file, about, group, client, project, run: main, then } of EXAMPLES) {
     if (group !== last) {
@@ -841,7 +857,7 @@ function setUpExamples() {
     head.append(title, buttons, moved);
     item.append(head, code.box);
     $("examples-list").append(item);
-    opening.observe(item);
+    lines.push({ card: item, gutter: code.box.querySelector(".code-lines") });
   }
   return {
     get unsaved() { return unsaved.size > 0; },
@@ -869,28 +885,12 @@ function setUpExamples() {
   };
 }
 
-// How long the line beside an example's line numbers takes to be drawn: a line's pace,
-// so that it reads as being drawn rather than switched on, whatever the block's length.
-// Winding it back in takes half as long (style.css).
-function drawsIn(card) {
-  const deep = card.querySelector(".code-lines")?.offsetHeight ?? 0;
-  card.style.setProperty("--draw", `${Math.min(2.2, Math.max(.6, deep / 260)).toFixed(2)}s`);
-}
-
-// Takes the Examples tab to a card or to a group's heading. What the scroll passes is
-// opened first, so that a wave of cards doesn't animate under it, and what it lands on
-// says so for a moment: the list is long, and a jump alone leaves you hunting.
+// Takes the Examples tab to a card or to a group's heading. What it lands on says so
+// for a moment: the list is long, and a jump alone leaves you hunting.
 function land(el) {
   if (!el) return;
   const easy = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const card = el.closest(".example") ?? el;
-  const under = card.getBoundingClientRect().bottom;
-  for (const one of $("examples-list").querySelectorAll(".example")) {
-    if (one.getBoundingClientRect().top > under) continue;
-    one.style.setProperty("--wait", "0s");
-    drawsIn(one);
-    one.classList.add("open");
-  }
   // near enough to follow with the eye, it glides; further than that it would be a
   // long slow ride, so it goes there at once and the ring says where it landed
   const view = $("examples-view").getBoundingClientRect();
