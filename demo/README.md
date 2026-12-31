@@ -92,7 +92,7 @@ To check the page itself, once it is assembled:
 
 ```sh
 npx playwright install --with-deps chromium &&
-node clicks.mjs             # clicks every button and link, on a desktop and a phone
+node clicks.mjs             # clicks every button and link, on a desktop, a phone and in a frame
 ```
 
 It leaves a picture of every view in `out/shots`, which is worth a look after
@@ -150,6 +150,42 @@ checks it, as CI does.
   `theme=dark` and `font=18`. Add `run=hello.nf`, or another example's file, to run it
   once the machine has started.
 - The page remembers the theme, the text size, the tab and the panel's width.
+
+## Embedding the demo in another page
+
+```html
+<iframe
+  src="https://nextflow-io.github.io/nf-ga4gh/"
+  title="nf-ga4gh demo"
+  loading="lazy"
+  allow="clipboard-write; cross-origin-isolated"
+  style="width: 100%; height: 640px; border: 0"
+></iframe>
+```
+
+In a frame, the page is a guest (`web/embed.js`):
+
+- It shows a **Start the demo** button, and downloads the machine only when that is pressed.
+- It leaves the reader's place on the page, and the keyboard's focus, alone. The guide
+  doesn't open by itself.
+- A button opens the demo in its own tab, in place of the one that copies a link.
+
+The settings of a link work here too (see [Using the page](#using-the-page)), and one more,
+`start=auto`, which doesn't wait for the button. For example,
+`?theme=dark&tab=live&run=hello.nf` starts in the dark theme, and runs `hello.nf` once
+someone presses Start.
+
+- **Size:** up to 760 px wide it has the phone's layout, with one view at a time; wider,
+  the terminal and the panel are side by side. 600 px or more is a good height.
+- **Speed:** in most pages the machine has one CPU, not four, and runs are slower. The
+  page around the frame decides that: to have them all, it has to be cross-origin isolated
+  itself (see [Browsers](#browsers)), and the demo has to come from a host that sends the
+  headers, which GitHub Pages doesn't.
+- **Opening a folder** doesn't work in a frame on another site, as browsers don't allow it.
+- If the frame has a `sandbox`, it needs `allow-scripts allow-same-origin allow-popups allow-forms`.
+- If the page around it has a Content Security Policy, its `frame-src` needs
+  `https://nextflow-io.github.io`.
+- One demo to a page is best: each takes up to 0.7 GB of memory while it runs.
 
 ## Your own files
 
@@ -233,7 +269,8 @@ measurements, and what each step saved, are in this file's git history.
 
 - **Several CPUs need cross-origin isolation:** the headers
   `Cross-Origin-Opener-Policy: same-origin` and
-  `Cross-Origin-Embedder-Policy: require-corp`. `serve.mjs` sends them, and `site.mjs`
+  `Cross-Origin-Embedder-Policy: require-corp`. `serve.mjs` sends them, with
+  `Cross-Origin-Resource-Policy: cross-origin` for pages that embed the demo, and `site.mjs`
   writes them to `_headers` for Netlify and Cloudflare Pages. On GitHub Pages, which
   can't, the service worker (`web/sw.js`) adds them, and the page reloads once.
 - **Without a service worker,** as in some private windows and in the browser inside

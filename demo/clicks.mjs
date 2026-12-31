@@ -1,19 +1,21 @@
 // Opens the built page in a browser and clicks everything a visitor can click, on a
-// desktop and on a phone, watching the page's own errors throughout. It is the check
-// for what no other test here sees: a button that throws, a control that has gone
-// missing, a window that will not open, a link that leads nowhere.
+// desktop, on a phone and in a frame on another site, watching the page's own errors
+// throughout. It is the check for what no other test here sees: a button that throws, a
+// control that has gone missing, a window that will not open, a link that leads nowhere.
 //
 // It also leaves a picture of every view in out/shots. Half of what goes wrong in a
 // page is not an error at all — something stands where it should not — and a person
 // glancing at six pictures sees that in a moment.
 //
-//   node clicks.mjs [--port 8099] [--dir out/site] [--shots out/shots]
+//   node clicks.mjs [--port 8099] [--dir out/site] [--shots out/shots] [--plain]
+//                   [--walk desk,phone,framed]
 //
 // It needs a browser: npx playwright install --with-deps chromium. To run it against
 // a browser you already have, set CHROMIUM to it, and PLAYWRIGHT to a playwright-core
 // of your own if this folder's packages are not installed.
 import { spawn } from "node:child_process";
 import { mkdir, rm } from "node:fs/promises";
+import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -23,6 +25,8 @@ const { values: args } = parseArgs({
   options: {
     port: { type: "string", default: "8099" },
     dir: { type: "string", default: join(here, "out/site") },
+    walk: { type: "string", default: "desk,phone,framed" }, // to run some of them, or each on its own
+    plain: { type: "boolean", default: false }, // without the isolation headers, as on GitHub Pages
     shots: { type: "string", default: join(here, "out/shots") },
   },
 });
@@ -37,7 +41,7 @@ const ok = (good, what, how = "") => {
 };
 
 // the site, served as the page needs it: cross-origin isolated, range requests
-const server = spawn(process.execPath, [join(here, "serve.mjs"), "--port", args.port, "--dir", args.dir], { stdio: "inherit" });
+const server = spawn(process.execPath, [join(here, "serve.mjs"), "--port", args.port, "--dir", args.dir, ...(args.plain ? ["--plain"] : [])], { stdio: "inherit" });
 const leave = (code) => { server.kill("SIGTERM"); process.exit(code); };
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => leave(1));
 for (let i = 0; ; i++) {
@@ -127,10 +131,62 @@ const walk = async (size, options, tabs) => {
   await page.close();
 };
 
-await walk("desk", { viewport: { width: 1360, height: 900 } },
+const walks = args.walk.split(",");
+if (walks.includes("desk")) await walk("desk", { viewport: { width: 1360, height: 900 } },
   [["tes", "#tab-tes"], ["drs", "#tab-drs"], ["diagram", "#tab-live"], ["examples", "#tab-examples"]]);
-await walk("phone", phone, [["tes", '#views button[data-view="tes"]'], ["drs", '#views button[data-view="drs"]'],
+if (walks.includes("phone")) await walk("phone", phone, [["tes", '#views button[data-view="tes"]'], ["drs", '#views button[data-view="drs"]'],
   ["diagram", '#views button[data-view="live"]'], ["examples", '#views button[data-view="examples"]']]);
+
+// In a frame, on a page of another site (127.0.0.1 is not localhost), as anyone can embed
+// it. The frame starts below the fold: the page around it must stay where it was, with its
+// focus, and nothing big may be downloaded until the reader asks for it.
+const walkFramed = async () => {
+  const size = "framed";
+  const host = createServer((_, res) => res.writeHead(200, { "content-type": "text/html" }).end(`<!DOCTYPE html><title>Another site</title>
+    <input id="theirs" autofocus><div style="height: 2000px"></div>
+    <iframe src="${base}/?theme=dark" title="Demo" allow="clipboard-write; fullscreen" style="width: 100%; height: 600px; border: 0"></iframe>
+    <div style="height: 2000px"></div>`));
+  await new Promise((resolve) => host.listen(0, "127.0.0.1", resolve));
+  const page = await (await browser.newContext({ viewport: { width: 740, height: 900 } })).newPage();
+  page.on("pageerror", (e) => errors.push(`${size}: ${e.message.slice(0, 160)}`));
+  // Chrome says that it kept the dialogs' autofocus from the page around the frame, which is as it should be
+  page.on("console", (m) => m.type() === "error" && !/^Blocked autofocusing/.test(m.text()) && errors.push(`${size}: ${m.text().slice(0, 160)}`));
+  let loads = 0;
+  const big = [];
+  page.on("framenavigated", (f) => f.parentFrame() === page.mainFrame() && loads++);
+  page.on("request", (r) => /\.(zst|erofs)$/.test(new URL(r.url()).pathname) && big.push(r.url()));
+  await page.goto(`http://127.0.0.1:${host.address().port}/`);
+  const demo = page.frames().find((f) => f.url().startsWith(base));
+  const left = async () => (await page.evaluate(() => scrollY === 0 && document.activeElement.id === "theirs"));
+  await demo.waitForFunction(() => document.querySelector("#start-size").textContent, null, { timeout: 30000, polling: 200 });
+  await page.waitForTimeout(2000);
+  ok(!big.length, `${size}: nothing big is downloaded until it is asked for`, big[0]);
+  ok(await left(), `${size}: the page around it keeps its place and its focus`);
+  ok(await demo.locator("#about[open]").count() === 0, `${size}: the guide stays shut`);
+  await page.locator("iframe").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(shots, `${size}-1-start.png`) });
+  await demo.locator("#start-demo").click();
+  await page.evaluate(() => { scrollTo(0, 0); document.getElementById("theirs").focus(); }); // the reader reads on
+  // polled by the clock: a frame out of sight has no animation frames, which is the default
+  await demo.waitForFunction(() => document.querySelector("#loading").hidden, null, { timeout: 180000, polling: 500 });
+  await page.waitForTimeout(1500);
+  ok(await left(), `${size}: and keeps them when the machine is up`);
+  await page.locator("iframe").scrollIntoViewIfNeeded();
+  await demo.locator("#run-hello").click();
+  await demo.waitForFunction(() => /2 of 2/.test(document.querySelector("#terminal").innerText), null, { timeout: 180000 })
+    .then(() => ok(true, `${size}: hello.nf runs through`, "2 of 2"), () => ok(false, `${size}: hello.nf runs through`, "it never finished"));
+  await page.screenshot({ path: join(shots, `${size}-2-terminal.png`) });
+  await demo.locator('#views button[data-view="tes"]').click();
+  await demo.frameLocator("#dashboard").getByText("COMPLETE").first().waitFor({ timeout: 15000 })
+    .then(() => ok(true, `${size}: the dashboard has the tasks`), () => ok(false, `${size}: the dashboard has the tasks`));
+  await page.screenshot({ path: join(shots, `${size}-3-tes.png`) });
+  const [own] = await Promise.all([page.context().waitForEvent("page"), demo.locator("#own-tab").click()]);
+  ok(own.url().startsWith(base), `${size}: it opens in a tab of its own`, own.url());
+  ok(loads === 1, `${size}: it loads once`, `${loads}`);
+  await page.context().close();
+  host.close();
+};
+if (walks.includes("framed")) await walkFramed();
 await browser.close();
 
 ok(!errors.length, "nothing threw in the whole walk", errors.slice(0, 5).join(" | "));

@@ -4,15 +4,18 @@
 // this thread, even when the kernel is in a worker). Nothing is uploaded: the bytes
 // go from the disk to the machine in this tab.
 import { FsError } from "./unkernel/web.mjs";
+import { inAnotherSite } from "./embed.js";
 
-export const canOpenFolder = () => typeof globalThis.showDirectoryPicker === "function";
+const hasPicker = () => typeof globalThis.showDirectoryPicker === "function";
+export const canOpenFolder = () => hasPicker() && !inAnotherSite(); // browsers refuse it there
 
 // Why not, in the page's own words, and where it does work. Every browser on an iPhone
 // or an iPad is Safari underneath, Chrome and Edge included, so there it is the device
 // that cannot, not the browser the visitor chose — which "Chrome and Edge" did not say.
 const APPLE = () => /iPad|iPhone|iPod/.test(navigator.userAgent)
   || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // an iPad says it is a Mac
-export const whyNoFolder = () => APPLE()
+export const whyNoFolder = () => hasPicker() ? "Not while the demo is inside another page. Open it in its own tab for this."
+  : APPLE()
   ? "No browser on an iPhone or iPad can hand a folder to a page."
   : "This browser cannot hand a folder to a page.";
 export const whereFolderWorks = `Needs the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a>: <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome or Edge on a computer, Chrome on Android</a>.`;

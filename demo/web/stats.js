@@ -40,9 +40,11 @@ function noteOwn() {
 // A mark older than the reload it was left for is from a visit that never came back
 // (the browser closed the page, or it ran out of memory), and this visit is its own.
 const marked = Number(stored(VISIT, 0)) || 0;
-const from = performance.timeOrigin - marked < 5 * 60 * 1000 ? marked : performance.timeOrigin;
+let from = performance.timeOrigin - marked < 5 * 60 * 1000 ? marked : performance.timeOrigin;
 localStorage.removeItem(VISIT);
 export const reloading = () => localStorage.setItem(VISIT, String(from));
+// In a frame, the start is when it is asked for (embed.js)
+export const begins = () => (from = Date.now());
 const stages = [];
 export const mark = (what) => stages.push([what, Date.now() - from]);
 
