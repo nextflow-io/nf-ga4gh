@@ -85,6 +85,12 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
      made of holes, so that the strokes of an icon don't show their joins through it. */
   --floor: 1.4rem;
   --base: calc(var(--floor) + 14px);
+  /* the strip the foot keeps for itself: nothing the terminal prints runs into the
+     queue's button, the versions or the bug, however long the output is. --foot-top is
+     where that strip begins over the box's floor; --foot-h is what the terminal gives
+     up at the bottom of its own area, which on a phone ends above the commands. */
+  --foot-top: calc(var(--base) + 4rem + .5rem);
+  --foot-h: var(--foot-top);
   --quiet: color-mix(in srgb, var(--bar-fg) 55%, var(--term));
   /* one wave of Material 3's divider squiggle: 30.4px across, 4px high */
   --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30.4' height='8' viewBox='0 0 30.4 8'%3E%3Cpath d='M0 4c5.067-4.667 10.133-4.667 15.2 0s10.133 4.667 15.2 0' fill='none' stroke='%23000' stroke-linecap='square'/%3E%3C/svg%3E");
@@ -104,7 +110,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
   .term-box::after { animation: wave-travel 1.1s linear 5; }
 }
 /* offsets, not padding: xterm's fit addon counts rows from its box's full height */
-#terminal { position: absolute; inset: 3.25rem .5rem 1.9rem .75rem; }
+#terminal { position: absolute; inset: 3.25rem .5rem var(--foot-h) .75rem; }
 /* whose work it is, over the bottom of what shows it, level with the button for stats.js */
 .credit { margin: 0; font-size: .78rem; line-height: 1.5; white-space: nowrap; }
 .credit a { color: inherit; text-decoration: none; pointer-events: auto; }
@@ -234,7 +240,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 /* The pill at the bottom of the terminal: it fills up as the machine loads, goes
    once it has started, and later has other short messages */
 #toast {
-  position: absolute; z-index: 2; left: 50%; bottom: calc(var(--base) + 4.6rem); transform: translateX(-50%); overflow: hidden;
+  position: absolute; z-index: 2; left: 50%; bottom: calc(var(--foot-top) + .4rem); transform: translateX(-50%); overflow: hidden;
   padding: .45rem .9rem; border-radius: 1.2rem; font-size: .85rem; text-align: center;
   width: max-content; max-width: calc(100% - 2rem);
   background: var(--accent); color: var(--accent-fg); box-shadow: 0 4px 16px rgb(0 0 0 / .3);
@@ -793,10 +799,14 @@ dialog details p { margin: .4rem 0; }
   :root:has(#stats[open]) #runs { opacity: 0; } /* the bubble would cut through it */
   /* the three sit higher here, to clear the commands under them, and the bug hangs off
      the window, so the views bar (3.25rem) is between it and the terminal's floor */
-  .term-box { --floor: 4.5rem; } /* the commands are under it, and the views bar under them */
+  /* --commands-h: the row under the terminal, from the rule below: its buttons and the
+     padding over and under them. The foot's strip is measured from that row's top, not
+     from the box's floor, because the terminal's own row ends there. */
+  .term-box { --floor: 4.5rem; --commands-h: calc(2.75rem + 16px);
+    --foot-h: calc(var(--foot-top) - var(--commands-h)); }
   #runs { inset: auto .4rem calc(var(--base) + 1rem); }
   .bar .tools #debug-open { bottom: calc(var(--base) + 1rem + 3.3rem - 1.3rem + env(safe-area-inset-bottom)); }
-  :root[data-typing] :is(#runs, #menu) { display: none; }
+  :root[data-typing] :is(#runs, #menu, .runner) { display: none; }
   /* and the wave with them: the keyboard leaves the foot no room of its own, and the
      line would be drawn across whatever the terminal has pushed up into its place */
   :root[data-typing] .term-box::after { display: none; }
@@ -828,7 +838,7 @@ dialog details p { margin: .4rem 0; }
   .bar .tools button { width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center; border-color: transparent; }
   @media (max-width: 385px) { .zap { display: none; } .bar .tools button { width: 2.4rem; } }
   @media (max-width: 345px) { .demo { display: none; } }
-  #terminal, :root[data-typing] #terminal { grid-area: term; position: relative; inset: auto; margin: .25rem .25rem 1.9rem .6rem; min-width: 0; min-height: 0; }
+  #terminal, :root[data-typing] #terminal { grid-area: term; position: relative; inset: auto; margin: .25rem .25rem var(--foot-h) .6rem; min-width: 0; min-height: 0; }
   #loading { grid-area: term; position: relative; }
   #animation { inset: 0; height: 100%; }
   .commands { grid-area: commands; z-index: 3; margin: 0; padding: 8px 10px; gap: 8px; min-width: 0; background: var(--term); } /* over the pill as it goes */
@@ -859,7 +869,7 @@ dialog details p { margin: .4rem 0; }
   /* Stop takes the place of Run hello.nf while a command runs */
   :root:not([data-busy]) #stop, :root[data-busy] #run-hello { display: none; }
   .bar .commands #stop { order: -1; border-color: #e5484d; }
-  #toast { bottom: calc(var(--base) + 8rem); border-radius: .9rem; } /* over the foot, never on it */
+  #toast { border-radius: .9rem; }
   :root[data-view="live"] #toast { bottom: 1rem; }
 
   /* the keyboard takes most of the screen: only the terminal and its keys */
