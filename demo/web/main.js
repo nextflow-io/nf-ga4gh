@@ -777,7 +777,9 @@ function setUpExamples() {
       target.classList.add("rewind");
       target.style.removeProperty("--wait");
     }
-  }, { rootMargin: "0px 0px -10%", threshold: 0.05 });
+    // -35%: a block is let go while it is still well in the view, so that the line is
+    // seen winding in rather than going off the bottom edge
+  }, { rootMargin: "0px 0px -35%", threshold: 0.05 });
   let last;
   for (const { file, about, group, client, project, run: main, then } of EXAMPLES) {
     if (group !== last) {

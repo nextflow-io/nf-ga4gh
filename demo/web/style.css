@@ -470,7 +470,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .notice p { margin: 0; }
 .notice p + p { margin-top: .35rem; }
 /* the Examples tab */
-#examples-view { padding: .6rem .9rem .9rem; overflow: auto; }
+#examples-view { --top-pad: .6rem; padding: var(--top-pad) .9rem .9rem; overflow: auto; }
 #examples-list { list-style: none; margin: 0; padding: 0; }
 #examples-list li { margin: 0; padding: .75rem 0; border-radius: 10px; } /* the head strip tells one card from the next */
 /* where a View landed: it says so, then lets go */
@@ -479,8 +479,10 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 /* the name stays while its code is read: the blocks are longer than the view */
 /* the strip at the head of a card: the file's name on the left, what to do with it on
    the right, on the code's own surface and joined to the block under it. It stays at the
-   top of the view while the block is read, so it has to be opaque and to cover the width. */
-.example-head { position: sticky; top: -1px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
+   top of the view while the block is read, so it has to be opaque and to cover the width;
+   it rests against the top of the view itself, not the view's padding, so that no line of
+   code shows between it and the tabs above. */
+.example-head { position: sticky; top: calc(-1 * var(--top-pad, 0px)); z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
   justify-content: space-between; gap: .4rem .75rem; padding: .35rem .45rem .35rem .7rem;
   border: 1px solid var(--code-line); border-bottom: 0; border-radius: 6px 6px 0 0; background: var(--code); }
 .example:has(.code:focus-within) .example-head { border-color: var(--accent); }
