@@ -756,16 +756,44 @@ function setUpExamples() {
       }
     }
   }));
-  let last;
+  // Each group is a section with a head of its own, as a source is on the DRS tab: its
+  // name, where its files sit in the machine, and how many there are. A section can be
+  // folded away; land() opens one that is folded before it goes to a file inside it.
+  let last, files = null;
+  const section = (name, where, id = groupId(name)) => {
+    const group = document.createElement("li");
+    group.className = "example-group";
+    group.id = id;
+    const fold = document.createElement("details");
+    fold.className = "file-group";
+    fold.open = true;
+    const head = document.createElement("summary");
+    const title = document.createElement("b"), at = document.createElement("span");
+    title.textContent = name;
+    at.className = "drs-where";
+    at.textContent = where;
+    head.append(title, at);
+    fold.append(head);
+    group.append(fold);
+    $("examples-list").append(group);
+    return fold;
+  };
+  // A folder of their own, above the files that come with the demo (folder.js)
+  const yours = section("Your computer", "", groupId("Your computer"));
+  const picking = document.createElement("div");
+  picking.className = "file-pick";
+  yours.append(picking);
   for (const { file, about, group, client, project, run: main, then } of EXAMPLES) {
     if (group !== last) {
       last = group;
-      const heading = document.createElement("li");
-      heading.className = "example-group";
-      heading.id = groupId(group);
-      heading.innerHTML = "<h3></h3>";
-      heading.firstChild.textContent = group;
-      $("examples-list").append(heading);
+      const fold = section(group, "~/");
+      const count = document.createElement("span");
+      count.className = "count";
+      count.textContent = String(EXAMPLES.filter((e) => e.group === group).length);
+      fold.querySelector("summary").append(count);
+      files = document.createElement("ul");
+      files.className = "file-list";
+      fold.append(files);
     }
     const item = document.createElement("li");
     item.className = "example";
@@ -814,12 +842,48 @@ function setUpExamples() {
     head.className = "example-head";
     head.append(title, buttons, moved);
     item.append(head, code.box);
-    $("examples-list").append(item);
+    files.append(item);
   }
   return {
     get unsaved() { return unsaved.size > 0; },
     save,
     put,
+    // the folder entry, once main.js has the machine to mount one in
+    folders(folders) {
+      const pick = Object.assign(document.createElement("button"), { type: "button", className: "file-open" });
+      const words = document.createElement("span"), title = document.createElement("b"), about = document.createElement("small");
+      words.append(title, about);
+      const mark = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
+      pick.onclick = async () => {
+        try {
+          await (folders.at ? folders.close() : folders.open());
+        } catch (err) {
+          console.error(err);
+        }
+      };
+      const where = yours.querySelector(".drs-where");
+      if (!folders.can) { // the entry is here all the same, so what this browser lacks is plain
+        pick.disabled = true;
+        pick.innerHTML = mark("folder");
+        pick.append(words);
+        title.textContent = "Open a folder\u2026";
+        about.textContent = "This browser cannot hand a folder to a page.";
+        picking.append(pick);
+        const note = document.createElement("p");
+        note.className = "hint file-note";
+        note.innerHTML = `Requires the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a> (<a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome and Edge</a>).`;
+        picking.append(note);
+      } else folders.watch(() => {
+        pick.innerHTML = mark(folders.at ? "x" : "folder");
+        pick.append(words);
+        title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
+        about.textContent = folders.at
+          ? "The machine stops reading and writing it."
+          : "Run a workflow on your own files. They stay on your computer.";
+        where.textContent = folders.at ? `${folders.at.replace(HOME, "~")}/` : "";
+        picking.append(pick);
+      });
+    },
     connect(exec) {
       connect(exec);
       return save();
@@ -846,6 +910,7 @@ function setUpExamples() {
 // for a moment: the list is long, and a jump alone leaves you hunting.
 function land(el) {
   if (!el) return;
+  for (let fold = el.closest("details"); fold; fold = fold.parentElement?.closest("details")) fold.open = true;
   const easy = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const card = el.closest(".example") ?? el;
   // near enough to follow with the eye, it glides; further than that it would be a
@@ -1118,6 +1183,7 @@ async function main() {
     },
   };
   // The runner's circle sits in the terminal's corner, with what runs, waits and has run
+  examples.folders(folders); // the Examples tab's own entry for a folder of theirs
   queue = setUpQueue({ box: document.querySelector(".term-box"), run });
   setUpMenu($("menu"), $("menu-open"), {
     run, code: examples.show, codeGroup: examples.showGroup, folders, say: (words) => toast(words, 2),

@@ -151,7 +151,7 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folde
       pick.title = "Chrome and Edge can open a folder";
       item.append(pick);
       note = make("p", "menu-note"); // under the entry, not beside it
-      note.innerHTML = `It needs the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a>, which <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome and Edge have</a>.`;
+      note.innerHTML = `Requires the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a> (<a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome and Edge</a>).`;
     } else folders.watch(() => {
       pick.innerHTML = icon(folders.at ? "x" : "folder");
       pick.append(words);
