@@ -53,6 +53,7 @@ button:disabled { opacity: .45; cursor: progress; }
 #font-smaller:disabled, #font-larger:disabled { cursor: not-allowed; }
 button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .icon-only, .icon-button { padding: .35rem; }
+#list-tasks .label { display: none; } /* the name is for the phone's bar, which has the room for it */
 
 /* The whole window: the terminal, the splitter, and the dashboard panel */
 .panes {
@@ -524,7 +525,9 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .bubble :is(.hint, button) { font-size: .72rem; }
 .bubble h2 { margin-bottom: .4rem; font-size: .9rem; }
 .bubble .dialog-close { top: .35rem; right: .35rem; }
-@media (max-width: 760px) { .bubble .dialog-body { font-size: .7rem; } .bubble .dialog-close { top: -.05rem; right: 0; } }
+/* on a phone there is no room to give a bubble a margin on both sides of the screen */
+@media (max-width: 760px) { .bubble { max-width: calc(100vw - var(--to, 0px) - .85rem); }
+  .bubble .dialog-body { font-size: .7rem; } .bubble .dialog-close { top: -.05rem; right: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   /* it comes out of its button, and goes back into it (at once in older browsers) */
   .bubble { opacity: 0; transform: translateY(8px) scale(.92); transition: opacity .14s ease-in, transform .14s ease-in, display .14s allow-discrete, overlay .14s allow-discrete; }
@@ -536,7 +539,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 #stats dl { display: grid; grid-template-columns: minmax(0, max-content) 1fr; margin: .4rem 0 .8rem; }
 #stats :is(dt, dd) { margin: 0; padding: .22rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 #stats dd { padding-left: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#stats dt { color: var(--muted); }
+#stats dt { color: var(--muted); overflow-wrap: anywhere; } /* a narrow screen breaks the long ones */
 #stats h3 { margin: .8rem 0 0; font-size: .82rem; }
 .stats-table { overflow-x: auto; }
 #stats table { width: 100%; border-collapse: collapse; font-size: .7rem; font-variant-numeric: tabular-nums; }
@@ -760,13 +763,30 @@ dialog details p { margin: .4rem 0; }
   .commands { grid-area: commands; z-index: 3; margin: 0; padding: 8px 10px; gap: 8px; min-width: 0; background: var(--term); } /* over the pill as it goes */
   .bar .commands button { flex: 1 1 auto; justify-content: center; min-height: 2.75rem; padding: 0 .4rem; font-size: .95rem; background: var(--term); }
   .bar .commands button.primary { background: var(--accent); }
-  .bar .commands #menu-open { flex: 0 1 auto; padding: 0 .7rem; }
+  /* Run hello.nf gives way first, so that List tasks and Examples are whole, names and all */
+  .bar .commands #run-hello { flex: 1 1 auto; min-width: 0; max-width: 38%; }
+  .bar .commands #run-hello .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .commands #list-tasks { flex: 0 0 auto; padding: 0 .7rem; }
+  #list-tasks .label { display: inline; }
+  .bar .commands #menu-open { flex: 0 0 auto; padding: 0 .7rem; }
+  /* the bar has no room for the bug on a phone, so it sits in the terminal's bottom
+     corner, at the near end of the line that gives the versions. It hangs off the window
+     rather than the terminal, which is not its parent's parent: that line's
+     own line (its middle is 7.85rem up) is what it is level with. */
+  .bar .tools #debug-open {
+    position: fixed; left: .85rem; bottom: calc(6.56rem + env(safe-area-inset-bottom)); z-index: 3;
+    width: 2.6rem; height: 2.6rem; border: 0; background: none;
+    color: color-mix(in srgb, var(--bar-fg) 50%, transparent); /* as quiet as the versions beside it */
+  }
+  :root:not([data-view="terminal"]) .bar .tools #debug-open { visibility: hidden; }
   #menu-open .label { display: inline; }
   @media (max-width: 400px) { .bar .commands #menu-open { padding: 0 .5rem; } #run-hello .label { font-size: .9rem; } }
   /* the narrowest phones have no room for the word beside List tasks and the rest */
+  /* three names on one bar: the play mark goes first, then List tasks' own name */
+  @media (max-width: 420px) { :is(#run-hello, #stop) .icon { display: none; } .bar .commands button { padding: 0 .55rem; } }
+  @media (max-width: 380px) { #list-tasks .label { display: none; } .bar .commands #list-tasks { padding: 0 .5rem; } }
   @media (max-width: 345px) { #menu-open .label { display: none; } }
   .bar .commands .icon { width: 20px; height: 20px; }
-  @media (max-width: 360px) { :is(#run-hello, #stop) .icon { display: none; } }
   #menu { grid-area: term; align-self: end; position: relative; inset: auto; width: auto; max-height: calc(100% - 3.5rem); margin: 0 .6rem .1rem; transform-origin: 80% 100%; }
   .menu-run b { font-size: .9rem; } .menu-run small { font-size: .82rem; }
   /* Stop takes the place of Run hello.nf while a command runs */
