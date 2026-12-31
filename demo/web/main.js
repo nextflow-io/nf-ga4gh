@@ -756,40 +756,57 @@ function setUpExamples() {
       }
     }
   }));
-  // A block's line is drawn when the block itself comes into view, not as the page
-  // scrolls: its top passing a mark below the middle of the view is what starts it, and
-  // the line is then drawn down the block at a line's pace. Going back up past that mark
-  // takes it away again, from wherever it had got to, so the block is new again on the
-  // way back down. Blocks that arrive together take their turn, from the top.
+  // A block's line is drawn when the block itself is reached, not as the page scrolls:
+  // its top passing a mark below the middle of the view starts it, and the line is then
+  // drawn down the block at a line's pace. Only one is ever being drawn: a block reached
+  // while another is still going waits its turn. Going back up winds the line in again,
+  // from wherever it had got to, as soon as the top of the block is back in view, so a
+  // block at the top of the list can be wound in too. A jump (land) is not reading, so
+  // the blocks it passes are filled at once and only the one it lands on is drawn.
   const MARK = .62; // how far down the view a block has to reach to be read
+  const BACK = 60; // and how far down again, after winding in, before it is drawn afresh
   const lines = [];
-  let asked = 0, turn = 0;
+  let asked = 0, turn = 0, was = null;
   const follow = () => {
     asked = 0;
     const view = $("examples-view"), vr = view.getBoundingClientRect();
-    if (!vr.height) return; // the tab is not open: nothing has come into view yet
+    if (!vr.height) return; // the tab is not open: nothing has been reached yet
     // at the foot of the list there is no more scrolling to do, so the mark goes down
     // to the foot of the view, and the last blocks are read as they are reached
     const left = Math.max(0, view.scrollHeight - view.clientHeight - view.scrollTop);
     const mark = vr.top + vr.height * MARK + Math.max(0, vr.height * (1 - MARK) - left);
-    const now = performance.now();
+    const now = performance.now(), at = view.scrollTop;
+    const down = was === null || at >= was, first = was === null;
+    was = at;
+    const jump = now < passing;
     turn = Math.max(turn, now);
     const coming = [];
     for (const one of lines) {
-      const here = one.gutter.getBoundingClientRect().top <= mark;
+      const top = one.gutter.getBoundingClientRect().top;
+      const reached = top <= mark;
       const drawn = one.card.classList.contains("open");
-      if (here && !drawn) coming.push(one); // in the order they are on the page
-      else if (!here && drawn) {
-        one.card.classList.remove("open"); // the line winds itself back in, from where it is
+      if (!drawn) {
+        // reading down, and not just wound in a moment ago at this very place
+        if (reached && (down || first || jump) && at >= (one.back ?? -Infinity) + BACK) coming.push(one);
+      } else if (!reached || (!down && top >= vr.top - 4)) {
+        one.card.classList.remove("open"); // the line winds itself in, from where it is
         one.card.style.removeProperty("--wait");
+        one.back = at;
       }
     }
-    for (const { card, gutter } of coming) {
-      const deep = gutter.offsetHeight;
-      card.style.setProperty("--draw", `${Math.min(2.2, Math.max(.6, deep / 260)).toFixed(2)}s`);
+    for (const one of coming) {
+      const { card, gutter } = one;
+      const draw = Math.min(2.2, Math.max(.6, gutter.offsetHeight / 260));
+      card.style.setProperty("--draw", `${draw.toFixed(2)}s`);
+      one.back = undefined;
+      if (jump && card !== landing) { // passed over on the way, not read
+        card.classList.add("at-once", "open");
+        requestAnimationFrame(() => card.classList.remove("at-once"));
+        continue;
+      }
       card.style.setProperty("--wait", `${Math.round(turn - now)}ms`);
       card.classList.add("open");
-      turn = Math.min(turn + 140, now + 840); // a queue of them never waits long
+      turn = Math.max(turn, now) + draw * 1000; // the next one starts as this one ends
     }
   };
   const followSoon = () => { asked ||= requestAnimationFrame(follow); };
@@ -885,6 +902,10 @@ function setUpExamples() {
   };
 }
 
+// While a jump is on, the blocks it goes past are filled without being drawn, and the
+// one it lands on is drawn as if it had been read to (main.js's follow, above).
+let passing = 0, landing = null;
+
 // Takes the Examples tab to a card or to a group's heading. What it lands on says so
 // for a moment: the list is long, and a jump alone leaves you hunting.
 function land(el) {
@@ -895,7 +916,10 @@ function land(el) {
   // long slow ride, so it goes there at once and the ring says where it landed
   const view = $("examples-view").getBoundingClientRect();
   const far = Math.abs(el.getBoundingClientRect().top - view.top) > view.height * 1.5;
-  el.scrollIntoView({ block: "start", behavior: easy && !far ? "smooth" : "auto" });
+  const glide = easy && !far;
+  landing = card.classList.contains("example") ? card : null;
+  passing = performance.now() + (glide ? 900 : 150); // while the jump is going on
+  el.scrollIntoView({ block: "start", behavior: glide ? "smooth" : "auto" });
   card.classList.remove("landed");
   void card.offsetWidth; // so that a second visit plays it again
   card.classList.add("landed");

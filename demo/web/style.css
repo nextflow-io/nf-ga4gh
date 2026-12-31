@@ -589,6 +589,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
   }
 }
 @media (prefers-reduced-motion: reduce) { .example.open .code-lines::after { transform: scaleY(1); } }
+.example.at-once .code-lines::after { transition: none; } /* a block a jump went past, not read */
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
 /* how it works, which can be folded away */
