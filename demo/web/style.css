@@ -607,7 +607,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 
 .stats-table { overflow-x: auto; }
 #stats table { width: 100%; border-collapse: collapse; font-size: .7rem; font-variant-numeric: tabular-nums; }
-#stats :is(th, td) { padding: .3rem .8rem .3rem 0; border-top: 1px solid var(--bar-line); text-align: left; white-space: nowrap; }
+#stats :is(th, td) { padding: .3rem .8rem .3rem 0; border-top: 1px solid var(--bar-line); border-bottom: 0; text-align: left; white-space: nowrap; }
 #stats th { color: var(--bar-muted, #8b93a7); font-weight: 600; }
 #stats .refused { color: #ff7b72; font-weight: 600; } /* the report is dark in either theme */
 #examples-list .moved { margin: .3rem 0 0; font-size: .85rem; }
@@ -640,24 +640,26 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
 /* how it works, which can be folded away */
-#stats .stats-buttons { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .3rem; }
-#stats .stats-buttons button { border: 1px solid var(--bar-line); background: transparent; color: var(--bar-fg); }
-#stats .stats-buttons button:hover { border-color: var(--bar-fg); background: var(--bar-hover); }
+/* The window has no title of its own: its two buttons stand on the close button's line,
+   with room kept at the end for it, and say between them what the window is for. */
+/* the head is a row of its own: the two buttons, and the close button at its end */
+#stats .dialog-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; }
+#stats .dialog-body > * { grid-column: 1 / -1; }
+#stats .stats-buttons { grid-area: 1 / 1; align-self: center; display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 .4rem .3rem 0; }
+#stats .dialog-close { grid-area: 1 / 2; position: static; align-self: center; margin-bottom: .3rem; }
+#stats .stats-buttons :is(button, a) {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 2rem; padding: .25rem .6rem;
+  border: 1px solid var(--bar-line); border-radius: var(--radius); background: transparent;
+  color: var(--bar-fg); font: inherit; font-size: .72rem; text-decoration: none; cursor: pointer;
+}
+#stats .stats-buttons :is(button, a):hover { border-color: var(--bar-fg); background: var(--bar-hover); }
+#stats:focus { outline: none; } /* it takes the focus when it opens, as a window, not a control */
 
 /* Report a problem */
 
-#report p { margin: 0 0 .8rem; }
-.report-box { position: relative; margin: 0 0 .8rem; }
-#report-corner { position: absolute; top: 1px; right: 1px; background: var(--bg); }
-#report-text { max-height: min(42vh, 24rem); margin: 0; padding: .7rem 3rem .7rem .8rem; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 6px;
-  font: .75rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-#report label { display: flex; align-items: baseline; gap: .5rem; font-size: .9rem; }
-.report-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 1rem; }
-.report-buttons > :is(button, a) { min-height: 2.4rem; padding: 0 1rem; box-sizing: border-box; font-size: .9rem; }
-.report-buttons .primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
-#report-said { font-size: .85rem; color: var(--muted); }
-#report-failure { color: var(--bar-fg); border-color: var(--bar-line); }
-@media (max-width: 760px) { #report-text { max-height: 27vh; } #report p { font-size: .95rem; } }
+#report-failure { display: inline-flex; align-items: center; min-height: 2.4rem; padding: 0 1rem;
+  border: 1px solid var(--bar-line); border-radius: var(--radius); color: var(--bar-fg); text-decoration: none; }
+#report-failure:hover { border-color: var(--bar-fg); background: var(--bar-hover); }
 dialog details { margin-top: -.4rem; } /* its summary level with the × */
 dialog summary { cursor: pointer; font-weight: 600; }
 dialog summary:hover { color: var(--link); }
