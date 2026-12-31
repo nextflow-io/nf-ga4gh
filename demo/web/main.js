@@ -43,6 +43,7 @@ const focusTerminal = () => touch.matches || term?.focus();
 let loading = null; // the animation, until the machine has started
 let retryAt = 0; // when to ask GitHub again, after it refused a download
 let placeHint = null; // set once the terminal has its block: the pill's lane changes where it sits
+let writeReport = null; // set once the page is up: fills the report's links in, for GitHub
 function status(stage, detail = "") {
   $("error").hidden = true;
   showToast();
@@ -90,6 +91,7 @@ function failed(text) {
   $("stats").close();
   $("error-text").textContent = text;
   $("error").hidden = false;
+  writeReport?.(); // "Report this" carries what went wrong
 }
 function animate() {
   $("animation").hidden = false;
@@ -1205,16 +1207,10 @@ async function main() {
       ];
     },
   });
-  const openReport = setUpReport($("report"), {
-    stats: () => statsFor(() => live.last), failure: () => !$("error").hidden && $("error-text").textContent, machine: () => machine,
+  writeReport = setUpReport([$("report-ask"), $("report-failure")], {
+    stats: () => statsFor(() => live.last), failure: () => !$("error").hidden && $("error-text").textContent,
     versions: () => `nf-ga4gh demo: ${[...$("about-runs").querySelectorAll("li > span"), $("about-versions")].map((el) => el.innerText.replace(/\s+/g, " ")).join(". ")}`,
   });
-  setUpSheet($("report"));
-  $("report").addEventListener("close", focusTerminal);
-  for (const id of ["report-ask", "report-failure"]) $(id).onclick = () => {
-    $("stats").close();
-    openReport();
-  };
   // A window stands over the button that opens it, on its own side of the page and with
   // its near edge over the button's, as the queue's panel stands over the queue's button
   const anchor = (bubble, button) => {
@@ -1229,6 +1225,7 @@ async function main() {
     $("about").close();
     anchor($("stats"), button);
     openStats();
+    writeReport?.(); // the report's link is filled in while the window is open
   };
   $("stats").addEventListener("close", focusTerminal);
   const closed = closedWhile();

@@ -79,15 +79,15 @@
 
   <!-- how the page is doing: stats.js -->
 
-  <dialog id="stats" class="bubble" aria-labelledby="stats-title">
+  <dialog id="stats" class="bubble" aria-label="Performance and network" tabindex="-1" autofocus>
     <div class="dialog-body">
       <form method="dialog" class="dialog-close">
         <button class="icon-button" aria-label="Close" title="Close (Esc)">
           <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
       </form>
-      <h2 id="stats-title" tabindex="-1" autofocus>Performance and network</h2>
       <div class="stats-buttons">
-        <button id="report-ask" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#clipboard-list"/></svg>Report a problem</button>
+        <a id="report-ask" href="https://github.com/nextflow-io/nf-ga4gh/issues/new?template=demo.yml" target="_blank" rel="noopener"
+          title="Open an issue on GitHub, with what this window says filled in"><svg class="icon" aria-hidden="true"><use href="icons.svg#clipboard-list"/></svg>Report a problem</a>
         <button id="stats-copy" type="button" title="Copy everything in this window, to paste into a message"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg>Copy report</button>
       </div>
       <dl></dl>
@@ -101,26 +101,6 @@
   </dialog>
 
   <!-- what to paste into an issue (report.js) -->
-  <dialog id="report" aria-labelledby="report-title">
-    <div class="dialog-body">
-      <form method="dialog" class="dialog-close">
-        <button class="icon-button" aria-label="Close" title="Close (Esc)">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
-      </form>
-      <h2 id="report-title" tabindex="-1" autofocus>Report a problem</h2>
-      <p>Open an issue on GitHub with this, or copy it to paste there. It has nothing about who you are, but issues are public, so look through it first.</p>
-      <div class="report-box">
-        <pre id="report-text" tabindex="0" aria-label="The report"></pre>
-        <button id="report-corner" class="icon-button" type="button" aria-label="Copy the report" title="Copy"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg></button>
-      </div>
-      <label><input id="report-logs" type="checkbox"> <span>Add the logs of Nextflow and Funnel. <span class="hint">They help if a workflow failed, but can have what you typed.</span></span></label>
-      <div class="report-buttons">
-        <button id="report-copy" class="primary" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg>Copy</button>
-        <a id="report-open" class="icon-button" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg>Open an issue</a>
-        <span id="report-said" role="status"></span>
-      </div>
-    </div>
-  </dialog>
 
   <main class="panes" id="panes">
     <section class="term-box" aria-label="Terminal">
@@ -172,7 +152,7 @@
         <div id="error" role="alert" hidden>
           <p id="error-text"></p>
           <button id="try-again" class="primary" type="button" hidden>Try again</button>
-          <button id="report-failure" type="button">Report this</button>
+          <a id="report-failure" class="button" href="https://github.com/nextflow-io/nf-ga4gh/issues/new?template=demo.yml" target="_blank" rel="noopener">Report this</a>
         </div>
       </div>
 
