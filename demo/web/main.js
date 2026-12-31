@@ -1211,14 +1211,15 @@ async function main() {
     $("stats").close();
     openReport();
   };
-  // A bubble grows out of the button that opens it, over the side of the page it is on
+  // A window stands over the button that opens it, on its own side of the page and with
+  // its near edge over the button's, as the queue's panel stands over the queue's button
   const anchor = (bubble, button) => {
-    const { left, top, bottom, width } = button.getBoundingClientRect();
+    const { left, right, top, bottom, width } = button.getBoundingClientRect();
     const middle = left + width / 2, onLeft = middle < innerWidth / 2, below = top < innerHeight / 2;
     bubble.dataset.side = onLeft ? "left" : "right";
     bubble.dataset.place = below ? "below" : "above";
     bubble.style.setProperty("--from", `${Math.round(below ? bottom : innerHeight - top)}px`);
-    bubble.style.setProperty("--to", `${Math.round(onLeft ? middle : innerWidth - middle)}px`);
+    bubble.style.setProperty("--to", `${Math.round(onLeft ? left : innerWidth - right)}px`);
   };
   for (const button of document.querySelectorAll(".stats-open")) button.onclick = () => {
     $("about").close();

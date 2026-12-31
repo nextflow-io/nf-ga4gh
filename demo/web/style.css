@@ -60,7 +60,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
    keeps out of the bar. It hangs off the window, the terminal not being its parent's
    parent, and the line it is level with is .89rem above the terminal's foot. */
 .bar .tools #debug-open {
-  position: fixed; left: .7rem; bottom: calc(var(--base) - .35rem); z-index: 3;
+  position: fixed; left: .7rem; bottom: calc(var(--base) + 2rem - .95rem); z-index: 3; /* on the button's own centre line */
   width: 1.9rem; height: 1.9rem; padding: 0; border: 0; background: none; color: var(--quiet);
 }
 .bar .tools #debug-open:is(:hover, :focus-visible) { color: var(--accent); }
@@ -110,7 +110,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .credit a { color: inherit; text-decoration: none; pointer-events: auto; }
 .credit a:is(:hover, :focus-visible) { text-decoration: underline; }
 #runs, #tes-credit { position: absolute; z-index: 1; inset: auto 2.2rem .3rem; display: flex; justify-content: center; pointer-events: none; }
-#runs { bottom: var(--base); }
+#runs { bottom: calc(var(--base) + 2rem); transform: translateY(50%); } /* through the middle of the button */
 #runs { color: var(--quiet); }
 #runs a:is(:hover, :focus-visible) { color: var(--bar-fg); }
 #tes-credit a:is(:hover, :focus-visible) { color: var(--fg); }
@@ -561,29 +561,19 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
    the page's side, where the window's own side is */
 #queue { width: 22rem; }
 /* The debug report is one of the terminal's own tools, as the queue's panel is, and it
-   is dressed the same: the terminal's surface, its lines and its greys, headings in
-   small capitals, and buttons that show their edge rather than a filled shape. The
-   corner the tail comes out of is the one that stays square. */
-.bubble { --bubble-r: calc(var(--radius) * 2);
-  width: 24rem; max-width: 75vw; max-height: min(50dvh, 28rem); margin: 0; inset: auto auto calc(var(--from) + 14px + 8px) var(--to); overflow: visible;
-  border: 1px solid var(--bar-line); border-radius: var(--bubble-r) var(--bubble-r) var(--bubble-r) 0;
-  background: var(--term); color: var(--bar-fg); box-shadow: 0 16px 48px rgb(0 0 0 / .45); transform-origin: 0 calc(100% + 1rem); }
+   is dressed and placed the same: the terminal's surface, its lines and its greys,
+   headings in small capitals, buttons that show an edge rather than a filled shape, and
+   the window itself standing over its button, near edge over near edge, with no tail. */
+.bubble { --bubble-r: calc(var(--radius) * 2); --bubble-gap: .6rem;
+  box-sizing: border-box; width: min(28rem, calc(100vw - 2rem)); max-height: min(60vh, 28rem); margin: 0; overflow: hidden;
+  inset: auto auto calc(var(--from) + var(--bubble-gap)) var(--to);
+  border: 1px solid var(--bar-line); border-radius: var(--bubble-r);
+  background: var(--term); color: var(--bar-fg); box-shadow: 0 16px 48px rgb(0 0 0 / .45); transform-origin: 0 100%; }
 .bubble[open] { display: flex; flex-direction: column; }
-.bubble[data-side="right"] { inset: auto var(--to) calc(var(--from) + 14px + 8px) auto; border-radius: var(--bubble-r) var(--bubble-r) 0; transform-origin: 100% calc(100% + 1rem); }
-/* the point, over the window's own line, with one side straight on from the window's */
-/* The tail's edge is drawn twice as wide and then half covered by its face, so that
-   what is left outside is one whole pixel of the card's own border colour. A stroke
-   centred on that edge would be half over the page behind, and read as a darker,
-   softer line than the border it continues. */
-.bubble .point { position: absolute; top: 100%; right: -1px; width: 14px; height: 14px; overflow: visible; transform: none; fill: none; stroke: var(--bar-line); stroke-width: 2; stroke-miterlimit: 4; pointer-events: none; }
-.bubble .point .face { fill: var(--term); stroke: none; }
-.bubble:not([data-side="right"]) .point { right: auto; left: -1px; transform: scaleX(-1); }
-/* A bubble whose button is near the top of the page grows downwards instead, with
-   its tail on top: the queue's button is in the bar, the debug one under the terminal. */
-.bubble[data-place="below"] { inset: calc(var(--from) + 14px + 8px) auto auto var(--to); border-radius: 0 var(--bubble-r) var(--bubble-r); transform-origin: 0 -1rem; }
-.bubble[data-place="below"][data-side="right"] { inset: calc(var(--from) + 14px + 8px) var(--to) auto auto; border-radius: var(--bubble-r) 0 var(--bubble-r) var(--bubble-r); transform-origin: 100% -1rem; }
-.bubble[data-place="below"] .point { top: auto; bottom: 100%; transform: scaleY(-1); }
-.bubble[data-place="below"]:not([data-side="right"]) .point { transform: scale(-1, -1); }
+.bubble[data-side="right"] { inset: auto var(--to) calc(var(--from) + var(--bubble-gap)) auto; transform-origin: 100% 100%; }
+/* a window whose button is near the top of the page grows downwards instead */
+.bubble[data-place="below"] { inset: calc(var(--from) + var(--bubble-gap)) auto auto var(--to); transform-origin: 0 0; }
+.bubble[data-place="below"][data-side="right"] { inset: calc(var(--from) + var(--bubble-gap)) var(--to) auto auto; transform-origin: 100% 0; }
 .bubble::backdrop { background: none; }
 .bubble .dialog-body { padding: .7rem .9rem; overflow-y: auto; overscroll-behavior: contain; font-size: .75rem; }
 .bubble :is(.hint, button) { font-size: .72rem; }
@@ -594,7 +584,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .bubble .dialog-close .icon-button:hover { background: var(--bar-hover); color: var(--bar-fg); }
 .bubble .dialog-close { top: .35rem; right: .35rem; }
 /* on a phone there is no room to give a bubble a margin on both sides of the screen */
-@media (max-width: 760px) { .bubble { max-width: calc(100vw - var(--to, 0px) - .85rem); }
+@media (max-width: 760px) { .bubble { max-width: calc(100vw - var(--to, 0px) - .7rem); }
   .bubble .dialog-body { font-size: .7rem; } .bubble .dialog-close { top: -.05rem; right: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   /* it comes out of its button, and goes back into it (at once in older browsers) */
@@ -804,8 +794,8 @@ dialog details p { margin: .4rem 0; }
   /* the three sit higher here, to clear the commands under them, and the bug hangs off
      the window, so the views bar (3.25rem) is between it and the terminal's floor */
   .term-box { --floor: 4.5rem; } /* the commands are under it, and the views bar under them */
-  #runs { inset: auto .4rem var(--base); }
-  .bar .tools #debug-open { bottom: calc(var(--base) + 3.3rem - .75rem + env(safe-area-inset-bottom)); }
+  #runs { inset: auto .4rem calc(var(--base) + 2rem); }
+  .bar .tools #debug-open { bottom: calc(var(--base) + 2rem + 3.3rem - 1.3rem + env(safe-area-inset-bottom)); }
   :root[data-typing] :is(#runs, #menu) { display: none; }
   /* --visible: the height the keyboard leaves (main.js) */
   .panes {
