@@ -117,6 +117,10 @@ tes {
 }
 ```
 
+### Server errors
+
+When the TES server can't be reached or answers with status 429, 500, 502, 503 or 504 to a request for the status of a task, the plugin tries again at the next poll, and the run only fails if a task's status can't be read for 5 minutes. After three such errors in a row, it stops polling all tasks for 10 seconds, then checks with a single request whether the server is back. Other errors, for example 401 or 404, fail at once. The plugin doesn't retry a failed task submission, because the server may have created the task even if the response was lost, so a submission that fails during an outage still ends the run.
+
 ### Output globs
 
 TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin sends them as they are, apart from the first directory (see below), and declares one TES output for each alternative of a brace group, for example `*.bam` and `*.bai` for `*.{bam,bai}`. In a wildcard path, it sends an escaped `*`, `?`, `[` or `\` as a bracket expression (`[*]`, `[?]`, `[[]`, `[\\]`), because servers handle backslash escapes differently. What to know about outputs:

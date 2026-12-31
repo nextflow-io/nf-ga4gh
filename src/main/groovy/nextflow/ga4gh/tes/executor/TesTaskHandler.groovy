@@ -26,6 +26,7 @@ import static nextflow.processor.TaskStatus.RUNNING
 
 import java.nio.file.Path
 
+import dev.failsafe.CircuitBreaker
 import groovy.transform.CompileStatic
 import groovy.util.logging.Slf4j
 import nextflow.exception.ProcessUnrecoverableException
@@ -46,6 +47,7 @@ import nextflow.processor.TaskRun
 import nextflow.processor.TaskStatus
 import nextflow.script.params.FileOutParam
 import nextflow.trace.TraceRecord
+import nextflow.util.Duration
 import nextflow.util.Escape
 import nextflow.util.MemoryUnit
 /**
@@ -62,6 +64,9 @@ class TesTaskHandler extends TaskHandler {
     final List<TesState> COMPLETE_STATUSES = [TesState.COMPLETE, TesState.EXECUTOR_ERROR, TesState.SYSTEM_ERROR, TesState.CANCELED]
 
     final List<TesState> STARTED_STATUSES = [TesState.INITIALIZING, TesState.RUNNING, TesState.PAUSED] + COMPLETE_STATUSES
+
+    /** HTTP statuses of errors that may go away; 0 is for requests that got no response */
+    static final private List<Integer> TRANSIENT_ERRORS = [0, 429, 500, 502, 503, 504]
 
     private TesExecutor executor
 
@@ -85,6 +90,15 @@ class TesTaskHandler extends TaskHandler {
 
     private String requestId
 
+    /** Shared by all tasks, see {@link TesExecutor#getPollBreaker()} */
+    private CircuitBreaker pollBreaker
+
+    /** How long the polls of a task may keep failing before giving up */
+    private Duration maxPollFailure = Duration.of('5m')
+
+    /** When the polls started to fail (`System.nanoTime`), for each TES view */
+    private final Map<String,Long> failingSince = new HashMap<>()
+
     /** only for testing purpose -- do not use */
     protected TesTaskHandler() {}
 
@@ -92,6 +106,7 @@ class TesTaskHandler extends TaskHandler {
         super(task)
         this.executor = executor
         this.client = executor.getClient()
+        this.pollBreaker = executor.getPollBreaker()
 
         this.logFile = task.workDir.resolve(TaskRun.CMD_LOG)
         this.scriptFile = task.workDir.resolve(TaskRun.CMD_SCRIPT)
@@ -105,12 +120,52 @@ class TesTaskHandler extends TaskHandler {
 
     protected String getRequestId() { requestId }
 
+    /**
+     * Gets the task from the TES server. The polls of all tasks share one thread,
+     * so this doesn't wait and retry after a transient error: the next poll does.
+     *
+     * @return The task, or {@code null} to try again at the next poll
+     */
+    private TesTask pollTask(String view) {
+        if( pollBreaker?.tryAcquirePermit() == false )
+            return null
+
+        try {
+            final response = client.getTask(requestId, view)
+            if( response == null )
+                throw new ApiException("Empty response for TES task: $requestId")
+            pollBreaker?.recordSuccess()
+            failingSince.remove(view)
+            return response
+        }
+        catch( Exception e ) {
+            if( !isTransient(e) ) {
+                // the server did answer
+                pollBreaker?.recordSuccess()
+                throw e
+            }
+            pollBreaker?.recordFailure()
+            final now = System.nanoTime()
+            failingSince.putIfAbsent(view, now)
+            if( now - failingSince.get(view) >= maxPollFailure.toMillis() * 1_000_000 ) {
+                log.warn "[TES] Giving up on task [id: $requestId, name: $task.name]: its status could not be read for ${maxPollFailure} -- ${e.message}"
+                throw e
+            }
+            log.debug "[TES] Cannot get the status of task [id: $requestId, name: $task.name], will retry -- ${e.message}"
+            return null
+        }
+    }
+
+    static private boolean isTransient(Exception e) {
+        return e instanceof ApiException && ((ApiException) e).code in TRANSIENT_ERRORS
+    }
+
     @Override
     boolean checkIfRunning() {
 
         if( requestId && isSubmitted() ) {
-            final response = client.getTask(requestId, null)
-            final started = response.state in STARTED_STATUSES
+            final response = pollTask(null)
+            final started = response?.state in STARTED_STATUSES
             if( started ) {
                 log.trace "[TES] Task started > $task.name"
                 status = RUNNING
@@ -127,12 +182,17 @@ class TesTaskHandler extends TaskHandler {
             return false
         }
 
-        final response = client.getTask(requestId, null)
+        final response = pollTask(null)
+        if( response == null )
+            return false
         normalizeTaskUrls(response)
         if( response.state in COMPLETE_STATUSES ) {
+            final exitStatus = readExitStatus()
+            if( exitStatus == null )
+                return false
             // finalize the task
             log.trace "[TES] Task completed > $task.name"
-            task.exitStatus = readExitStatus()
+            task.exitStatus = exitStatus
             task.stdout = outputFile
             task.stderr = errorFile
             status = COMPLETED
@@ -142,9 +202,14 @@ class TesTaskHandler extends TaskHandler {
         return false
     }
 
-    private int readExitStatus() {
+    /**
+     * @return The exit status, or {@code null} to try again at the next poll
+     */
+    private Integer readExitStatus() {
         try {
-            TesTask tesTask = client.getTask(requestId, 'FULL')
+            TesTask tesTask = pollTask('FULL')
+            if( tesTask == null )
+                return null
             normalizeTaskUrls(tesTask)
             if (tesTask.state == TesState.COMPLETE) {
                 return 0
