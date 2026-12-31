@@ -840,14 +840,37 @@ function setUpExamples() {
     // opens the tab at one of them
     show(file) {
       openView("examples");
-      $(`example-${file}`).scrollIntoView({ block: "start" });
+      land($(`example-${file}`));
     },
     // or at the head of a group of them
     showGroup(group) {
       openView("examples");
-      document.getElementById(groupId(group))?.scrollIntoView({ block: "start" });
+      land(document.getElementById(groupId(group)));
     },
   };
+}
+
+// Takes the Examples tab to a card or to a group's heading. What the scroll passes is
+// opened first, so that a wave of cards doesn't animate under it, and what it lands on
+// says so for a moment: the list is long, and a jump alone leaves you hunting.
+function land(el) {
+  if (!el) return;
+  const easy = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const card = el.closest(".example") ?? el;
+  const under = card.getBoundingClientRect().bottom;
+  for (const one of $("examples-list").querySelectorAll(".example")) {
+    if (one.getBoundingClientRect().top > under) continue;
+    one.style.setProperty("--wait", "0s");
+    one.classList.add("open");
+  }
+  // near enough to follow with the eye, it glides; further than that it would be a
+  // long slow ride, so it goes there at once and the ring says where it landed
+  const view = $("examples-view").getBoundingClientRect();
+  const far = Math.abs(el.getBoundingClientRect().top - view.top) > view.height * 1.5;
+  el.scrollIntoView({ block: "start", behavior: easy && !far ? "smooth" : "auto" });
+  card.classList.remove("landed");
+  void card.offsetWidth; // so that a second visit plays it again
+  card.classList.add("landed");
 }
 
 function toast(text, seconds = 6) {
