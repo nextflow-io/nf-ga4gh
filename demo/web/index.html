@@ -243,18 +243,16 @@
         <footer id="tes-credit"><p class="credit"></p></footer>
       </div>
       <div id="drs-view" class="view" role="tabpanel" aria-labelledby="tab-drs" hidden>
-        <div id="drs-servers" class="choice" role="group" aria-label="DRS server"></div>
-        <p class="hint" id="drs-hint">
-          The files under <code>~/drs</code>, which <code>drs-lite</code>, a
-          <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
-          server, serves at <code>drs://localhost:5000/</code>. <code>drs.nf</code> reads one and publishes
-          another. Pick one to fetch it over the DRS API.
+        <p class="hint" id="drs-about">
+          Objects on every <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
+          server the demo knows: the one in the machine, then public ones. Pick an object to fetch it over the DRS API.
         </p>
-        <table>
-          <thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">Checksum</th></tr></thead>
-          <tbody id="drs-body"></tbody>
-        </table>
-        <button id="drs-more" type="button" hidden>Show more</button>
+        <!-- a section a source, from drs.js; this is the first one's own line -->
+        <p class="hint" id="drs-hint">
+          The files under <code>~/drs</code>, which <code>drs-lite</code> serves at
+          <code>drs://localhost:5000/</code>. <code>drs.nf</code> reads one and publishes another.
+        </p>
+        <div id="drs-sources"></div>
       </div>
       <div id="live-view" class="view" role="tabpanel" aria-labelledby="tab-live" hidden></div>
       <!-- the examples in the machine's home folder, from examples.js -->

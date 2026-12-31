@@ -2,7 +2,7 @@
 import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
 import { EXAMPLES, HOME, remember, takesFor } from "./examples.js";
-import { connect, connected, firstText, look, nameOf, onMoved, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
+import { connect, connected, firstText, look, nameOf, onMoved, onSee, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
 import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
@@ -1063,6 +1063,7 @@ async function main() {
   live.open().catch(console.debug);
   const openAbout = setUpAbout();
   examples = setUpExamples();
+  onSee(examples.show); // every example's name, wherever it is offered, can show its code
   $("run-hello").onclick = () => run("nextflow run hello.nf");
   // the one command of the Commands tab that is used often enough to be on the bar
   $("list-tasks").onclick = () => run(`curl -s '${tes.endpoint.replace("http://", "")}/v1/tasks?view=MINIMAL' | jq`);
@@ -1070,7 +1071,7 @@ async function main() {
     $("run-hello").disabled = !whereIs("hello.nf");
     $("run-hello").querySelector(".label").textContent = `Run ${nameOf("hello.nf")}`;
   });
-  const drsChanged = setUpDrs({ choice: $("drs-servers"), hint: $("drs-hint"), body: $("drs-body"), more: $("drs-more") }, run);
+  const drsChanged = setUpDrs({ box: $("drs-sources"), hint: $("drs-hint") }, run);
   const openStats = setUpStats($("stats"), () => live.last);
   let machine = null; // a way to run a command in it, once it is up
   let host = null; // the machine itself, for mounting a folder

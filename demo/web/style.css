@@ -98,6 +98,13 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .pill { border-radius: 99px; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; }
 .pill .icon { width: 1rem; height: 1rem; color: var(--link); }
 .pill:disabled { cursor: not-allowed; text-decoration: line-through; }
+/* the name runs it; the page beside the name opens its code */
+.pill-pair { display: inline-flex; align-items: stretch; }
+.pill-pair .pill { border-start-end-radius: 0; border-end-end-radius: 0; }
+.pill-pair .pill-see { padding: 0 .6rem; border-left-width: 0; border-radius: 0 99px 99px 0; color: var(--muted); }
+.pill-pair .pill-see[hidden] { display: none; }
+.pill-pair .pill-see .icon { width: .95rem; height: .95rem; }
+@media (hover: hover) { .pill-pair .pill-see:hover { border-color: var(--accent); background: var(--line); color: var(--fg); } }
 #menu button { color: var(--bar-fg); border-color: var(--bar-line); }
 #menu button:not(:disabled):hover { background: var(--bar-hover); }
 #menu h3 { margin: .9rem 0 .2rem; font-size: .78rem; font-weight: 600; color: color-mix(in srgb, var(--bar-fg) 65%, transparent); }
@@ -324,18 +331,29 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 /* The DRS objects drs-lite serves */
 #drs-view { padding: .6rem .9rem .9rem; overflow: auto; }
 #drs-view .hint { font-size: .85rem; margin: 0 0 .6rem; }
-#drs-body button.object {
+#drs-view button.object {
   padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-align: left;
   text-decoration: underline; text-underline-offset: 2px; cursor: pointer; overflow-wrap: anywhere;
 }
-#drs-body td:nth-child(2) { white-space: nowrap; }
-#drs-body td:nth-child(3) { font-family: ui-monospace, monospace; font-size: .8rem; color: var(--muted); }
-#drs-servers { flex-wrap: wrap; margin: 0 -.3rem .5rem; }
-#drs-more { margin: .8rem 0; }
-#drs-more[hidden] { display: none; }
+#drs-view td:nth-child(2) { white-space: nowrap; }
+#drs-view td:nth-child(3) { font-family: ui-monospace, monospace; font-size: .8rem; color: var(--muted); }
+/* a source and its objects: all of them on the one view, each one foldable */
+#drs-about { color: var(--muted); }
+.drs-source { margin: 0 0 1rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+.drs-source > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; margin-bottom: .5rem; cursor: pointer; }
+.drs-source > summary { list-style: none; }
+.drs-source > summary::-webkit-details-marker { display: none; }
+.drs-source > summary::before { content: ""; flex: none; width: .4rem; height: .4rem; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+.drs-source[open] > summary::before { transform: rotate(45deg); }
+.drs-source > summary b { font-size: .95rem; }
+.drs-where { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; color: var(--muted); }
+.drs-source > summary .count { margin-left: auto; }
+.drs-source table { width: 100%; }
+.drs-more { margin: .6rem 0 0; }
+.drs-more[hidden] { display: none; }
 /* an object that appeared since the last look */
 @keyframes fresh { from { background: color-mix(in srgb, var(--accent) 35%, transparent); } to { background: transparent; } }
-#drs-body tr.fresh { animation: fresh 2.5s ease-out; }
+#drs-view tr.fresh { animation: fresh 2.5s ease-out; }
 /* The diagram of the last run (live.js): the guide's, below, with a line over it and a list under it */
 #live-view { padding: .6rem .9rem .9rem; overflow: auto; overscroll-behavior: contain; container: flow / size; }
 /* nothing has run: even above and below, so the block sits where the terminal's does */
@@ -360,6 +378,8 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 .pick div { display: flex; flex-wrap: wrap; gap: .5rem; }
 .pick.middle div, .flow-head[hidden] ~ .pick div { justify-content: center; }
 .pick button { min-height: 2.5rem; padding: 0 1rem; font-size: .85rem; }
+.pick .pill-pair .pill { padding-right: .7rem; } /* a little tighter, so three still fit on a row */
+.pick .pill-pair .pill-see { padding: 0 .5rem; }
 @media (hover: hover) { .pick button:hover { border-color: var(--accent); background: var(--line); } }
 .flow-state { font-size: .85rem; color: var(--muted); }
 .flow-state[data-is="done"] { color: var(--link); }
@@ -694,7 +714,7 @@ dialog details p { margin: .4rem 0; }
     grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
   }
   .term-box, #tasks { grid-area: 1 / 1; }
-  :root:not([data-view="terminal"]) :is(#terminal, #loading, #runs, .commands, #menu), :root:is([data-view="tes"], [data-view="drs"], [data-view="examples"]) #toast, :root[data-view="terminal"] #tasks { visibility: hidden; }
+  :root:not([data-view="terminal"]) :is(#terminal, #term-start, #loading, #runs, .commands, #menu), :root:is([data-view="tes"], [data-view="drs"], [data-view="examples"]) :is(#toast, .runner), :root[data-view="terminal"] #tasks { visibility: hidden; }
   :root:not([data-view="terminal"]) :is(#font-smaller, #font-larger) { display: none; } /* they are first, so the others stay where they are */
   #tasks { margin-top: calc(env(safe-area-inset-top) + 3.05rem); } /* under the title and tools, which every view has */
 
@@ -880,6 +900,8 @@ dialog details p { margin: .4rem 0; }
 #term-start b { color: var(--term-fg); }
 #term-start .pill { pointer-events: auto; border-color: var(--bar-line); background: color-mix(in srgb, var(--term-fg) 5%, transparent); color: var(--term-fg); }
 @media (hover: hover) { #term-start .pill:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); } }
+#term-start .pill-see { pointer-events: auto; border-color: var(--bar-line); background: color-mix(in srgb, var(--term-fg) 5%, transparent); color: color-mix(in srgb, var(--term-fg) 65%, transparent); }
+@media (hover: hover) { #term-start .pill-see:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--term-fg); } }
 .runner-panel > .hint { margin: .25rem 0; }
 .runner-panel .hint b { display: block; color: var(--bar-fg); }
 /* nothing has run: the line sits in the middle of the panel, as the other views say it */

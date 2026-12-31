@@ -23,6 +23,7 @@ export const routes = () => Object.fromEntries(SERVERS.filter((s) => s.host !== 
   .map(({ host }) => [host, `https://${host}`]));
 
 const PAGE = 20;
+const FIRST = 6; // rows a source shows before "Show more": enough to see what it has
 const size = (n) => (n < 1024 ? `${n} B` : n < 2 ** 20 ? `${(n / 1024).toFixed(1)} KiB` : n < 2 ** 30 ? `${(n / 2 ** 20).toFixed(1)} MiB` : `${(n / 2 ** 30).toFixed(1)} GiB`);
 const ask = async (host, path) => {
   const res = await fetch(`https://${host}/ga4gh/drs/v1/objects${path}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
@@ -30,14 +31,18 @@ const ask = async (host, path) => {
   return res.json();
 };
 
-// `run` types a command in the terminal. Returns what is called with the machine's own
-// objects, which says whether they have changed.
-export function setUpDrs({ choice, hint, body, more }, run) {
-  const localHint = hint.innerHTML, state = new Map(SERVERS.map((s) => [s.host, { objects: null, page: 0, error: "" }]));
-  let current = SERVERS[0], seen = null; // the machine's objects last shown; null before the first look
+// `run` types a command in the terminal. Every source has a section of its own, all of
+// them on the one view: the machine's server first, then the public ones, each asked for
+// its objects once its section is on the screen.
+//
+// Returns what is called with the machine's own objects, which says whether they changed.
+export function setUpDrs({ box, hint }, run) {
+  const state = new Map();
+  let seen = null; // the machine's objects last shown; null before the first look
 
-  const row = (object, host, fresh) => {
-    const tr = body.insertRow();
+  const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
+  const row = (into, object, host, fresh) => {
+    const tr = into.insertRow();
     if (fresh) {
       tr.className = "fresh";
       tr.onanimationend = () => tr.classList.remove("fresh"); // once, not on every return to the tab
@@ -53,29 +58,61 @@ export function setUpDrs({ choice, hint, body, more }, run) {
     cell.textContent = sum?.checksum.slice(0, 12) ?? "";
     cell.title = sum ? `${sum.type}: ${sum.checksum}` : "";
   };
-  const say = (text) => {
-    const cell = body.insertRow().insertCell();
+  const say = (into, text) => {
+    const cell = into.insertRow().insertCell();
     cell.colSpan = 3;
     cell.textContent = text;
   };
-  function draw(before) {
-    const { objects, error, all } = state.get(current.host), local = current.host === LOCAL;
-    hint.innerHTML = local ? localHint : current.hint;
-    for (const b of choice.children) b.setAttribute("aria-pressed", String(b.dataset.host === current.host));
-    body.replaceChildren();
-    for (const o of objects ?? []) row(o, current.host, local && before && !before.includes(key(o)));
-    if (error) say(`${current.name} can't be reached: ${error}.`);
-    else if (!objects) say(local ? "The objects appear here once the machine has started." : `Asking ${current.name}…`);
-    else if (!objects.length) say(local ? "No objects: ~/drs is empty." : "It lists no objects.");
-    more.hidden = local || (!objects && !error) || all;
-    more.textContent = error ? "Try again" : "Show more";
+
+  // one section a source, open, with its own table and its own "Show more"
+  for (const server of SERVERS) {
+    const local = server.host === LOCAL;
+    const sec = make("details", "drs-source");
+    sec.open = true;
+    sec.dataset.host = server.host;
+    const head = make("summary");
+    const count = make("span", "count");
+    count.hidden = true;
+    head.append(make("b", "", server.name), make("span", "drs-where", `drs://${server.host}/`), count);
+    const words = local ? hint : make("p", "hint");
+    if (!local) words.innerHTML = server.hint;
+    const table = document.createElement("table");
+    table.innerHTML = '<thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">Checksum</th></tr></thead><tbody></tbody>';
+    const more = Object.assign(make("button", "drs-more", "Show more"), { type: "button" });
+    more.hidden = true;
+    more.onclick = () => {
+      const s = state.get(server.host);
+      if (s.objects && s.shown < s.objects.length) { // what it has already said, before asking it for more
+        s.shown += PAGE;
+        draw(server);
+      } else {
+        load(server);
+      }
+    };
+    sec.append(head, words, table, more);
+    box.append(sec);
+    state.set(server.host, { objects: null, page: 0, shown: FIRST, error: "", body: table.tBodies[0], count, more });
+  }
+
+  function draw(server, before) {
+    const s = state.get(server.host), local = server.host === LOCAL;
+    s.body.replaceChildren();
+    for (const o of (s.objects ?? []).slice(0, s.shown)) row(s.body, o, server.host, local && before && !before.includes(key(o)));
+    if (s.error) say(s.body, `${server.name} can't be reached: ${s.error}.`);
+    else if (!s.objects) say(s.body, local ? "The objects appear here once the machine has started." : `Asking ${server.name}…`);
+    else if (!s.objects.length) say(s.body, local ? "No objects: ~/drs is empty." : "It lists no objects.");
+    s.count.textContent = String(s.objects?.length ?? 0);
+    s.count.hidden = !s.objects?.length;
+    const rest = (s.objects?.length ?? 0) - s.shown;
+    s.more.hidden = (!s.objects && !s.error) || (rest <= 0 && (local || s.all));
+    s.more.textContent = s.error ? "Try again" : rest > 0 ? `Show ${rest > PAGE ? PAGE : rest} more` : "Show more";
   }
   async function load(server) {
     const s = state.get(server.host);
     if (s.asking) return;
     s.asking = true;
     s.error = "";
-    more.disabled = true;
+    s.more.disabled = true;
     try {
       // the ones that an example reads come first, by the IDs in its code
       const ids = s.objects || !server.readBy ? [] : (await firstText(server.readBy)).match(/\b[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}\b/g) ?? [];
@@ -88,29 +125,31 @@ export function setUpDrs({ choice, hint, body, more }, run) {
     } catch (err) {
       s.error = err.name === "TimeoutError" ? "it took too long" : err.message;
     }
-    s.asking = more.disabled = false;
-    if (current === server) draw();
+    s.asking = s.more.disabled = false;
+    draw(server);
   }
   const key = (o) => `${o.id}:${o.checksums?.[0]?.checksum}`;
-  for (const server of SERVERS) {
-    const b = Object.assign(document.createElement("button"), { type: "button", textContent: server.tab, title: `drs://${server.host}/` });
-    b.dataset.host = server.host;
-    b.onclick = () => {
-      current = server;
-      draw();
-      if (server.host !== LOCAL && !state.get(server.host).objects) load(server);
-    };
-    choice.append(b);
-  }
-  more.onclick = () => load(current);
-  draw();
+
+  // a public server is asked once its section is on the screen, and not before: the
+  // view is hidden until its tab is picked, so nothing is asked for a tab never opened
+  const coming = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      coming.unobserve(target);
+      const server = SERVERS.find((s) => s.host === target.dataset.host);
+      if (server && server.host !== LOCAL && !state.get(server.host).objects) load(server);
+    }
+  }, { threshold: 0.01 });
+  for (const sec of box.children) coming.observe(sec);
+
+  for (const server of SERVERS) draw(server);
   return (objects) => {
     const now = objects.map(key);
     if (seen && now.join() === seen.join()) return null;
     const before = seen;
     seen = now;
     state.get(LOCAL).objects = objects;
-    if (current.host === LOCAL) draw(before);
+    draw(SERVERS[0], before);
     return now;
   };
 }

@@ -38,7 +38,17 @@ export function resolve(command, folder = HOME) {
   return { line, gone };
 }
 
-// A row of buttons, one for each example. `run` is given the example.
+// main.js wires this up, as it owns the Examples tab: it opens the tab at a file.
+// The buttons are made before that happens, so they wait, hidden, until it does.
+let seeCode = null;
+const seers = [];
+export const onSee = (fn) => {
+  seeCode = fn;
+  for (const el of seers) el.hidden = false;
+};
+
+// A row of buttons, one for each example: its name runs it, and the page beside
+// the name opens its code. `run` is given the example.
 export function pills(box, list, run) {
   for (const example of list) {
     const { file, about } = example;
@@ -47,13 +57,24 @@ export function pills(box, list, run) {
     pill.className = "pill";
     pill.innerHTML = `<svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg><span></span>`;
     pill.onclick = () => run(example);
+    const see = document.createElement("button");
+    see.type = "button";
+    see.className = "pill-see";
+    see.hidden = !seeCode;
+    see.innerHTML = `<svg class="icon" aria-hidden="true"><use href="icons.svg#file-text"/></svg>`;
+    see.onclick = () => seeCode?.(file);
+    seers.push(see);
     onMoved(() => {
       const path = whereIs(file);
       pill.lastChild.textContent = nameOf(file);
       pill.disabled = !path;
       pill.title = path ? `${about} ${shortPath(path)}` : `${file} has been removed. The Examples tab can put it back.`;
+      see.title = see.ariaLabel = `Show the code of ${nameOf(file)}`;
     });
-    box.append(pill);
+    const pair = document.createElement("span");
+    pair.className = "pill-pair";
+    pair.append(pill, see);
+    box.append(pair);
   }
 }
 
