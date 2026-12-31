@@ -74,11 +74,7 @@ tes {
 
 ### Endpoint
 
-> [!TIP]
->
-> It is important that the endpoint is specified without the trailing slash; otherwise, the resulting URLs will not be normalized and the requests to TES will fail.
-
-The default endpoint is `http://localhost:8000`
+The default endpoint is `http://localhost:8000`. Trailing slashes are ignored.
 
 ```groovy
 tes {

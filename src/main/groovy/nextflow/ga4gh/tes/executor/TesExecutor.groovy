@@ -156,7 +156,9 @@ class TesExecutor extends Executor implements ExtensionPoint {
     
     // No logging here: getDisplayName() calls it (see there). register() logs the endpoint.
     protected String getEndpoint() {
-        return session.config.navigate('tes.endpoint', 'http://localhost:8000') as String
+        final endpoint = session.config.navigate('tes.endpoint', 'http://localhost:8000') as String
+        // the client appends paths such as `/v1/tasks`: a trailing slash would give `//v1/tasks`
+        return endpoint?.replaceAll('/+$', '')
     }
 
     protected Map<String, Authentication> getAuthentications() {
