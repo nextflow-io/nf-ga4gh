@@ -759,14 +759,14 @@ function setUpExamples() {
   // A block's line is drawn when the block itself is reached, not as the page scrolls:
   // its top passing a mark below the middle of the view starts it, and the line is then
   // drawn down the block at a line's pace. Only one is ever being drawn: a block reached
-  // while another is still going waits its turn. Going back up winds the line in again,
-  // from wherever it had got to, as soon as the top of the block is back in view, so a
-  // block at the top of the list can be wound in too. A jump (land) is not reading, so
-  // the blocks it passes are filled at once and only the one it lands on is drawn.
+  // while another is still going waits its turn, and a turn that never comes is dropped
+  // rather than queued behind the reader. Reading back up winds a line in again,
+  // from wherever it had got to, as soon as the top of its block is in view, so a block
+  // at the top of the list can be wound in too. What cannot be watched is not drawn but
+  // filled: a block above the view, and the blocks a jump (land) goes past.
   const MARK = .62; // how far down the view a block has to reach to be read
-  const BACK = 60; // and how far down again, after winding in, before it is drawn afresh
   const lines = [];
-  let asked = 0, turn = 0, was = null;
+  let asked = 0, was = null, drawing = null, until = 0;
   const follow = () => {
     asked = 0;
     const view = $("examples-view"), vr = view.getBoundingClientRect();
@@ -776,38 +776,57 @@ function setUpExamples() {
     const left = Math.max(0, view.scrollHeight - view.clientHeight - view.scrollTop);
     const mark = vr.top + vr.height * MARK + Math.max(0, vr.height * (1 - MARK) - left);
     const now = performance.now(), at = view.scrollTop;
-    const down = was === null || at >= was, first = was === null;
+    const first = was === null, moved = first ? 0 : at - was;
+    const down = first || moved >= 0, up = !first && moved < -6; // a nudge is neither
     was = at;
     const jump = now < passing;
-    turn = Math.max(turn, now);
-    const coming = [];
+    if (drawing && now >= until) drawing = null; // that one is done; the next can have its turn
     for (const one of lines) {
-      const top = one.gutter.getBoundingClientRect().top;
-      const reached = top <= mark;
-      const drawn = one.card.classList.contains("open");
-      if (!drawn) {
-        // reading down, and not just wound in a moment ago at this very place
-        if (reached && (down || first || jump) && at >= (one.back ?? -Infinity) + BACK) coming.push(one);
-      } else if (!reached || (!down && top >= vr.top - 4)) {
-        one.card.classList.remove("open"); // the line winds itself in, from where it is
-        one.card.style.removeProperty("--wait");
-        one.back = at;
+      const r = one.gutter.getBoundingClientRect();
+      const above = r.bottom <= vr.top + 4; // all of it is above the view: not to be watched
+      const reached = r.top <= mark;
+      if (one.card.classList.contains("open")) {
+        if (above) { if (drawing === one) fills(one); continue; } // out of sight, so not drawn out
+        if (!reached || (up && r.top >= vr.top - 4)) winds(one);
+      } else if (one.waiting) {
+        if (above) fills(one); // its turn never came and it is past: fill it and let it be
+        else if (!reached) one.waiting = false; // back below the mark before its turn: forget it
+      } else if (above || (jump && one.card !== landing)) {
+        fills(one); // a block that was never watched is filled, not drawn
+      } else if (reached && down) {
+        one.waiting = true; // its turn comes when the line before it has been drawn
       }
     }
-    for (const one of coming) {
-      const { card, gutter } = one;
-      const draw = Math.min(2.2, Math.max(.6, gutter.offsetHeight / 260));
-      card.style.setProperty("--draw", `${draw.toFixed(2)}s`);
-      one.back = undefined;
-      if (jump && card !== landing) { // passed over on the way, not read
-        card.classList.add("at-once", "open");
-        requestAnimationFrame(() => card.classList.remove("at-once"));
-        continue;
+    if (!drawing) {
+      const next = lines.find((one) => one.waiting); // the highest of them on the page
+      if (next) {
+        next.waiting = false;
+        next.card.classList.add("open");
+        drawing = next;
+        until = now + paces(next) * 1000;
       }
-      card.style.setProperty("--wait", `${Math.round(turn - now)}ms`);
-      card.classList.add("open");
-      turn = Math.max(turn, now) + draw * 1000; // the next one starts as this one ends
     }
+    if (drawing || lines.some((one) => one.waiting)) followSoon(); // keep the turns coming
+  };
+  // how long this block's line takes to be drawn: a line's pace, whatever its length
+  const paces = ({ card, gutter }) => {
+    const draw = Math.min(2.2, Math.max(.6, gutter.offsetHeight / 260));
+    card.style.setProperty("--draw", `${draw.toFixed(2)}s`);
+    return draw;
+  };
+  // filled rather than drawn, where there was no one to watch it being drawn
+  const fills = (one) => {
+    paces(one);
+    one.waiting = false;
+    one.card.classList.add("at-once", "open");
+    requestAnimationFrame(() => one.card.classList.remove("at-once"));
+    if (drawing === one) drawing = null;
+  };
+  // and taken away again, from wherever the drawing had got to
+  const winds = (one) => {
+    one.waiting = false;
+    one.card.classList.remove("open");
+    if (drawing === one) drawing = null;
   };
   const followSoon = () => { asked ||= requestAnimationFrame(follow); };
   $("examples-view").addEventListener("scroll", followSoon, { passive: true });

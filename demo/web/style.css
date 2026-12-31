@@ -573,10 +573,10 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 /* A block says it has been reached the way an editor says a block has been entered:
    the rule beside its line numbers is drawn down it, in the accent colour, and stays.
    It is drawn at a line's pace, so a long block takes longer than a short one (--draw),
-   and blocks that come into view together are drawn one after another, from the top
-   (--wait); main.js measures both, and takes .open away when the view goes back up past
-   the block, at which the same transition winds the line in again, at twice the pace and
-   from wherever it had got to. */
+   and blocks reached together are drawn one after another, from the top: main.js gives
+   each its turn. It takes .open away when the view goes back up past the block, at which
+   the same transition winds the line in again, at twice the pace and from wherever it
+   had got to. */
 .code-lines::after {
   content: ""; position: absolute; top: 0; right: -2px; width: 3px; height: 100%; border-radius: 3px;
   background: var(--accent); transform-origin: top; transform: scaleY(0);
@@ -585,7 +585,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
   .code-lines::after { transition: transform calc(var(--draw, 1s) * .5) cubic-bezier(.5, .1, .7, .4); }
   .example.open .code-lines::after {
     transform: scaleY(1);
-    transition: transform var(--draw, 1s) cubic-bezier(.3, .7, .35, 1) var(--wait, 0s);
+    transition: transform var(--draw, 1s) cubic-bezier(.3, .7, .35, 1);
   }
 }
 @media (prefers-reduced-motion: reduce) { .example.open .code-lines::after { transform: scaleY(1); } }
