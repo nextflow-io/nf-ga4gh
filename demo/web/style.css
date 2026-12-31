@@ -548,15 +548,19 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-tools [hidden] { display: none; }
 @media (forced-colors: active) { .code textarea { color: CanvasText; } .code-text > pre { visibility: hidden; } }
 /* a block says it has been entered the way an editor does: the rule beside its
-   line numbers is drawn down the block, then lets go and leaves the rule itself.
-   Blocks that come into view together are drawn one after another (--wait, main.js) */
-@keyframes scope { 0% { scale: 1 0; } 55% { scale: 1 1; opacity: 1; } 100% { scale: 1 1; opacity: 0; } }
+   line numbers is drawn down the block and stays there. It is drawn at a line's
+   pace, so a long block takes longer than a short one (--draw), and blocks that
+   come into view together are drawn one after another (--wait); main.js measures
+   both, and clears the line once the view has gone back up past the block. */
+@keyframes scope-draw { from { scale: 1 0; } to { scale: 1 1; } }
 @media (prefers-reduced-motion: no-preference) {
   .code-lines::after {
-    content: ""; position: absolute; top: 0; right: -1px; width: 2px; height: 100%;
-    background: var(--accent); transform-origin: top; scale: 1 0;
+    content: ""; position: absolute; top: 0; right: -2px; width: 3px; height: 100%; border-radius: 3px;
+    background: var(--accent); box-shadow: 0 0 5px color-mix(in srgb, var(--accent) 35%, transparent);
+    transform-origin: top; scale: 1 0;
   }
-  .example.open .code-lines::after { animation: scope .55s cubic-bezier(.22, .8, .3, 1) var(--wait, 0s) forwards; }
+  /* once drawn it stays, and is drawn again if the view leaves the block and comes back */
+  .example.open .code-lines::after { animation: scope-draw var(--draw, 1s) cubic-bezier(.3, .7, .35, 1) var(--wait, 0s) forwards; }
 }
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }

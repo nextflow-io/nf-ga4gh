@@ -761,9 +761,17 @@ function setUpExamples() {
     // those that arrive together open one after another, from the top: a cascade, not a wall
     const coming = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
     for (const [i, { target }] of coming.entries()) {
-      target.style.setProperty("--wait", `${Math.min(i, 4) * 70}ms`);
+      if (target.classList.contains("open")) continue;
+      target.style.setProperty("--wait", `${Math.min(i, 4) * 140}ms`);
+      drawsIn(target);
       target.classList.add("open");
-      opening.unobserve(target);
+    }
+    // gone back up past it: its line goes with it, to be drawn again on the way down
+    const view = $("examples-view").getBoundingClientRect();
+    for (const { target, isIntersecting } of entries) {
+      if (isIntersecting || target.getBoundingClientRect().top < view.bottom) continue;
+      target.classList.remove("open");
+      target.style.removeProperty("--wait");
     }
   }, { rootMargin: "0px 0px -10%", threshold: 0.05 });
   let last;
@@ -850,6 +858,13 @@ function setUpExamples() {
   };
 }
 
+// How long the line beside an example's line numbers takes to be drawn: a line's pace,
+// so that it reads as being drawn rather than switched on, whatever the block's length.
+function drawsIn(card) {
+  const deep = card.querySelector(".code-lines")?.offsetHeight ?? 0;
+  card.style.setProperty("--draw", `${Math.min(2.2, Math.max(.6, deep / 260)).toFixed(2)}s`);
+}
+
 // Takes the Examples tab to a card or to a group's heading. What the scroll passes is
 // opened first, so that a wave of cards doesn't animate under it, and what it lands on
 // says so for a moment: the list is long, and a jump alone leaves you hunting.
@@ -861,6 +876,7 @@ function land(el) {
   for (const one of $("examples-list").querySelectorAll(".example")) {
     if (one.getBoundingClientRect().top > under) continue;
     one.style.setProperty("--wait", "0s");
+    drawsIn(one);
     one.classList.add("open");
   }
   // near enough to follow with the eye, it glides; further than that it would be a
