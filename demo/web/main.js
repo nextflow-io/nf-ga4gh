@@ -42,6 +42,7 @@ const focusTerminal = () => touch.matches || term?.focus();
 // each change of the detail.
 let loading = null; // the animation, until the machine has started
 let retryAt = 0; // when to ask GitHub again, after it refused a download
+let placeHint = null; // set once the terminal has its block: the pill's lane changes where it sits
 function status(stage, detail = "") {
   $("error").hidden = true;
   showToast();
@@ -59,6 +60,7 @@ function showToast(again = false) {
   el.classList.remove("opening", "closing");
   void el.offsetWidth; // from the start, if it was already opening
   el.classList.add("opening");
+  placeHint?.();
 }
 function hideToast() {
   const el = $("toast");
@@ -67,7 +69,9 @@ function hideToast() {
   el.classList.remove("opening");
   el.classList.add("closing");
   const closed = () => {
-    if (el.classList.contains("closing")) el.hidden = true;
+    if (!el.classList.contains("closing")) return;
+    el.hidden = true;
+    placeHint?.(); // the block takes the lane back
   };
   el.onanimationend = (e) => e.target === el && closed();
   toast.timer = setTimeout(closed, 1000); // a tab in the background doesn't animate
@@ -1276,11 +1280,19 @@ async function main() {
       });
     }
     box.hidden = false;
-    // in the middle of what is under the bar, as the diagram's block is in the
-    // middle of what is under its tabs, so that the two sit at the same height
+    // in the middle of what is under the bar, as the diagram's block is in the middle of
+    // what is under its tabs, so that the two sit at the same height; but never over the
+    // foot's own strip, nor over the pill that counts the machine's start, which takes a
+    // lane at the bottom of the terminal's area while it is up. On a tall window the
+    // block keeps the height it shares with the diagram; on a short one it rises.
     const area = $("terminal").getBoundingClientRect(), under = box.offsetParent?.getBoundingClientRect();
-    if (under) box.style.top = `${Math.round((area.top - under.top + under.height) / 2)}px`;
+    if (!under) return;
+    const pill = $("toast"), lane = pill.hidden ? 0 : pill.getBoundingClientRect().height + 16;
+    const half = box.getBoundingClientRect().height / 2;
+    const level = (area.top + under.bottom) / 2, lowest = area.bottom - lane - half;
+    box.style.top = `${Math.round(Math.max(area.top + half, Math.min(level, lowest)) - under.top)}px`;
   }
+  placeHint = () => !$("term-start").hidden && hint(true);
 
   // A command typed by hand, kept as it is typed: the page knows the commands it sends
   // itself, and this is how it knows the rest, for the runner's history and its times.
