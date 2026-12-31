@@ -7,6 +7,16 @@ import { FsError } from "./unkernel/web.mjs";
 
 export const canOpenFolder = () => typeof globalThis.showDirectoryPicker === "function";
 
+// Why not, in the page's own words, and where it does work. Every browser on an iPhone
+// or an iPad is Safari underneath, Chrome and Edge included, so there it is the device
+// that cannot, not the browser the visitor chose — which "Chrome and Edge" did not say.
+const APPLE = () => /iPad|iPhone|iPod/.test(navigator.userAgent)
+  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // an iPad says it is a Mac
+export const whyNoFolder = () => APPLE()
+  ? "No browser on an iPhone or iPad can hand a folder to a page."
+  : "This browser cannot hand a folder to a page.";
+export const whereFolderWorks = `Needs the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a>: <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome or Edge on a computer, Chrome on Android</a>.`;
+
 // The browser's errors, as the guest's
 const CODES = {
   NotFoundError: "ENOENT", TypeMismatchError: "ENOTDIR", InvalidModificationError: "ENOTEMPTY",

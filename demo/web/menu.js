@@ -2,6 +2,7 @@
 // worth typing. What is running and waiting is the runner's, in the terminal's corner.
 import { EXAMPLES, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
+import { whereFolderWorks, whyNoFolder } from "./folder.js";
 
 // Dragging `handle` downwards moves `box` with the finger, and far enough lets `go` close it.
 // Only where the panel is a sheet: a window with a pointer has the x, and no grabber
@@ -147,11 +148,11 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folde
       pick.innerHTML = icon("folder");
       pick.append(words);
       title.textContent = "Open a folder\u2026";
-      about.textContent = "This browser cannot hand a folder to a page.";
-      pick.title = "Chrome and Edge can open a folder";
+      about.textContent = whyNoFolder();
+      pick.title = "Chrome or Edge on a computer, or Chrome on Android, can open a folder";
       item.append(pick);
       note = make("p", "menu-note"); // under the entry, not beside it
-      note.innerHTML = `Requires the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a> (<a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome and Edge</a>).`;
+      note.innerHTML = whereFolderWorks;
     } else folders.watch(() => {
       pick.innerHTML = icon(folders.at ? "x" : "folder");
       pick.append(words);

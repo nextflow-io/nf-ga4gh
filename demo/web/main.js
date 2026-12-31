@@ -7,7 +7,7 @@ import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
-import { askForFolder, canOpenFolder, folderFs, placeFor } from "./folder.js";
+import { askForFolder, canOpenFolder, folderFs, placeFor, whereFolderWorks, whyNoFolder } from "./folder.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
@@ -873,11 +873,11 @@ function setUpExamples() {
         pick.innerHTML = mark("folder");
         pick.append(words);
         title.textContent = "Open a folder\u2026";
-        about.textContent = "This browser cannot hand a folder to a page.";
+        about.textContent = whyNoFolder();
         picking.append(pick);
         const note = document.createElement("p");
         note.className = "hint file-note";
-        note.innerHTML = `Requires the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a> (<a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome and Edge</a>).`;
+        note.innerHTML = whereFolderWorks;
         picking.append(note);
       } else folders.watch(() => {
         pick.innerHTML = mark(folders.at ? "x" : "folder");
