@@ -60,11 +60,10 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
    keeps out of the bar. It hangs off the window, the terminal not being its parent's
    parent, and the line it is level with is .89rem above the terminal's foot. */
 .bar .tools #debug-open {
-  position: fixed; left: .85rem; bottom: .02rem; z-index: 3;
-  width: 1.75rem; height: 1.75rem; padding: 0; border: 0; background: none;
-  color: color-mix(in srgb, var(--bar-fg) 50%, transparent);
+  position: fixed; left: .85rem; bottom: calc(var(--foot) - .95rem); z-index: 3;
+  width: 1.9rem; height: 1.9rem; padding: 0; border: 0; background: none; color: var(--bar-fg);
 }
-.bar .tools #debug-open:is(:hover, :focus-visible) { color: var(--bar-fg); }
+.bar .tools #debug-open:is(:hover, :focus-visible) { color: var(--accent); }
 :root:has(#stats[open]) #debug-open { color: var(--bar-fg); }
 
 /* The whole window: the terminal, the splitter, and the dashboard panel */
@@ -79,7 +78,19 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 }
 
 /* The terminal, with its controls over the top */
-.term-box { position: relative; min-width: 0; overflow: hidden; background: var(--term); container-type: inline-size; }
+.term-box {
+  --foot: 4.6rem; /* the line the queue's button, the versions and the bug share */
+  --wave-drop: 2.9rem; /* how far under that line the wave is drawn */
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4c4-4 8-4 12 0s8 4 12 0 8-4 12 0 8 4 12 0' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
+  position: relative; min-width: 0; overflow: hidden; background: var(--term); container-type: inline-size;
+}
+/* a wave under the three of them, as faint as a watermark, to tell that foot from the
+   terminal above it. It is drawn by a mask, so it takes the bar's own colour. */
+.term-box::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: calc(var(--foot) - var(--wave-drop)); height: 8px; z-index: 1;
+  background: color-mix(in srgb, var(--bar-fg) 16%, transparent); pointer-events: none;
+  -webkit-mask: var(--wave) repeat-x center / 48px 8px; mask: var(--wave) repeat-x center / 48px 8px;
+}
 /* offsets, not padding: xterm's fit addon counts rows from its box's full height */
 #terminal { position: absolute; inset: 3.25rem .5rem 1.9rem .75rem; }
 /* whose work it is, over the bottom of what shows it, level with the button for stats.js */
@@ -87,6 +98,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .credit a { color: inherit; text-decoration: none; pointer-events: auto; }
 .credit a:is(:hover, :focus-visible) { text-decoration: underline; }
 #runs, #tes-credit { position: absolute; z-index: 1; inset: auto 2.2rem .3rem; display: flex; justify-content: center; pointer-events: none; }
+#runs { bottom: calc(var(--foot) - .6rem); }
 #runs { color: color-mix(in srgb, var(--bar-fg) 50%, transparent); }
 #runs a:is(:hover, :focus-visible) { color: var(--bar-fg); }
 #tes-credit a:is(:hover, :focus-visible) { color: var(--fg); }
@@ -765,7 +777,11 @@ dialog details p { margin: .4rem 0; }
   .not-phone, #splitter, .pane-head, #panel { display: none; }
   #runs { transition: opacity .15s; }
   :root:has(#stats[open]) #runs { opacity: 0; } /* the bubble would cut through it */
-  #runs { grid-area: term; inset: auto .4rem .2rem; }
+  /* the three sit higher here, to clear the commands under them, and the bug hangs off
+     the window, so the views bar (3.25rem) is between it and the terminal's floor */
+  .term-box { --foot: 6.4rem; --wave-drop: 2.45rem; }
+  #runs { inset: auto .4rem calc(var(--foot) - .6rem); }
+  .bar .tools #debug-open { bottom: calc(var(--foot) + 3.3rem - 1.3rem + env(safe-area-inset-bottom)); }
   :root[data-typing] :is(#runs, #menu) { display: none; }
   /* --visible: the height the keyboard leaves (main.js) */
   .panes {
@@ -811,9 +827,7 @@ dialog details p { margin: .4rem 0; }
      corner, at the near end of the line that gives the versions. It hangs off the window
      rather than the terminal, which is not its parent's parent: that line's
      own line (its middle is 7.85rem up) is what it is level with. */
-  .bar .tools #debug-open { /* a thumb's target, and the commands and views bar to clear */
-    bottom: calc(6.56rem + env(safe-area-inset-bottom)); width: 2.6rem; height: 2.6rem;
-  }
+  .bar .tools #debug-open { width: 2.6rem; height: 2.6rem; } /* a thumb's target */
   :root:not([data-view="terminal"]) .bar .tools #debug-open { visibility: hidden; }
   #menu-open .label { display: inline; }
   @media (max-width: 400px) { .bar .commands #menu-open { padding: 0 .5rem; } #run-hello .label { font-size: .9rem; } }
@@ -903,10 +917,11 @@ dialog details p { margin: .4rem 0; }
 
 /* The circle in the terminal's corner: its ring fills as the running command gets
    through the time that command usually takes, and it opens the panel below. */
-.runner { position: absolute; right: .85rem; bottom: 2.1rem; z-index: 3; }
-@media (max-width: 760px) { .runner { bottom: 3.9rem; } } /* clear of the bar's own buttons */
+/* The queue's button, the versions and the bug sit on one line across the foot of the
+   terminal, with a wave under them. --foot is that line, over the terminal's own floor. */
+.runner { position: absolute; right: .85rem; bottom: calc(var(--foot) - 2.5rem); z-index: 3; }
 .runner-ring {
-  position: relative; display: grid; place-items: center; width: 4rem; height: 4rem; padding: 0;
+  position: relative; display: grid; place-items: center; width: 5rem; height: 5rem; padding: 0;
   border: 1px solid var(--bar-line); border-radius: 50%; background: var(--term); color: var(--bar-fg); cursor: pointer;
 }
 .runner-ring:hover { border-color: var(--bar-fg); }
@@ -914,8 +929,8 @@ dialog details p { margin: .4rem 0; }
 .runner-track { fill: none; stroke: var(--bar-hover); stroke-width: 1.8; }
 .runner-arc { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; transition: stroke-dashoffset .3s linear; }
 .runner.over .runner-arc { stroke: color-mix(in srgb, var(--accent) 45%, transparent); }
-.runner-face { font-family: var(--mono, monospace); font-size: 1.4rem; line-height: 1; }
-.runner-face .icon { width: 1.6rem; height: 1.6rem; }
+.runner-face { font-family: var(--mono, monospace); font-size: 1.6rem; line-height: 1; }
+.runner-face .icon { width: 1.9rem; height: 1.9rem; }
 .runner-count { position: absolute; top: 0; right: 0; }
 .runner-panel {
   position: absolute; right: 0; bottom: 4.6rem; z-index: 4; width: min(28rem, calc(100vw - 2rem)); max-height: min(60vh, 28rem);
