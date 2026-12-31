@@ -794,8 +794,8 @@ dialog details p { margin: .4rem 0; }
   /* the three sit higher here, to clear the commands under them, and the bug hangs off
      the window, so the views bar (3.25rem) is between it and the terminal's floor */
   .term-box { --floor: 4.5rem; } /* the commands are under it, and the views bar under them */
-  #runs { inset: auto .4rem calc(var(--base) + 2rem); }
-  .bar .tools #debug-open { bottom: calc(var(--base) + 2rem + 3.3rem - 1.3rem + env(safe-area-inset-bottom)); }
+  #runs { inset: auto .4rem calc(var(--base) + 1rem); }
+  .bar .tools #debug-open { bottom: calc(var(--base) + 1rem + 3.3rem - 1.3rem + env(safe-area-inset-bottom)); }
   :root[data-typing] :is(#runs, #menu) { display: none; }
   /* --visible: the height the keyboard leaves (main.js) */
   .panes {
@@ -856,7 +856,7 @@ dialog details p { margin: .4rem 0; }
   /* Stop takes the place of Run hello.nf while a command runs */
   :root:not([data-busy]) #stop, :root[data-busy] #run-hello { display: none; }
   .bar .commands #stop { order: -1; border-color: #e5484d; }
-  #toast { bottom: calc(var(--base) + 4.6rem); border-radius: .9rem; } /* over the foot, never on it */
+  #toast { bottom: calc(var(--base) + 8rem); border-radius: .9rem; } /* over the foot, never on it */
   :root[data-view="live"] #toast { bottom: 1rem; }
 
   /* the keyboard takes most of the screen: only the terminal and its keys */
