@@ -29,6 +29,7 @@ import java.nio.file.Path
 import dev.failsafe.CircuitBreaker
 import groovy.transform.CompileStatic
 import groovy.util.logging.Slf4j
+import nextflow.exception.ProcessException
 import nextflow.exception.ProcessUnrecoverableException
 import nextflow.ga4gh.tes.client.ApiException
 import nextflow.executor.BashWrapperBuilder
@@ -67,6 +68,10 @@ class TesTaskHandler extends TaskHandler {
 
     /** HTTP statuses of errors that may go away; 0 is for requests that got no response */
     static final private List<Integer> TRANSIENT_ERRORS = [0, 429, 500, 502, 503, 504]
+
+    /** How much of a TES log to show: the last lines, and at most this many characters of them */
+    static final private int MAX_LOG_LINES = 10
+    static final private int MAX_LOG_CHARS = 1000
 
     private TesExecutor executor
 
@@ -203,6 +208,10 @@ class TesTaskHandler extends TaskHandler {
     }
 
     /**
+     * Reads the exit status, and sets the task error when the failure isn't (only)
+     * that of the task script. A task with an error but without an exit status keeps
+     * {@code Integer.MAX_VALUE}, Nextflow's value for a missing one.
+     *
      * @return The exit status, or {@code null} to try again at the next poll
      */
     private Integer readExitStatus() {
@@ -219,19 +228,82 @@ class TesTaskHandler extends TaskHandler {
             // authoritative, and within it the last executor log is the one that ran last
             final TesTaskLog tesTaskLog = tesTask.logs ? tesTask.logs.last() : null
             final TesExecutorLog tesExecutorLog = tesTaskLog?.logs ? tesTaskLog.logs.last() : null
-            log.warn "[TES] Task [id: $requestId, name: $task.name] failed with status `${tesTask.state}`.\nPlease look at the TES task logs for more details:"
-            if (tesTask.state == TesState.EXECUTOR_ERROR && tesExecutorLog?.exitCode != null) {
-                log.warn "${tesExecutorLog}"
-                return tesExecutorLog.exitCode
-            } else {
-                log.warn "${tesTaskLog}.\nDefaulting exit_code to 1."
-                return 1
+            // the exit code of a cancelled task is that of the kill, not of the script
+            final exitCode = tesTask.state != TesState.CANCELED ? tesExecutorLog?.exitCode : null
+            final cause = getServerError(tesTask.state, exitCode)
+            if( cause ) {
+                final reason = logTail(tesTaskLog?.systemLogs?.join('\n'))
+                task.error = new ProcessException(reason ? "$cause:\n$reason" : "$cause, without giving a reason in its system logs")
             }
+            logFailure(tesTask.state, exitCode, tesTaskLog, tesExecutorLog)
+            return exitCode ?: Integer.MAX_VALUE
         }
         catch( Exception e ) {
             log.trace "[TES] Cannot read exitstatus for task: `$task.name` | ${e.message}"
             return Integer.MAX_VALUE
         }
+    }
+
+    /**
+     * @return What to report for a failed task instead of just its exit status,
+     *      or {@code null} if the task script failed and its exit code is known
+     */
+    private String getServerError(TesState state, Integer exitCode) {
+        if( state == TesState.CANCELED )
+            return "The TES server cancelled task $requestId"
+        if( state == TesState.EXECUTOR_ERROR ) {
+            if( exitCode )
+                return null
+            return "TES task $requestId failed with status $state, but the TES server reported ${exitCode == null ? 'no exit code' : 'exit code 0'}"
+        }
+        // the script may have failed first, e.g. when the server then misses its outputs
+        return "The TES server failed task $requestId with status $state" + (exitCode ? ", after its command exited with status $exitCode" : '')
+    }
+
+    /**
+     * Logs why a task failed. Nextflow only shows the task error when it ends the run,
+     * not when it retries or ignores the task, so this gives the last system log as well.
+     */
+    private void logFailure(TesState state, Integer exitCode, TesTaskLog taskLog, TesExecutorLog executorLog) {
+        final message = new StringBuilder("[TES] Task [id: $requestId, name: $task.name] failed with status `$state`")
+        if( exitCode != null )
+            message << " and exit code $exitCode"
+        final stderr = logTail(executorLog?.stderr)
+        final stdout = logTail(executorLog?.stdout)
+        final sections = [
+            'system logs': logTail(taskLog?.systemLogs?.join('\n'), task.error ? 1 : MAX_LOG_LINES),
+            stderr: stderr,
+            stdout: stdout != stderr ? stdout : null ]
+        for( final section : sections.entrySet() ) {
+            if( section.value )
+                message << "\n  ${section.key}:\n" << section.value.readLines().collect { "    $it" }.join('\n')
+        }
+        log.warn(message.toString())
+    }
+
+    /**
+     * @return The end of a log, without credentials, or {@code null} if it is blank
+     */
+    static protected String logTail(String text, int maxLines = MAX_LOG_LINES) {
+        final lines = text?.readLines()?.findAll { !it.isBlank() }
+        if( !lines )
+            return null
+        // redact whole lines, since a trimmed URL can't be recognised
+        final result = lines.takeRight(maxLines).collect { redactUrls(it.stripTrailing()) }.join('\n')
+        return result.size() > MAX_LOG_CHARS
+            ? '...' + result.substring(result.size() - MAX_LOG_CHARS)
+            : result
+    }
+
+    /**
+     * Removes user names, passwords and query strings, since the latter hold the
+     * signature of a presigned URL. Servers may log a query string without the host.
+     */
+    static private String redactUrls(String line) {
+        return line
+            .replaceAll(/(?i)\b((?:https?|ftp):\/\/)[^\s\/@]+@/, '$1<redacted>@')
+            .replaceAll(/(:\/\/[^\s?'"<>]+)\?[^\s'"<>]+/, '$1?<redacted>')
+            .replaceAll(/\?[^\s'"<>=]+=[^\s'"<>]*/, '?<redacted>')
     }
 
     @Override

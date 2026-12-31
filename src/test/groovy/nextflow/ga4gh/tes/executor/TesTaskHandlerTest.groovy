@@ -388,7 +388,7 @@ class TesTaskHandlerTest extends Specification {
         status == 3
     }
 
-    def 'should default exit status to 1 when executor error has no executor logs'() {
+    def 'should not make up an exit status when executor error has no executor logs'() {
         given:
         def client = Mock(TaskServiceApi)
         def executor = Mock(TesExecutor) { getClient() >> client }
@@ -407,7 +407,7 @@ class TesTaskHandlerTest extends Specification {
 
         then:
         1 * client.getTask('tes-123', 'FULL') >> tesTask
-        status == 1
+        status == Integer.MAX_VALUE
     }
 
     def 'should expose TES task id as trace native_id'() {
