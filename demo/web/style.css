@@ -104,7 +104,13 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .pill-pair .pill-see { padding: 0 .6rem; border-left-width: 0; border-radius: 0 99px 99px 0; color: var(--muted); }
 .pill-pair .pill-see[hidden] { display: none; }
 .pill-pair .pill-see .icon { width: .95rem; height: .95rem; }
-@media (hover: hover) { .pill-pair .pill-see:hover { border-color: var(--accent); background: var(--line); color: var(--fg); } }
+/* the pair answers the pointer as one pill: the outline goes round both halves,
+   and only the half under the pointer takes the background */
+@media (hover: hover) {
+  .pill-pair:has(:hover) > :is(.pill, .pill-see) { border-color: var(--accent); }
+  .pill-pair:has(:hover) > .pill { border-right-color: var(--line); }
+  .pill-pair .pill-see:hover { background: var(--line); color: var(--fg); }
+}
 #menu button { color: var(--bar-fg); border-color: var(--bar-line); }
 #menu button:not(:disabled):hover { background: var(--bar-hover); }
 #menu h3 { margin: .9rem 0 .2rem; font-size: .78rem; font-weight: 600; color: color-mix(in srgb, var(--bar-fg) 65%, transparent); }
@@ -466,12 +472,20 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 /* the Examples tab */
 #examples-view { padding: .6rem .9rem .9rem; overflow: auto; }
 #examples-list { list-style: none; margin: 0; padding: 0; }
-#examples-list li { margin: 0; padding: .75rem 0; border-top: 1px solid var(--line); border-radius: 10px; }
+#examples-list li { margin: 0; padding: .75rem 0; border-radius: 10px; } /* the head strip tells one card from the next */
 /* where a View landed: it says so, then lets go */
 @keyframes landed { from { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 50%, transparent); } to { box-shadow: 0 0 0 3px transparent; } }
 @media (prefers-reduced-motion: no-preference) { #examples-list .landed { animation: landed 1.8s ease-out; } }
 /* the name stays while its code is read: the blocks are longer than the view */
-#examples-list h4 { position: sticky; top: -.1rem; z-index: 1; margin: 0; padding: .2rem 0; background: var(--bg); font: 600 .95rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+/* the strip at the head of a card: the file's name on the left, what to do with it on
+   the right, on the code's own surface and joined to the block under it. It stays at the
+   top of the view while the block is read, so it has to be opaque and to cover the width. */
+.example-head { position: sticky; top: -1px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: .4rem .75rem; padding: .35rem .45rem .35rem .7rem;
+  border: 1px solid var(--code-line); border-bottom: 0; border-radius: 6px 6px 0 0; background: var(--code); }
+.example:has(.code:focus-within) .example-head { border-color: var(--accent); }
+#examples-list h4 { margin: 0; font: 600 .95rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+.example-head .moved { flex-basis: 100%; margin: 0; }
 #examples-list .example-group { padding: 1.1rem 0 .45rem; border-top: 0; }
 #examples-list .example-group:first-child { padding-top: .6rem; }
 #examples-list .example-group h3 { margin: 0; font-size: 1rem; }
@@ -527,15 +541,18 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .example.gone h4 > span:first-child { text-decoration: line-through; color: var(--muted); }
 .example.gone .code { opacity: .6; }
 .example-buttons [hidden] { display: none; }
-.example-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.example-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
 .example-buttons .primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
 /* an example's code, in GitHub's colours, which can be edited (editor.js) */
-.code { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: .6rem; border: 1px solid var(--code-line); border-radius: 6px;
-  background: var(--code); color: var(--code-fg); font: .78rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
-  --code: #f6f8fa; --code-fg: #1f2328; --code-line: #d1d9e0;
+.example .code { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; } /* the head strip is its top */
+/* the code's own colours, on the card as well as the block, so that the card's head
+   strip is of a piece with the code under it */
+:is(.code, .example) { --code: #f6f8fa; --code-fg: #1f2328; --code-line: #d1d9e0;
   --comment: #59636e; --keyword: #cf222e; --string: #0a3069; --constant: #0550ae; --variable: #953800; --function: #6639ba; }
-:root:not([data-theme="light"]) .code { --code: #151b23; --code-fg: #f0f6fc; --code-line: #3d444d;
+:root:not([data-theme="light"]) :is(.code, .example) { --code: #151b23; --code-fg: #f0f6fc; --code-line: #3d444d;
   --comment: #9198a1; --keyword: #ff7b72; --string: #a5d6ff; --constant: #79c0ff; --variable: #ffa657; --function: #d2a8ff; }
+.code { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: .6rem; border: 1px solid var(--code-line); border-radius: 6px;
+  background: var(--code); color: var(--code-fg); font: .78rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .code:focus-within { border-color: var(--accent); }
 .code :is(pre, code, textarea) { margin: 0; font: inherit; tab-size: 4; }
 .code-lines { position: relative; padding: .8rem .6rem .8rem .7rem; border-right: 1px solid var(--code-line); color: color-mix(in srgb, var(--comment) 60%, transparent); text-align: right; user-select: none; -webkit-user-select: none; }
@@ -551,15 +568,19 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
    line numbers is drawn down the block and stays there. It is drawn at a line's
    pace, so a long block takes longer than a short one (--draw), and blocks that
    come into view together are drawn one after another (--wait); main.js measures
-   both, and clears the line once the view has gone back up past the block. */
+   both, and winds the line back in at twice the pace once the view has gone back
+   up past the block. */
 @keyframes scope-draw { from { scale: 1 0; } to { scale: 1 1; } }
+/* a name of its own, so that the browser starts it rather than carrying the draw on */
+@keyframes scope-back { from { scale: 1 1; } to { scale: 1 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .code-lines::after {
     content: ""; position: absolute; top: 0; right: -2px; width: 3px; height: 100%; border-radius: 3px;
     background: var(--accent); transform-origin: top; scale: 1 0;
   }
-  /* once drawn it stays, and is drawn again if the view leaves the block and comes back */
+  /* once drawn it stays; going back up winds it in again, the way it was drawn */
   .example.open .code-lines::after { animation: scope-draw var(--draw, 1s) cubic-bezier(.3, .7, .35, 1) var(--wait, 0s) forwards; }
+  .example.rewind .code-lines::after { animation: scope-back calc(var(--draw, 1s) * .5) cubic-bezier(.5, .1, .7, .4) forwards; }
 }
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
@@ -909,9 +930,13 @@ dialog details p { margin: .4rem 0; }
 #term-start p { color: color-mix(in srgb, var(--term-fg) 60%, transparent); }
 #term-start b { color: var(--term-fg); }
 #term-start .pill { pointer-events: auto; border-color: var(--bar-line); background: color-mix(in srgb, var(--term-fg) 5%, transparent); color: var(--term-fg); }
-@media (hover: hover) { #term-start .pill:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); } }
+@media (hover: hover) {
+  #term-start .pill-pair:has(:hover) > :is(.pill, .pill-see) { border-color: var(--accent); }
+  #term-start .pill-pair:has(:hover) > .pill { border-right-color: var(--bar-line); }
+  #term-start .pill:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+}
 #term-start .pill-see { pointer-events: auto; border-color: var(--bar-line); background: color-mix(in srgb, var(--term-fg) 5%, transparent); color: color-mix(in srgb, var(--term-fg) 65%, transparent); }
-@media (hover: hover) { #term-start .pill-see:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--term-fg); } }
+@media (hover: hover) { #term-start .pill-see:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--term-fg); } }
 .runner-panel > .hint { margin: .25rem 0; }
 .runner-panel .hint b { display: block; color: var(--bar-fg); }
 /* nothing has run: the line sits in the middle of the panel, as the other views say it */

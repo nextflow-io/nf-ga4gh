@@ -764,13 +764,17 @@ function setUpExamples() {
       if (target.classList.contains("open")) continue;
       target.style.setProperty("--wait", `${Math.min(i, 4) * 140}ms`);
       drawsIn(target);
+      target.classList.remove("rewind");
       target.classList.add("open");
     }
-    // gone back up past it: its line goes with it, to be drawn again on the way down
+    // going back up winds the line in again, from the end it was drawn to, and the
+    // block is left as it was found, to be drawn afresh on the way back down
     const view = $("examples-view").getBoundingClientRect();
     for (const { target, isIntersecting } of entries) {
-      if (isIntersecting || target.getBoundingClientRect().top < view.bottom) continue;
+      if (isIntersecting || target.getBoundingClientRect().top <= view.top) continue;
+      if (!target.classList.contains("open")) continue;
       target.classList.remove("open");
+      target.classList.add("rewind");
       target.style.removeProperty("--wait");
     }
   }, { rootMargin: "0px 0px -10%", threshold: 0.05 });
@@ -828,7 +832,10 @@ function setUpExamples() {
       moved.textContent = !at ? "It has been removed from the machine." : nameOf(file) !== file ? `It was ${file}.` : "";
       moved.hidden = !moved.textContent;
     });
-    item.append(title, moved, buttons, code.box);
+    const head = document.createElement("div"); // the file's name and what to do with it, in one strip
+    head.className = "example-head";
+    head.append(title, buttons, moved);
+    item.append(head, code.box);
     $("examples-list").append(item);
     opening.observe(item);
   }
