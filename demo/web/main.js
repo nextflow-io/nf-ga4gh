@@ -756,37 +756,6 @@ function setUpExamples() {
       }
     }
   }));
-  // The line beside a block's numbers is where the reading has got to, rather than an
-  // animation of its own: it is filled from the top of the block down to a mark below the
-  // middle of the view, so it fills as the block is read past and empties again on the way
-  // back up. One head, at the mark, one tail, at the top of the block the mark is in: the
-  // blocks above it are full, those below are empty, and a jump leaves every line where
-  // the new position says it should be.
-  const MARK = .62; // how far down the view the reading mark sits
-  const lines = [];
-  let asked = 0;
-  const follow = () => {
-    asked = 0;
-    const view = $("examples-view"), vr = view.getBoundingClientRect();
-    if (!vr.height) return; // the tab is not open: there is nothing to measure
-    // at the foot of the list there is no more scrolling to do, so the mark goes down to
-    // the foot of the view and the last blocks can be filled
-    const left = Math.max(0, view.scrollHeight - view.clientHeight - view.scrollTop);
-    const mark = vr.top + vr.height * MARK + Math.max(0, vr.height * (1 - MARK) - left);
-    for (const one of lines) {
-      const r = one.gutter.getBoundingClientRect(); // all of them, so that a jump leaves none behind
-      const full = r.height ? Math.min(1, Math.max(0, (mark - r.top) / r.height)) : 0;
-      if (Math.abs(full - (one.read ?? -1)) < .004) continue;
-      one.read = full;
-      one.card.style.setProperty("--read", full.toFixed(3));
-    }
-  };
-  const followSoon = () => { asked ||= requestAnimationFrame(follow); };
-  $("examples-view").addEventListener("scroll", followSoon, { passive: true });
-  addEventListener("resize", followSoon);
-  const watching = new ResizeObserver(followSoon); // the list growing, and the tab opening
-  watching.observe($("examples-list"));
-  watching.observe($("examples-view"));
   let last;
   for (const { file, about, group, client, project, run: main, then } of EXAMPLES) {
     if (group !== last) {
@@ -846,7 +815,6 @@ function setUpExamples() {
     head.append(title, buttons, moved);
     item.append(head, code.box);
     $("examples-list").append(item);
-    lines.push({ card: item, gutter: code.box.querySelector(".code-lines") });
   }
   return {
     get unsaved() { return unsaved.size > 0; },

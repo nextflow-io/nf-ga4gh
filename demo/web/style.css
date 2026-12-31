@@ -561,7 +561,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
   background: var(--code); color: var(--code-fg); font: .78rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .code:focus-within { border-color: var(--accent); }
 .code :is(pre, code, textarea) { margin: 0; font: inherit; tab-size: 4; }
-.code-lines { position: relative; padding: .8rem .6rem .8rem .7rem; border-right: 1px solid var(--code-line); color: color-mix(in srgb, var(--comment) 60%, transparent); text-align: right; user-select: none; -webkit-user-select: none; }
+.code-lines { padding: .8rem .6rem .8rem .7rem; border-right: 1px solid var(--code-line); color: color-mix(in srgb, var(--comment) 60%, transparent); text-align: right; user-select: none; -webkit-user-select: none; }
 /* the field is over the text in colour, letter for letter; both scroll as one */
 .code-text { display: grid; grid-template-columns: minmax(max-content, 1fr); overflow-x: auto; overscroll-behavior-x: contain; }
 .code-text > * { grid-area: 1 / 1; box-sizing: border-box; padding: .8rem 1rem !important; white-space: pre; }
@@ -570,18 +570,6 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .code-tools { display: flex; gap: .3rem; margin-left: auto; }
 .code-tools [hidden] { display: none; }
 @media (forced-colors: active) { .code textarea { color: CanvasText; } .code-text > pre { visibility: hidden; } }
-/* The line beside a block's numbers is where the reading has got to: main.js fills it
-   from the top of the block down to a mark below the middle of the view, so it grows as
-   the block is read past and shrinks again on the way back up. There is one head, at the
-   mark, and one tail, at the top of the block it is in. The short transition only smooths
-   a wheel's steps: the line follows the scroll, so it is no animation of its own. */
-.code-lines::after {
-  content: ""; position: absolute; top: 0; right: -2px; width: 3px; height: 100%; border-radius: 3px;
-  background: var(--accent); transform-origin: top; transform: scaleY(var(--read, 0));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .code-lines::after { transition: transform .09s linear; }
-}
 .code-comment { color: var(--comment); } .code-keyword { color: var(--keyword); } .code-string { color: var(--string); }
 .code-constant { color: var(--constant); } .code-variable { color: var(--variable); } .code-function { color: var(--function); }
 /* how it works, which can be folded away */
