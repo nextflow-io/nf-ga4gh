@@ -123,6 +123,44 @@ TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin s
 - Servers create the directories of an output before the task runs, up to the first wildcard, so a script that creates them with `mkdir` would fail. The plugin therefore declares an output's first directory, or an output with `type: 'dir'`, as a wildcard that only matches this name, for example `chunk[*s]/*.txt` for `chunks/*.txt`.
 - Funnel creates an empty directory with the name of such a wildcard, for example `chunk[*s]`, which the script sees in its work directory. If an output without `type: 'dir'` also matches this name, such as `path 'chunk*'`, Funnel v0.11.8 returns the empty directory too or fails the task, and Funnel v0.12.3 fails the task, as it does for any directory that such an output matches.
 
+### Resource options
+
+The plugin sends the `cpus`, `memory` and `disk` directives to the TES server. Set the other [TES resources](https://ga4gh.github.io/task-execution-schemas/docs/) for the whole run in the `tes` scope, and for a process with the `ext` directive, in the process or in the config:
+
+```groovy
+tes {
+    zones = ['us-west-1', 'us-west-2']
+    backendParameters {
+        vm_size = 'Standard_D4s_v3'
+    }
+    // Ask the server to fail tasks with parameters it doesn't support. Default false.
+    backendParametersStrict = true
+}
+
+process {
+    withLabel: spot {
+        // On a preemptible instance first, then on a standard one
+        ext.tesPreemptible = { task.attempt == 1 }
+    }
+    withName: TRAIN {
+        ext.tesBackendParameters = [vm_size: 'Standard_NC6s_v3']
+    }
+}
+```
+
+| Run-wide | Process | TES resource |
+|---|---|---|
+| `tes.preemptible` | `ext.tesPreemptible` | `preemptible` |
+| `tes.zones` | `ext.tesZones` | `zones` |
+| `tes.backendParameters` | `ext.tesBackendParameters` | `backend_parameters` |
+| `tes.backendParametersStrict` | `ext.tesBackendParametersStrict` | `backend_parameters_strict` |
+
+A process value replaces the run-wide one, except that backend parameters are merged by key, whatever its case; `null` removes a run-wide parameter. If several places set the same `ext` option for a process, for example two selectors, Nextflow only keeps one of them, without merging. What to know about servers:
+
+- An option that isn't set isn't sent, and the server's default applies: TES on Azure runs such tasks on preemptible instances, so set `preemptible = false` there to avoid them.
+- The backend parameters depend on the server and its compute backend, for example `vm_size` for TES on Azure and `gpu_count` for some backends of Funnel. `GET /service-info` lists them as `tesResources_backend_parameters`.
+- Servers may ignore `preemptible` and `zones`.
+
 ### Task metrics
 
 When Nextflow collects task metrics (with `trace`, `report` or `timeline` enabled, or a plugin that asks for them), the plugin declares `.command.trace` as a TES output and creates it at the start of the task, so that the metrics measured inside the container (`%cpu`, `peak_rss`, `peak_vmem`, `rss`, `vmem`, I/O counters, `cpu_model` and `realtime`) reach the trace and the report. Without metrics, the file isn't declared. Some things to know:
