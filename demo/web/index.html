@@ -41,9 +41,9 @@
       if (new URLSearchParams(location.search).get("start") !== "auto") document.documentElement.dataset.start = "waiting";
     }
     // before the first paint: the theme (?theme=light or dark, else the last
-    // one picked, else light) and whether the dashboard panel is hidden
+    // one picked, else dark) and whether the dashboard panel is hidden
     document.documentElement.dataset.theme =
-      (new URLSearchParams(location.search).get("theme") || localStorage.getItem("theme")) === "dark" ? "dark" : "light";
+      (new URLSearchParams(location.search).get("theme") || localStorage.getItem("theme")) === "light" ? "light" : "dark";
     document.documentElement.dataset.view = "terminal"; // on phones, which show one view at a time
     if ((new URLSearchParams(location.search).get("panel") || localStorage.getItem("panel")) === "hidden") document.documentElement.dataset.panel = "hidden";
   </script>
@@ -150,8 +150,8 @@
           <!-- in a frame, instead of the link to copy (embed.js) -->
           <button id="own-tab" class="icon-only" type="button" aria-label="Open the demo in its own tab" title="Open the demo in its own tab">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg></button>
-          <button id="theme" class="icon-only" type="button" aria-label="Switch to the dark theme" title="Switch to the dark theme">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#moon"/></svg></button>
+          <button id="theme" class="icon-only" type="button" aria-label="Switch to the light theme" title="Switch to the light theme">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#sun"/></svg></button>
           <button id="panel" class="icon-only" type="button" aria-controls="tasks" aria-expanded="true"
             aria-label="Hide the dashboard panel" title="Hide the dashboard panel">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#layout-sidebar-right-collapse"/></svg></button>

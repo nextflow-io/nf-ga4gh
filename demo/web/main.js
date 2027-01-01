@@ -344,8 +344,11 @@ let term; // the terminal, once it exists
 function terminalTheme() {
   const css = getComputedStyle(document.documentElement);
   const v = (name) => css.getPropertyValue(name).trim();
-  return { background: v("--term"), foreground: v("--term-fg"), cursor: v("--term-fg") };
+  return { background: v("--term"), foreground: v("--term-fg"), cursor: v("--term-fg"), cursorAccent: v("--term") };
 }
+// A program's own colours can be hard to read on the page's, most of all on white:
+// xterm.js changes those by as much as it takes, and leaves the others as they are.
+const CONTRAST = 4.5;
 
 function setIcon(button, name) {
   button.querySelector("use").setAttribute("href", `icons.svg#${name}`);
@@ -1127,7 +1130,7 @@ function setup() {
     tab: set($("tasks").dataset.view, TABS[0]),
     tasks: root.dataset.tasksAs === "compliance" ? "compliance" : tes.dashboard && root.dataset.tasksAs === "list" ? "list" : null,
     panel: root.dataset.panel === "hidden" ? "hidden" : width || null,
-    theme: set(root.dataset.theme, "light"),
+    theme: set(root.dataset.theme, "dark"),
     font: set(term.options.fontSize, FONT.default),
   };
 }
@@ -1321,7 +1324,7 @@ async function main() {
   const dashboardReady = setUpDashboard(worker);
 
   // The terminal shows once the machine has started; until then, the animation does.
-  term = new Terminal({ fontSize: fontSize(), cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme() });
+  term = new Terminal({ fontSize: fontSize(), cursorBlink: false, disableStdin: true, convertEol: false, theme: terminalTheme(), minimumContrastRatio: CONTRAST });
   const fit = new FitAddon();
   term.loadAddon(fit);
   // links in the terminal open in a new tab (Funnel's localhost:8000 ones don't
@@ -1391,6 +1394,10 @@ async function main() {
     }
     for (const el of [$("tasks-list")?.querySelector(".pick"), $("live-view")?.querySelector(".pick")]) {
       if (!el) continue;
+      if (!el.matches(".middle, .flow-head[hidden] ~ *")) { // there is something in the view: it is at its top
+        el.style.marginTop = el.style.marginBottom = "";
+        continue;
+      }
       const own = el.parentElement.getBoundingClientRect();
       if (!own.height) continue; // its view is not up: it is placed when it is
       const pad = parseFloat(getComputedStyle(el.parentElement).paddingTop) || 0; // the block starts under it

@@ -130,7 +130,19 @@ const walk = async (size, options, tabs, folders = true) => {
   };
 
   for (const [where, what] of [["#font-smaller", "the smaller type"], ["#font-larger", "the larger type"],
-    ["#theme", "the light and the dark"], ["#share-open", "share"], ["#about-open", "the information card"]]) await press(where, what);
+    ["#share-open", "share"]]) await press(where, what);
+  // dark first, then light: each the same from the terminal to the panel, under a dark head
+  const colours = () => page.evaluate(() => {
+    const of = (where) => getComputedStyle(document.querySelector(where)).backgroundColor;
+    return { terminal: of(".xterm-scrollable-element") , panel: of("#tasks"), menu: of("#menu"), title: getComputedStyle(document.querySelector(".bar h1")).color };
+  });
+  for (const [theme, page_] of [["dark", "rgb(22, 15, 38)"], ["light", "rgb(255, 255, 255)"]]) {
+    if (theme === "light") await press("#theme", "the light theme");
+    const { title, ...rest } = await colours();
+    ok(Object.values(rest).every((colour) => colour === page_) && title === "rgb(247, 247, 247)", `${size}: the ${theme} theme is one colour all over, under a dark head`, JSON.stringify({ title, ...rest }));
+  }
+  await press("#theme", "the dark theme");
+  await press("#about-open", "the information card");
   ok(await page.locator("#about[open]").count() === 1, `${size}: the card is open`);
   await page.waitForSelector("#diagram-player .chapters button", { timeout: 10000 }).catch(() => {});
   const shows = () => page.evaluate(() => document.querySelector("#diagram-player .chapters").getBoundingClientRect().bottom <= document.querySelector("#about .dialog-body").getBoundingClientRect().bottom);
