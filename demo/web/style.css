@@ -151,6 +151,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .pill:disabled { cursor: not-allowed; text-decoration: line-through; }
 /* the name runs it; the page beside the name opens its code */
 .pill-pair { display: inline-flex; align-items: stretch; }
+.pill-pair[hidden] { display: none; }
 .pill-pair .pill { border-start-end-radius: 0; border-end-end-radius: 0; }
 .pill-pair .pill-see { padding: 0 .6rem; border-left-width: 0; border-radius: 0 99px 99px 0; color: var(--muted); }
 .pill-pair .pill-see[hidden] { display: none; }
@@ -277,7 +278,6 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #toast p { position: relative; margin: 0; }
 #toast:is(.loading, .steady) { width: 21rem; font-variant-numeric: tabular-nums; }
 /* messages that follow each other, with a mark for how it goes */
-#toast b { line-height: 0; } /* or its line is a pixel taller than one without it */
 #toast .icon { display: none; }
 #toast.steady { display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: .45rem; }
 #toast.steady[hidden] { display: none; }
@@ -323,8 +323,10 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .view[hidden] { display: none; }
 /* the dashboard, drawn at 80% so more of it fits */
 #dashboard-box { flex: 1; position: relative; overflow: hidden; background: #fff; }
-#dashboard-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 1.5rem; text-align: center; color: #59636e; }
-#dashboard-wait[hidden] { display: none; }
+#dashboard-wait { position: absolute; inset: 0; display: flex; flex-direction: column; gap: .8rem; align-items: center; justify-content: center; margin: 0; padding: 1.5rem; text-align: center; color: #59636e; }
+#dashboard-wait p { margin: 0; }
+#dashboard-again { padding: .4rem .9rem; border: 1px solid #c4c8cc; border-radius: var(--radius); background: #fff; color: #24292f; font: inherit; cursor: pointer; }
+#dashboard-wait[hidden], #dashboard-again[hidden] { display: none; }
 #dashboard { position: absolute; inset: 0; width: 125%; height: 125%; border: 0; transform: scale(.8); transform-origin: 0 0; }
 /* the dashboard has only light colours: on the dark theme they are inverted, and what is
    then black shows the page's own colour */
@@ -1061,8 +1063,13 @@ dialog details p { margin: .4rem 0; }
 .runner-tasks b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .runner-tasks code { flex: 1; color: var(--bar-muted); font-size: .72rem; }
 .runner-tasks .task-state { flex: none; font-size: .7rem; }
-:is(button.runner-sent, .runner-tasks button) { cursor: pointer; }
-:is(button.runner-sent, .runner-tasks button):hover { border-color: var(--bar-line); background: var(--bar-hover); }
+.runner-tasks button { cursor: pointer; }
+/* a tree, as `tree` draws one: down from the command, and across to each of its tasks */
+.runner-tasks li { position: relative; padding-left: 1.5rem; }
+.runner-tasks li::before { content: ""; position: absolute; top: 0; bottom: 0; left: .8rem; border-left: 1px solid var(--bar-muted); opacity: .6; }
+.runner-tasks li:last-child::before { bottom: auto; height: 1rem; }
+.runner-tasks li::after { content: ""; position: absolute; top: 1rem; left: .8rem; width: .6rem; border-top: 1px solid var(--bar-muted); opacity: .6; }
+.runner-tasks button:hover { border-color: var(--bar-line); background: var(--bar-hover); }
 
 /* how long an example usually takes, under what it does */
 .menu-item .takes:not([hidden]) { display: block; margin-top: .1rem; color: color-mix(in srgb, var(--muted) 85%, transparent); font-size: .72rem; }
@@ -1108,4 +1115,5 @@ dialog details p { margin: .4rem 0; }
 .runner-panel > .hint.middle b { margin-bottom: .2rem; font-size: 1.05rem; }
 .can-edit { margin: .1rem 0 .7rem; font-size: .85rem; }
 .can-edit b { color: var(--fg); }
+.example-buttons button:disabled { cursor: not-allowed; }
 .code-edit.edited { border-color: var(--link); color: var(--link); }

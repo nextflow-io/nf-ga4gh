@@ -168,11 +168,38 @@ const walk = async (size, options, tabs, folders = true) => {
   const sent = page.locator(".runner-done .runner-tasks button");
   await sent.filter({ hasText: "complete" }).nth(1).waitFor({ timeout: 10000 }).catch(() => {});
   ok(await sent.count() === 2, `${size}: the queue has the tasks of hello.nf`, (await sent.allInnerTexts()).join("; ").replace(/\n/g, " "));
+  ok(await page.locator(".runner-done button.runner-sent").count() === 0, `${size}: only the tasks open, not the command`);
   const id = (await sent.first().getAttribute("title").catch(() => ""))?.split(": ").pop();
   await press(".runner-done .runner-tasks button", "a task in the queue");
   await page.frameLocator("#dashboard").getByText(id).first().waitFor({ timeout: 15000 })
     .then(() => ok(true, `${size}: it opens in the dashboard`, id), () => ok(false, `${size}: it opens in the dashboard`, id));
   ok(await page.evaluate(() => !document.documentElement.hasAttribute("data-busy")), `${size}: and nothing runs again`);
+  if (size === "desk") {
+    // Another tab of the demo, in front and with no machine yet, must not be the one that is asked
+    const other = await page.context().newPage();
+    // and it has no service worker that answers the machine, as in Safari
+    await other.addInitScript(() => Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get: () => null }));
+    await other.addInitScript(() => (WebAssembly.compileStreaming = WebAssembly.instantiateStreaming = () => new Promise(() => {})));
+    await other.goto(page.url().split("?")[0]);
+    await other.bringToFront();
+    await other.waitForTimeout(1000);
+    // and the frame's address may be outside the site's folder while the dashboard starts
+    await page.evaluate(() => document.querySelector("#dashboard").contentWindow.history.replaceState(null, "", "/elsewhere"));
+    await page.evaluate(() => document.querySelector(".runner-done .runner-tasks button").click());
+    await page.waitForTimeout(500);
+    await page.frameLocator("#dashboard").getByText(id).first().waitFor({ timeout: 8000 })
+      .then(() => ok(true, `${size}: it opens with another tab of the demo in front`), () => ok(false, `${size}: it opens with another tab of the demo in front`));
+    ok(await page.locator("#dashboard-wait").isHidden(), `${size}: and no longer says that it is loading`);
+    const offered = (file) => other.evaluate((file) => ({
+      pill: [...document.querySelectorAll(".pill-pair:not([hidden])")].some((el) => el.textContent.includes(file)),
+      off: [...document.querySelectorAll(".example")].find((el) => el.textContent.includes(`~/${file}`))?.querySelector("button").disabled,
+    }), file);
+    await other.click("#tab-live");
+    const [hello, genome] = [await offered("hello.nf"), await offered("genome.nf")];
+    ok(hello.pill && !hello.off && !genome.pill && genome.off, `${size}: what a browser can't run has no button, and is greyed out in Examples`, JSON.stringify({ hello, genome }));
+    await other.close();
+    await page.bringToFront();
+  }
   if (size !== "desk") await press("#views button >> nth=0", "back to the terminal");
   await press("#list-tasks", "List tasks");
 

@@ -2,7 +2,7 @@
 import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
 import { EXAMPLES, HOME, remember, takesFor } from "./examples.js";
-import { connect, connected, firstText, look, nameOf, onMoved, onSee, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
+import { connect, connected, firstText, look, nameOf, onMoved, onSee, pills, put, resolve, shortPath, turnOff, whereIs, write } from "./example-files.js";
 import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
@@ -760,6 +760,7 @@ function setUpExamples() {
     };
     return b;
   };
+  const runners = new Map(); // file -> its Run buttons
   const editors = new Map(), unsaved = new Set();
   let saving = Promise.resolve(), soon;
   const save = () => (saving = saving.then(async () => {
@@ -840,6 +841,7 @@ function setUpExamples() {
       soon = setTimeout(save, 500);
     });
     editors.set(file, code);
+    runners.set(file, runs);
     const back = Object.assign(document.createElement("button"), { type: "button", textContent: "Put it back" });
     back.onclick = () => {
       unsaved.add(file);
@@ -867,6 +869,13 @@ function setUpExamples() {
     files.append(item);
   }
   return {
+    // for what this browser can't run: its code is still here to read
+    turnOff(names) {
+      for (const file of names) {
+        for (const b of runners.get(file)) b.disabled = true;
+        editors.get(file).box.previousElementSibling.append(Object.assign(document.createElement("p"), { className: "hint moved", textContent: `Not supported by this browser. ${WHY[file]} It runs in Chrome and Edge.` }));
+      }
+    },
     get unsaved() { return unsaved.size > 0; },
     save,
     put,
@@ -972,7 +981,7 @@ function toast(text, seconds = 6, mark = "") {
   el.classList.toggle("steady", Boolean(mark));
   if (mark) el.dataset.mark = mark;
   else delete el.dataset.mark;
-  $("toast-text").children[0].replaceChildren(...[text].flat());
+  $("toast-text").children[0].textContent = text;
   $("toast-mark").setAttribute("href", `icons.svg#${mark === "failed" ? "x" : "check"}`);
   $("toast-text").children[1].textContent = "";
   showToast();
@@ -1085,9 +1094,15 @@ function offerReload(keep = false) {
   };
 }
 
+const PAGE = Math.random().toString(36).slice(2); // this page's name, for sw.js to find it by
 async function setUpDashboard(worker) {
   if (!(await worker)) return false;
   navigator.serviceWorker.addEventListener("message", async (event) => {
+    if (event.data?.type === "funnel-who" && (event.data.name ?? PAGE) === PAGE) {
+      const [port] = event.ports;
+      await machine;
+      port.postMessage("here");
+    }
     if (event.data?.type !== "funnel-fetch") return;
     const { path, method, headers, body } = event.data;
     const port = event.ports[0];
@@ -1517,6 +1532,10 @@ async function main() {
 
   machineIs(info.cpus, info.memoryMiB); // the debug window says what a failed start asked for
   proxied = await workerIsAnswered(); // before the machine: its network goes by this
+  if (!proxied) {
+    turnOff(NEEDS_WORKER);
+    examples.turnOff(NEEDS_WORKER);
+  }
   if (!proxied && navigator.serviceWorker?.controller) {
     console.info("The service worker does not answer for the page's workers: the machine asks GitHub itself, and tcga.nf is not offered");
   }
@@ -1736,14 +1755,50 @@ async function main() {
   let dashboard = startDashboard();
   const direct = await dashboardReady ? null : setUpDirectDashboard($("dashboard"), vm, tes.endpoint);
   let opened = false;
-  const openDashboard = (path) => {
-    if (!direct) path ? (dashboard.src = path) : opened ? dashboard.contentWindow?.location.reload() : (dashboard.src = "tasks"); // beside this page, in the worker's scope
+  // Beside this page, in the worker's scope, whatever the frame's address is just then: the
+  // dashboard takes the site's folder off it as it starts (underBase in sw.js)
+  const inFrame = (path) => {
+    const url = new URL("tasks", location.href), base = url.pathname.slice(0, -"tasks".length);
+    let now;
+    try { now = dashboard.contentWindow.location; now = now.pathname + now.search; } catch { now = ""; } // a page of the browser's own
+    const at = path ?? /^\/((tasks|nodes|service-info)\b.*)/.exec(now.startsWith(base) ? now.slice(base.length - 1) : now)?.[1] ?? "tasks";
+    const to = new URL(at, url);
+    to.searchParams.set("demo", PAGE);
+    return to.href;
+  };
+  const wait = $("dashboard-wait"), again = $("dashboard-again");
+  const drawn = () => {
+    try { return Boolean(dashboard.contentDocument?.getElementById("root")?.firstChild); } catch { return false; }
+  };
+  // Says that it is loading until it is drawn, tries again by itself, and then offers to
+  let watching;
+  const watch = (path, tries = 1) => {
+    clearInterval(watching);
+    const since = Date.now();
+    watching = setInterval(() => {
+      const late = Date.now() - since > 10_000;
+      if (!dashboard || drawn()) wait.hidden = true;
+      else if (!late) return void (wait.hidden = Date.now() - since < 300); // most are drawn by then
+      else if (tries < 3) return openDashboard(path, tries + 1);
+      else {
+        wait.hidden = again.hidden = false;
+        wait.firstElementChild.textContent = "The dashboard did not load.";
+      }
+      clearInterval(watching);
+    }, 100);
+  };
+  const openDashboard = (path, tries) => {
+    wait.firstElementChild.textContent = "Loading the dashboard…";
+    again.hidden = true;
+    if (!direct) opened ? dashboard.contentWindow.location.replace(inFrame(path)) : (dashboard.src = inFrame(path));
     else direct(path).catch((err) => {
       console.warn("No dashboard:", err);
       dashboard = startDashboard(false);
     });
     opened = true;
+    watch(path, tries);
   };
+  again.onclick = () => openDashboard();
   let seen = "";
   let reloaded = 0;
   let current = ""; // the tasks and their states
@@ -1760,7 +1815,6 @@ async function main() {
     if (!dashboard || !shown("tes") || $("dashboard-box").hidden) return;
     if (opened && (current === seen || Date.now() - reloaded <= 2000)) return;
     openDashboard();
-    $("dashboard-wait").hidden = true;
     seen = current;
     reloaded = Date.now();
   };
@@ -1771,7 +1825,6 @@ async function main() {
     unlink("tasks");
     if (dashboard) {
       openDashboard(id ? `tasks/${encodeURIComponent(id)}` : "tasks");
-      $("dashboard-wait").hidden = true;
       seen = current;
       reloaded = Date.now();
     }

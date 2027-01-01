@@ -43,7 +43,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === `${BASE}answers`) event.respondWith(new Response("yes", { headers: { "content-type": "text/plain" } }));
   else if (url.pathname.startsWith(`${BASE}crdc/`)) event.respondWith(crdc(url.pathname.slice(`${BASE}crdc`.length)));
   else if (url.pathname.startsWith(`${BASE}github/`)) event.respondWith(github(url.pathname.slice(`${BASE}github`.length)));
-  else if (isFunnel(url)) event.respondWith(forward(request, url));
+  else if (isFunnel(url)) event.respondWith(forward(event, url));
   else if (request.mode === "navigate" || ISOLATE.has(request.destination)) event.respondWith(isolate(request));
   // everything else (the machine's parts, the Alpine image) goes to the site as usual
 });
@@ -133,16 +133,33 @@ async function isolate(request) {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
-// The demo page: a window on this site that is not the dashboard itself.
-async function demoPage() {
-  const windows = await self.clients.matchAll({ type: "window" });
-  return windows.find((c) => !isFunnel(new URL(c.url)));
+// The demo page whose machine a dashboard shows. Several may be open, each with a machine of
+// its own, or with none yet, and a phone puts the tabs behind to sleep. So each page gives
+// its frame's address a name (`demo=`, in main.js), and the page of that name answers once
+// its machine runs. A dashboard in a tab of its own has no name: any page may answer.
+const names = new Map(); // by the dashboard's client, as its address changes
+const nameIn = (url) => new URL(url).searchParams.get("demo");
+async function demoPage({ request, clientId, resultingClientId }) {
+  let name;
+  if (request.mode === "navigate") names.set(resultingClientId, (name = nameIn(request.url)));
+  else name = names.get(clientId) ?? nameIn((await self.clients.get(clientId))?.url ?? self.location.href);
+  const windows = (await self.clients.matchAll({ type: "window" })).filter((c) => !isFunnel(new URL(c.url)));
+  return new Promise((resolve) => {
+    if (!windows.length) resolve(null);
+    for (const page of windows) {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => resolve(page);
+      page.postMessage({ type: "funnel-who", name }, [port2]);
+    }
+  });
 }
 
-async function forward(request, url) {
+async function forward(event, url) {
+  const { request } = event;
+  url.searchParams.delete("demo");
   const path = funnelPath(url.pathname) + url.search;
   if (kept.has(path)) return respond(kept.get(path));
-  const page = await demoPage();
+  const page = await demoPage(event);
   if (!page) return new Response("Open the demo page to see Funnel's dashboard.", { status: 503 });
   const headers = [...request.headers].filter(([name]) => ["accept", "content-type", "authorization"].includes(name));
   const body = ["GET", "HEAD"].includes(request.method) ? null : await request.arrayBuffer();
