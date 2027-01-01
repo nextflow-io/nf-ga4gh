@@ -324,11 +324,10 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #compliance [data-ran="no"] .compliance-head { flex-direction: column; align-items: center; margin: 0; text-align: center; }
 #compliance [data-ran="no"] .compliance-title { font-size: 1.3rem; }
 #compliance [data-ran="no"] .compliance-head .hint { margin-top: .3rem; }
-.compliance-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .6rem 1rem; margin: .9rem 0 .3rem; }
+.compliance-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin: .9rem 0 .3rem; }
 .compliance-title { display: flex; align-items: center; gap: .45rem; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .compliance-title .result { width: 1.5rem; height: 1.5rem; }
-.compliance-head > :first-child { flex: 1 1 15rem; }
-#compliance .compliance-intro { margin-top: .9rem; }
+.compliance-head > .hint { flex: 1 0 100%; }
 #compliance .compliance-about { margin-top: 1.2rem; }
 .compliance-buttons { display: flex; gap: .4rem; }
 .compliance-buttons .primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }

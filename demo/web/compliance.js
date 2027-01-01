@@ -89,8 +89,8 @@ function parse(out) {
   const state = {}; // by the test's name: running, PASS, FAIL or SKIP
   for (const [, name] of log.matchAll(/Initiating Test-\d+ for (\S+)/g)) state[nameOf(name)] = "running";
   for (const [, name, how] of log.matchAll(/Compliance Test-\d+ for (\S+) (successful|failed)/g)) state[nameOf(name)] = how === "failed" ? "FAIL" : "PASS";
-  const [, server, version] = /Provided server: (\S+) version: (\S+)/.exec(log) ?? [];
-  return { running: running.includes("running"), tests, state, server, version, logAt: Number(logAt), reportAt: Number(reportAt), report: report?.trim() };
+  const [, server] = /Provided server: (\S+)/.exec(log) ?? [];
+  return { running: running.includes("running"), tests, state, server, logAt: Number(logAt), reportAt: Number(reportAt), report: report?.trim() };
 }
 
 // The report's tests, with their checks. A test's end is written as its start, so how
@@ -153,18 +153,21 @@ function request({ operation, endpoint, query_parameters = [], request_body, res
   return parts;
 }
 
+// The server they are for, without which a result says little
+const tested = (server) => (server && server.replace(/\/$/, "") !== tes.endpoint ? server : [tes.name, tes.version].filter(Boolean).join(" "));
+
 // `run` starts the tests in the terminal, and `source` is where a test's file is on the
 // web. Returns `asked`, for when something else started them, and `look`, which reads the
 // machine again: `exec` runs a command there.
 export function setUpCompliance(box, run, source) {
   const title = make("b", "compliance-title"), note = make("p", "hint"), bar = make("progress");
   const again = make("button", "primary", icon("player-play"), make("span")), save = make("button", "", icon("download"), "Report");
-  const list = make("div", "compliance-tests"), intro = make("p", "hint compliance-intro");
+  const list = make("div", "compliance-tests");
   title.setAttribute("role", "status");
   bar.setAttribute("aria-label", "Tests finished");
   again.type = save.type = "button";
   save.title = "Download the report (JSON)";
-  box.append(make("div", "compliance-head", make("div", "", title, note), make("div", "compliance-buttons", again, save)), bar, intro, list);
+  box.append(make("div", "compliance-head", title, make("div", "compliance-buttons", again, save), note), bar, list);
 
   let report = null, text = "", at = 0, waiting = false, idle = 0, known = [], read = null, steps = null;
   again.onclick = () => run(COMPLIANCE);
@@ -244,23 +247,22 @@ export function setUpCompliance(box, run, source) {
     }
   };
 
-  const show = ({ said, more = "", tests, busy = false, whole = false, looks = "" }) => {
+  const show = ({ said, more = "", server, tests, busy = false, whole = false, looks = "" }) => {
     box.dataset.ran = tests.length ? "yes" : "no"; // nothing yet: the head sits in the middle
     title.replaceChildren(...(looks ? [mark(looks)] : []), said);
-    note.textContent = more;
+    note.textContent = [tested(server), more].filter(Boolean).join(" · ");
     again.disabled = busy;
-    again.lastChild.textContent = busy ? "Running" : whole || tests.some((t) => t.status) ? "Run again" : "Run the tests";
+    again.lastChild.textContent = busy ? "Running" : whole || tests.some((t) => t.status) ? "Run again" : "Run";
     save.hidden = !whole;
     bar.hidden = !busy;
     bar.max = tests.length || 1;
     bar.value = tests.filter((t) => t.status && t.status !== "running").length;
-    intro.textContent = tests.length ? "Open a test to see what it sends and what it expects back." : "";
     if (tests.length) draw(tests);
   };
   const plain = () => [...rows.values()].map(({ test: { name, about } }) => ({ name, about })); // none of them run yet
   const ready = (tests) => show({
-    said: `Does ${tes.name} follow the TES standard?`, tests,
-    more: `${tests.length ? `Run GA4GH's ${tests.length} tests` : "Run GA4GH's own tests"} on the server in this tab to find out. It takes about ${aboutTime(takesFor(COMPLIANCE))}.`,
+    said: "TES v1.1 compliance tests", tests,
+    more: [tests.length && plural(tests.length, "test"), `about ${aboutTime(takesFor(COMPLIANCE))}`].filter(Boolean).join(" · "),
   });
   ready([]);
 
@@ -284,12 +286,10 @@ export function setUpCompliance(box, run, source) {
       if (now.running) waiting = false;
       else if (waiting && (terminalBusy || idle++ < 3)) return;
       waiting = false;
-      const where = (server) => (server && server.replace(/\/$/, "") !== tes.endpoint ? server : `${tes.name}, the server in this tab`);
-      const version = now.version ? `TES ${now.version}` : "";
       if (now.running) {
         const tests = now.tests.map((t) => ({ ...t, status: now.state[t.name] })), done = tests.filter((t) => t.status && t.status !== "running").length;
         const failed = tests.filter((t) => t.status === "FAIL").length;
-        show({ said: !Object.keys(now.state).length ? "Starting the tests…" : `${done} of ${plural(tests.length, "test")} finished${failed ? `, ${failed} failed` : ""}`, more: [version, where(now.server)].filter(Boolean).join(" · "), tests, busy: true });
+        show({ said: !Object.keys(now.state).length ? "Starting the tests…" : `${done} of ${plural(tests.length, "test")} finished${failed ? `, ${failed} failed` : ""}`, server: now.server, tests, busy: true });
       } else if (now.logAt && !over && now.logAt > at) {
         show({ said: "Stopped before the end", more: "The tests did not all run.", tests: now.tests.map((t) => ({ ...t, status: now.state[t.name] === "running" ? "stopped" : now.state[t.name] })) });
       } else if (report) {
@@ -298,7 +298,7 @@ export function setUpCompliance(box, run, source) {
         const seconds = (Date.parse(phases.at(-1).end_time) - Date.parse(phases[0].start_time)) / 1000;
         show({
           said: all ? `All ${plural(passed, "test")} passed` : `${passed} of ${plural(tests.length - skipped, "test")} passed`, looks: all ? "PASS" : "FAIL", whole: true, tests,
-          more: [summary.failed ? `${summary.passed} of ${count} checks passed` : plural(count, "check"), version, where(report.platform_name), `${seconds}\u00a0s`].filter(Boolean).join(" · "),
+          more: [summary.failed ? `${summary.passed} of ${count} checks passed` : plural(count, "check"), `${seconds}\u00a0s`].join(" · "), server: report.platform_name,
         });
       } else ready(now.tests);
     },
