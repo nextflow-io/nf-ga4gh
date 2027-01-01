@@ -42,6 +42,77 @@ process.executor = 'tes'
 >
 > Declare directory outputs with `type: 'dir'`, for example `path 'results', type: 'dir'`. A TES task has to say before it runs whether each output is a file or a directory, so the plugin sends outputs of the default type (`any`) as files. TES servers that upload outputs to object storage, such as S3, can then fail on outputs that turn out to be directories (see [#11](https://github.com/nextflow-io/nf-ga4gh/issues/11)).
 
+## Examples
+
+These examples need a TES server at `http://localhost:8000`, for example [Funnel](#tes-server) on your own machine.
+
+### Run a pipeline on a TES server
+
+`nextflow.config`:
+
+```groovy
+plugins {
+    id 'nf-ga4gh'
+}
+
+process {
+    executor  = 'tes'
+    container = 'ubuntu:24.04'
+}
+
+tes.endpoint = 'http://localhost:8000'
+```
+
+`main.nf`:
+
+```groovy
+process HELLO {
+    input:
+    val name
+
+    output:
+    path "${name}.txt"
+
+    script:
+    """
+    echo 'Hello, ${name}!' > ${name}.txt
+    """
+}
+
+workflow {
+    HELLO(Channel.of('TES', 'DRS')).view { it.text }
+}
+```
+
+Each greeting is a TES task:
+
+```bash
+nextflow run main.nf
+```
+
+### Read a file from a DRS server
+
+With the same `nextflow.config`, this pipeline counts the lines of an open-access file from the US National Cancer Institute's DRS server:
+
+```groovy
+process COUNT_LINES {
+    input:
+    path maf
+
+    output:
+    stdout
+
+    script:
+    """
+    gzip -dc ${maf} | wc -l
+    """
+}
+
+workflow {
+    COUNT_LINES(file('drs://nci-crdc.datacommons.io/085615ac-a63a-4092-81c6-7763dfc548a0')).view()
+}
+```
+
 ## Configuration
 
 ```groovy
