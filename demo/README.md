@@ -153,7 +153,10 @@ checks it, as CI does.
 
 ## Your own files
 
-The Examples menu offers **Open a folder…** in browsers with the File System Access
+The Examples menu and the Examples tab offer two ways in. One is a live folder, which the
+machine can write to; the other is a read-only copy of the files that were picked.
+
+**Open a folder…** is there in browsers with the File System Access
 API (Chrome, Edge; not Firefox or Safari yet). The visitor picks a folder, and the page
 mounts it in the machine at `~/<its name>`, so a workflow reads and writes their real
 files: `nextflow run ~/data/main.nf --input ~/data/reads.fq`. The bytes go straight from
@@ -164,6 +167,15 @@ handlers run on the page's thread, even though the kernel is in a worker. A file
 guest writes is held in the page until it closes or syncs it, and then written out in
 one go, because the browser's writable files only reach the disk at close. Closing the
 folder from the menu unmounts it.
+
+**Add files…** is there in every browser, on phones too, where it is the only way:
+`nextflow run main.nf --input ~/files/reads.fq`. It is a plain file input, and
+`web/picked.js` serves the `File`s it returns at `~/files`, where a write answers
+"Read-only file system". Files can be added more than once: a name that is taken gets a
+number (`image-2.jpg`), as an iPhone may call every photo the same. On a computer,
+**Copy a folder…** brings in all the files of a folder the same way. Nothing is uploaded
+here either. The files are as they were when they were picked: if one changes on the
+disk, the browser may refuse to read it until it is added again.
 
 ## DRS
 

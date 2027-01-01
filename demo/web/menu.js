@@ -2,7 +2,8 @@
 // worth typing. What is running and waiting is the runner's, in the terminal's corner.
 import { EXAMPLES, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
-import { whereFolderWorks, whyNoFolder } from "./folder.js";
+import { whereFolderWorks } from "./folder.js";
+import { offerFiles } from "./picked.js";
 
 // Dragging `handle` downwards moves `box` with the finger, and far enough lets `go` close it.
 // Only where the panel is a sheet: a window with a pointer has the x, and no grabber
@@ -37,9 +38,9 @@ const make = (tag, className = "", text = "") => Object.assign(document.createEl
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 
 // `run` runs a command, `code` shows an example's code, `folders` opens and closes a
-// folder from the visitor's computer, and `away` names the examples this browser cannot
-// run, which is known only once the machine has started (main.js).
-export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folders, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
+// folder from the visitor's computer, `picked` has the files they add, and `away` names
+// the examples this browser cannot run, which is known only once the machine has started (main.js).
+export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folders, picked, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
   const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes, tab) => {
     menu.hidden = !yes;
@@ -127,45 +128,50 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folde
   const shell = addTab("commands", "Commands");
 
   if (folders) {
-    workflows.append(make("h3", "", "Your computer"));
-    const item = make("div", "menu-item"), pick = make("button", "menu-run"), title = make("b"), about = make("small");
-    pick.type = "button";
-    pick.disabled = !folders.can;
-    let note = null;
-    const words = make("span");
-    words.append(title, about);
-    pick.append(words);
-    pick.onclick = async () => {
-      open(false);
-      try {
-        await (folders.at ? folders.close() : folders.open());
-      } catch (err) {
-        console.error(err);
-      }
+    workflows.append(make("h3", "", "Your files"));
+    const entry = () => {
+      const item = make("div", "menu-item"), pick = make("button", "menu-run"), title = make("b"), about = make("small", "what");
+      const words = make("span");
+      words.append(title, about);
+      pick.type = "button";
+      item.append(pick);
+      workflows.append(item);
+      const draw = (name) => {
+        pick.innerHTML = icon(name);
+        pick.append(words);
+      };
+      return { item, pick, title, about, draw };
     };
-    if (!folders.can) {
-      // the entry is here all the same, so that it is plain what this browser is missing
-      pick.innerHTML = icon("folder");
-      pick.append(words);
-      title.textContent = "Open a folder\u2026";
-      about.textContent = whyNoFolder();
-      pick.title = "Chrome or Edge on a computer, or Chrome on Android, can open a folder";
-      item.append(pick);
-      note = make("p", "menu-note"); // under the entry, not beside it
+    if (folders.can) {
+      const { pick, title, about, draw } = entry();
+      pick.onclick = async () => {
+        open(false);
+        try {
+          await (folders.at ? folders.close() : folders.open());
+        } catch (err) {
+          console.error(err);
+        }
+      };
+      folders.watch(() => {
+        draw(folders.at ? "x" : "folder");
+        title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
+        about.textContent = folders.at ? "The machine stops reading and writing it." : "A live folder: the machine reads and writes your real files. They stay on your computer.";
+        pick.title = folders.at ? `Unmount ${folders.at}` : "Pick a folder for the machine to read and write";
+      });
+    }
+    const files = entry(), side = make("span", "menu-side"), folder = make("button"), clear = make("button");
+    files.draw("file-plus");
+    side.append(folder, clear);
+    files.item.append(side);
+    offerFiles(picked, { ...files, folder, clear }, () => open(false));
+    if (!folders.can) { // so that it is plain what this browser is missing
+      const note = make("p", "menu-note"); // under the entry, not beside it
       note.innerHTML = whereFolderWorks;
-    } else folders.watch(() => {
-      pick.innerHTML = icon(folders.at ? "x" : "folder");
-      pick.append(words);
-      title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
-      about.textContent = folders.at ? "The machine stops reading and writing it." : "Run a workflow on your own files. They stay on your computer.";
-      pick.title = folders.at ? `Unmount ${folders.at}` : "Pick a folder for the machine to read and write";
-      item.append(pick);
-    });
-    workflows.append(item);
-    if (note) workflows.append(note);
+      workflows.append(note);
+    }
   }
   // The first group is what the panel is for, so it needs no heading of its own —
-  // unless the folder block is above it, whose heading its examples would fall under.
+  // unless the visitor's own files are above it, whose heading its examples would fall under.
   let group = folders ? undefined : EXAMPLES[0]?.group;
   for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
     if (name !== group) {

@@ -7,7 +7,8 @@ import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
-import { askForFolder, canOpenFolder, folderFs, placeFor, whereFolderWorks, whyNoFolder } from "./folder.js";
+import { askForFolder, canOpenFolder, folderFs, placeFor, whereFolderWorks } from "./folder.js";
+import { FilesFs, PLACE, askForFiles, filesFs, offerFiles } from "./picked.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
@@ -799,8 +800,8 @@ function setUpExamples() {
     $("examples-list").append(group);
     return fold;
   };
-  // A folder of their own, above the files that come with the demo (folder.js)
-  const yours = section("Your computer", "", groupId("Your computer"));
+  // Their own files, above the ones that come with the demo (folder.js, picked.js)
+  const yours = section("Your files", "");
   const picking = document.createElement("div");
   picking.className = "file-pick";
   yours.append(picking);
@@ -869,41 +870,56 @@ function setUpExamples() {
     get unsaved() { return unsaved.size > 0; },
     save,
     put,
-    // the folder entry, once main.js has the machine to mount one in
-    folders(folders) {
-      const pick = Object.assign(document.createElement("button"), { type: "button", className: "file-open" });
-      const words = document.createElement("span"), title = document.createElement("b"), about = document.createElement("small");
-      words.append(title, about);
+    // the entries for their own files, once main.js has the machine to mount them in
+    folders(folders, picked) {
       const mark = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
-      pick.onclick = async () => {
-        try {
-          await (folders.at ? folders.close() : folders.open());
-        } catch (err) {
-          console.error(err);
-        }
+      const entry = () => {
+        const pick = Object.assign(document.createElement("button"), { type: "button", className: "file-open" });
+        const words = document.createElement("span"), title = document.createElement("b"), about = document.createElement("small");
+        words.append(title, about);
+        const draw = (name) => {
+          pick.innerHTML = mark(name);
+          pick.append(words);
+        };
+        return { pick, title, about, draw };
       };
-      const where = yours.querySelector(".drs-where");
-      if (!folders.can) { // the entry is here all the same, so what this browser lacks is plain
-        pick.disabled = true;
-        pick.innerHTML = mark("folder");
-        pick.append(words);
-        title.textContent = "Open a folder\u2026";
-        about.textContent = whyNoFolder();
+      if (folders.can) {
+        const { pick, title, about, draw } = entry();
+        pick.onclick = async () => {
+          try {
+            await (folders.at ? folders.close() : folders.open());
+          } catch (err) {
+            console.error(err);
+          }
+        };
+        folders.watch(() => {
+          draw(folders.at ? "x" : "folder");
+          title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
+          about.textContent = folders.at
+            ? "The machine stops reading and writing it."
+            : "A live folder: the machine reads and writes your real files. They stay on your computer.";
+        });
         picking.append(pick);
+      }
+      const files = entry(), row = document.createElement("div");
+      const folder = document.createElement("button"), clear = document.createElement("button");
+      row.className = "file-row";
+      files.draw("file-plus");
+      row.append(files.pick, folder, clear);
+      picking.append(row);
+      offerFiles(picked, { ...files, folder, clear });
+      if (!folders.can) { // so what this browser lacks is plain
         const note = document.createElement("p");
         note.className = "hint file-note";
         note.innerHTML = whereFolderWorks;
         picking.append(note);
-      } else folders.watch(() => {
-        pick.innerHTML = mark(folders.at ? "x" : "folder");
-        pick.append(words);
-        title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
-        about.textContent = folders.at
-          ? "The machine stops reading and writing it."
-          : "Run a workflow on your own files. They stay on your computer.";
-        where.textContent = folders.at ? `${folders.at.replace(HOME, "~")}/` : "";
-        picking.append(pick);
-      });
+      }
+      const where = yours.querySelector(".drs-where");
+      const places = () => {
+        where.textContent = [folders.at?.replace(HOME, "~"), picked.fs.count && `~/${picked.name}`].filter(Boolean).map((at) => `${at}/`).join(", ");
+      };
+      folders.watch(places);
+      picked.watch(places);
     },
     connect(exec) {
       connect(exec);
@@ -1203,11 +1219,60 @@ async function main() {
       await mount?.unmount().catch(console.warn);
     },
   };
+  // The files they pick, for the browsers that cannot open a folder, and beside it in the
+  // others (picked.js). Mounted once, when there are some: what is added or removed later
+  // shows in the same place.
+  const picked = {
+    fs: new FilesFs(),
+    name: PLACE, // in the home folder
+    mounted: null, // a promise of it, once it is asked for
+    waiting: false, // for the machine to start
+    watchers: new Set(),
+    watch(fn) {
+      picked.watchers.add(fn);
+      fn();
+    },
+    tell: () => picked.watchers.forEach((fn) => fn()),
+    async add(folder = false) {
+      const files = await askForFiles(folder);
+      if (!files.length) return;
+      picked.fs.add(files);
+      picked.tell();
+      await picked.show();
+    },
+    async show() {
+      picked.waiting = !folders.ready();
+      if (picked.waiting) return toast("Your files will be in the machine once it has started.");
+      try {
+        await (picked.mounted ??= picked.mount());
+      } catch (err) {
+        console.error(err);
+        picked.mounted = null;
+        return toast("The machine could not take the files. Try to add them again.");
+      }
+      picked.tell();
+      run(`ls -l ~/${picked.name}`);
+    },
+    async mount() {
+      // a workflow may have made a ~/files of its own, which a mount would hide
+      const { stdout, stderr, exitCode } = await machine("sh", ["-c",
+        'cd "$1" && at=$2 n=2; while [ -e "$at" ]; do at=$2-$n n=$((n + 1)); done; mkdir "$at" && echo "$at"', "sh", HOME, PLACE]);
+      if (exitCode) throw new Error(stderr);
+      const name = stdout.trim();
+      await host.mount(`${HOME}/${name}`, filesFs(picked.fs), { readOnly: true });
+      picked.name = name;
+    },
+    clear() {
+      picked.fs.clear();
+      picked.waiting = false;
+      picked.tell();
+    },
+  };
   // The runner's circle sits in the terminal's corner, with what runs, waits and has run
-  examples.folders(folders); // the Examples tab's own entry for a folder of theirs
+  examples.folders(folders, picked); // the Examples tab's own entries for files of theirs
   queue = setUpQueue({ box: document.querySelector(".term-box"), run });
   setUpMenu($("menu"), $("menu-open"), {
-    run, code: examples.show, codeGroup: examples.showGroup, folders, say: (words) => toast(words, 2),
+    run, code: examples.show, codeGroup: examples.showGroup, folders, picked, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
     why: (file) => ({ words: WHY[file], sources: SOURCES }),
     commands: () => {
@@ -1627,6 +1692,7 @@ async function main() {
   await examples.connect(vm.exec.bind(vm));
   runCommand = type;
   if (pending) type(pending);
+  if (picked.waiting) picked.show();
   $("stop").onclick = () => {
     pty?.write("\x03"); // Ctrl-C
     focusTerminal();
