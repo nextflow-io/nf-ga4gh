@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { build } from "esbuild";
 import { withGuide } from "./guide.mjs";
+import { plugins } from "./plugins.mjs";
 import { commit } from "./versions.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -32,6 +33,7 @@ async function main() {
   // of them from an older machine can't mix them with this one's.
   const hash = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 10);
   Object.assign(info, await clients());
+  info.plugins = await plugins(site, info.nfGa4gh, join(out, "plugins"));
   info.commit = commit() ?? info.commit; // the page's, which can be newer than the machine
   info.disk = await writeDisk(site, out, hash);
   Object.assign(info, await writeSnapshot(site, join(out, "demo.snap.zst"), "demo.snap", hash));
@@ -257,7 +259,7 @@ async function writeIcons(site) {
   const tabler = join(mods, "@tabler/icons");
   const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
     "external-link", "download", "player-play", "player-stop", "list-details", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "arrows-minimize", "sitemap",
-    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "bulb", "apps", "copy", "check", "folder", "share", "brand-python", "settings", "bug", "menu-2", "server", "cpu", "terminal-2", "playlist", "grip-vertical", "brand-github", "list-check"];
+    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "bulb", "apps", "copy", "check", "folder", "share", "brand-python", "settings", "bug", "menu-2", "server", "cpu", "terminal-2", "playlist", "grip-vertical", "brand-github", "list-check", "arrow-right"];
   const inner = async (name) => (await readFile(join(tabler, "icons/outline", `${name}.svg`), "utf8"))
     .replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, "").replace(/<\/svg>\s*$/, "").trim();
   // on each symbol: an icon drawn through <use> doesn't inherit from the sprite's root

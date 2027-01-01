@@ -9,7 +9,8 @@ const github = (repo, tag) => `https://github.com/${repo}${tag ? `/releases/tag/
 export function projects(info) {
   const all = {
     nextflow: { name: "Nextflow", does: "Runs the workflows", version: info.nextflow, home: "https://www.nextflow.io", repo: "nextflow-io/nextflow" },
-    "nf-ga4gh": { name: "nf-ga4gh", does: "Connects Nextflow to TES and DRS", version: info.nfGa4gh, repo: "nextflow-io/nf-ga4gh", release: info.commit?.url.replace("/commit/", "/tree/") },
+    "nf-ga4gh": { name: "nf-ga4gh", does: "Connects Nextflow to TES and DRS", version: info.nfGa4gh, repo: "nextflow-io/nf-ga4gh",
+      release: info.plugin ? github("nextflow-io/nf-ga4gh", info.plugin) : info.commit?.url.replace("/commit/", "/tree/") }, // a release that was picked (plugin.js), or this page's own
     tes: tes.name === "Funnel"
       ? { name: "Funnel", does: "The TES server and its dashboard", version: tes.version ?? info.funnel, home: "https://calypr.org/tools/funnel/", repo: "calypr/funnel" }
       : { name: tes.name, does: "The TES server", version: tes.version, release: tes.link },

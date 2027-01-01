@@ -133,23 +133,30 @@ function checks(step) {
   return list;
 }
 
+// The statuses that the tests expect. The TES standard has 200 alone, for each endpoint.
+const STATUSES = { 200: "OK", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 500: "Internal Server Error" };
+
 // What a step sends, and what has to come back
 function request({ operation, endpoint, query_parameters = [], request_body, response = {}, polling, env_vars, filter = [] }) {
   const query = query_parameters.flatMap((p) => Object.entries(p)).flatMap(([k, v]) => [v].flat().map((one) => `${k}=${one}`)).join("&");
-  const line = make("p", "request", make("b", "", operation), " ", make("code", "", `/v1${endpoint}${query ? `?${query}` : ""}`));
+  const line = make("p", "request", make("b", "", operation), " ", make("code", "", `/v1${endpoint}${query ? `?${query}` : ""}`), " ");
+  const code = Object.keys(response)[0] ?? "200", status = make("b", "status", [code, STATUSES[code]].filter(Boolean).join(" "));
+  status.dataset.kind = code[0];
+  line.append(make("span", "wants", icon("arrow-right"), " expects ", status));
   const parts = [line];
   if (request_body) {
     const pre = make("pre");
     pre.innerHTML = highlight(request_body.trim(), "body.json");
     parts.push(pre);
   }
-  const wants = [`status ${Object.keys(response)[0] ?? 200}`];
+  const wants = [];
   for (const { path, size, value } of filter) {
     const what = path.replace("$response.", "");
     if (value !== undefined) wants.push(`${what} ${/^\s*\{/.test(value) ? "with the same values" : `of ${value}`}`);
     if (size !== undefined && value === undefined) wants.push(`${size} in ${what}`);
   }
-  parts.push(make("p", "expects", `Expects ${wants.join(", ")}${polling ? `. Asks every ${polling.interval} s until the task ${env_vars?.check_cancel ? "is cancelled" : "has finished"}` : ""}`));
+  const also = [wants.length && `Expects ${wants.join(", ")}`, polling && `Asks every ${polling.interval} s until the task ${env_vars?.check_cancel ? "is cancelled" : "has finished"}`].filter(Boolean);
+  if (also.length) parts.push(make("p", "expects", also.join(". ")));
   return parts;
 }
 
@@ -192,7 +199,7 @@ export function setUpCompliance(box, run, source) {
       parts.push(make("h3", "", count > 1 ? `${i + 1}. ${about}` : about), ...(sends[i] ? request(sends[i]) : []), ...(ran[i] ? [checks(ran[i])] : []));
     }
     if (!steps) parts.push(make("p", "hint", read ? "Reading the test…" : "The requests can't be read now. Close this and open it to try again."));
-    const link = Object.assign(make("a", "", "This test on GitHub"), { href: source(test.name), target: "_blank", rel: "noopener" });
+    const link = Object.assign(make("a", "", icon("brand-github"), "GitHub source"), { href: source(test.name), target: "_blank", rel: "noopener" });
     row.body.replaceChildren(...parts, make("p", "source", link));
   };
   let exec = null;
