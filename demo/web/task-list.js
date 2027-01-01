@@ -1,13 +1,13 @@
-// The tasks of any TES server, from GET /v1/tasks alone: newest first, and each
-// one opens to show what it ran and printed (its FULL view).
+// The tasks of a TES server that has no dashboard, from GET /v1/tasks alone: newest first,
+// and each one opens to show what it ran and printed (its FULL view).
 import { tes } from "./tes.js";
 import { EXAMPLES } from "./examples.js";
 import { pills } from "./example-files.js";
 
 const WAITING = /^(QUEUED|INITIALIZING|RUNNING|PAUSED|CANCELING|UNKNOWN)$/;
 export const busy = (task) => !task.state || WAITING.test(task.state);
-const word = (state = "UNKNOWN") => state.toLowerCase().replaceAll("_", " ");
-const looks = (state) => (/^COMPLETE$/.test(state) ? "done" : /ERROR|CANCEL|PREEMPT/.test(state) ? "failed" : "busy");
+export const word = (state = "UNKNOWN") => state.toLowerCase().replaceAll("_", " ");
+export const looks = (state) => (/^COMPLETE$/.test(state) ? "done" : /ERROR|CANCEL|PREEMPT/.test(state) ? "failed" : "busy");
 
 const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 function took(task) {
@@ -54,9 +54,10 @@ export function setUpTasks(box, get, run) {
   const rows = new Map(); // by the task's ID
   const list = make("div", "task-list");
   // nothing has run yet: the same block the diagram shows, with the same workflows
-  const pick = make("div", "pick"), says = make("p"), row = make("div");
+  const pick = make("div", "pick middle"), says = make("p"), row = make("div");
   row.setAttribute("role", "group");
   row.setAttribute("aria-label", "Workflows to run");
+  says.innerHTML = NONE;
   pick.append(says, row);
   pills(row, EXAMPLES.filter((e) => e.run.command.startsWith("nextflow run ")), ({ run: { command } }) => run(command));
   box.replaceChildren(pick, list);
@@ -68,10 +69,8 @@ export function setUpTasks(box, get, run) {
       if (!row.read) row.body.textContent = `${tes.name} did not answer. Close this and open it to ask again.`;
     }
   };
-  return (tasks) => {
-    const some = tasks.length > 0;
-    pick.classList.toggle("middle", !some);
-    says.innerHTML = some ? "Run another:" : NONE;
+  const show = (tasks) => {
+    pick.hidden = tasks.length > 0;
     const now = new Set(tasks.map((t) => t.id));
     for (const [id, row] of rows) if (!now.has(id)) { row.el.remove(); rows.delete(id); }
     // by when they were made, where the server says so, else as it lists them
@@ -97,4 +96,11 @@ export function setUpTasks(box, get, run) {
       if (list.children[i] !== row.el) list.insertBefore(row.el, list.children[i] ?? null);
     });
   };
+  show.open = (id) => {
+    const el = rows.get(id)?.el;
+    if (!el) return;
+    el.open = true;
+    el.scrollIntoView({ block: "nearest" });
+  };
+  return show;
 }

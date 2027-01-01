@@ -2,7 +2,11 @@
 // Its ring fills as the running command gets through its usual time, and opening it
 // shows that command, the ones waiting their turn (the machine runs one at a time, so
 // a command picked or typed while another runs waits instead of being forgotten) and
-// the ones already run, to send again with a click.
+// the ones already run. Under each are the TES tasks it has sent, with their states: one
+// opens in the server's dashboard. A button beside a command runs it again.
+import { tes } from "./tes.js";
+import { looks, word } from "./task-list.js";
+
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 const button = (name, title) => Object.assign(document.createElement("button"), {
   className: "icon-button", type: "button", title, ariaLabel: title, innerHTML: icon(name),
@@ -11,14 +15,17 @@ const make = (tag, className = "", text = "") => Object.assign(document.createEl
 const SPIN = [..."\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f"];
 const ROUND = 2 * Math.PI * 17; // the ring's circumference, for r="17"
 const MOST_DONE = 12; // commands kept in the history
+const MOST_TASKS = 6; // of one command: the dashboard has the rest
 const spent = (ms) => (ms < 60_000 ? `${Math.floor(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}s`);
 
-// `box` is where the circle goes (the terminal's box), `run` sends a command again.
-export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
+// `box` is where the circle goes (the terminal's box), `run` sends a command again, and
+// `show` opens the task with an ID, or with none, the page of them all.
+export function setUpQueue({ box, run = () => {}, show = () => {} }) {
   const waiting = [];
   const done = []; // most recent first
   const watchers = [];
-  let at = null; // the running command: { line, from, takes, ms, over }
+  let at = null; // the running command: { line, from, takes, ms, over, tasks: their IDs }
+  const tasks = new Map(); // by ID, as the server last had them
 
   const widget = make("div", "runner");
   const ring = Object.assign(make("button", "runner-ring"), { type: "button" });
@@ -41,11 +48,12 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   const bar = make("div", "runner-bar");
   bar.append(make("i"));
   const nowTime = make("p", "hint");
-  now.append(make("h3", "", "Running"), nowLine, bar, nowTime);
+  const nowTasks = make("ul", "runner-tasks");
+  now.append(make("h3", "", "Running"), nowLine, bar, nowTime, nowTasks);
   const nothing = make("p", "hint");
   const NOTHING = {
     fresh: "<b>No tasks run yet.</b> Pick an example or type a command, and see the task progress here\u2026",
-    again: "<b>Nothing is running.</b> Pick an example, type a command, or run one below again.",
+    again: "<b>Nothing is running.</b> Pick an example or type a command. Press a task below to open it.",
   };
   let said; // which of the two it says now
   const nextHead = make("h3", "", "Waiting");
@@ -115,19 +123,49 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
     clear.hidden = waiting.length === 0;
   }
 
+  function drawTasks(list, ids) {
+    const open2 = (id) => () => {
+      open(false);
+      show(id);
+    };
+    const rows = ids.slice(0, MOST_TASKS).map((id) => {
+      const { name, state } = tasks.get(id), li = make("li"), one = make("button");
+      Object.assign(one, { type: "button", title: `Open ${name || "the task"} in ${tes.name}: ${id}`, onclick: open2(id) });
+      const pill = make("span", "task-state", word(state));
+      pill.dataset.looks = looks(state);
+      one.append(make("b", "", name || "task"), make("code", "", id.slice(0, 8)), pill);
+      li.append(one);
+      return li;
+    });
+    if (ids.length > MOST_TASKS) {
+      const li = make("li"), all = Object.assign(make("button", "", `All ${ids.length} tasks in ${tes.name}`), { type: "button", onclick: open2() });
+      li.append(all);
+      rows.push(li);
+    }
+    list.replaceChildren(...rows);
+    list.hidden = !rows.length;
+  }
+
   function drawDone() {
     doneHead.hidden = done.length === 0;
     past.hidden = done.length === 0;
-    past.replaceChildren(...done.map(({ line, secs }) => {
-      const row = document.createElement("li");
-      const again = Object.assign(make("button", "runner-again"), { type: "button", title: `Run “${line}” again` });
+    past.replaceChildren(...done.map(({ line, secs, tasks: ids }) => {
+      const row = document.createElement("li"), head = make("div", "runner-line"), sent = make("ul", "runner-tasks");
+      const what = make(ids.length ? "button" : "div", "runner-sent");
       const took = secs === undefined ? "" : secs < 1 ? "under a second" : spent(secs * 1000);
-      again.append(make("span", "command", line), make("small", "", took));
+      what.append(make("span", "command", line), make("small", "", took));
+      if (ids.length) Object.assign(what, { type: "button", title: `Open ${ids.length === 1 ? "its task" : "its tasks"} in ${tes.name}`, onclick: () => {
+        open(false);
+        show(ids.length === 1 ? ids[0] : undefined);
+      } });
+      const again = button("refresh", `Run “${line}” again`);
       again.onclick = () => {
         open(false);
         run(line);
       };
-      row.append(again);
+      head.append(what, again);
+      drawTasks(sent, ids);
+      row.append(head, sent);
       return row;
     }));
   }
@@ -194,7 +232,10 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
   const open = (on) => {
     panel.hidden = !on;
     ring.setAttribute("aria-expanded", String(Boolean(on)));
-    if (on) drawDone();
+    if (on) {
+      drawDone();
+      drawTasks(nowTasks, at?.tasks ?? []);
+    }
   };
   ring.onclick = () => open(panel.hidden);
   clear.onclick = () => {
@@ -236,7 +277,8 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
     get size() { return waiting.length; },
     // A command is running, for `takes` seconds if its usual time is known
     started(line, takes) {
-      at = { line, takes, ms: 0, over: false };
+      at = { line, takes, ms: 0, over: false, tasks: [] };
+      drawTasks(nowTasks, []);
       frame = 0;
       tell();
       drawNow();
@@ -250,18 +292,34 @@ export function setUpQueue({ box, run = () => {}, about = () => undefined }) {
       tell();
       if (!panel.hidden) drawNow();
     },
-    // It is over: into the history, most recent first, and the same line only once
+    // It is over: into the history, most recent first. A line that sent no tasks is there
+    // once; one that did is there for each time, as its tasks are others.
     ended(line, secs) {
+      const sent = at?.tasks ?? [];
       at = null;
       if (line) {
-        const i = done.findIndex((d) => d.line === line);
+        const i = done.findIndex((d) => d.line === line && !d.tasks.length);
         if (i >= 0) done.splice(i, 1);
-        done.unshift({ line, secs, about: about(line) });
+        done.unshift({ line, secs, tasks: sent });
         done.splice(MOST_DONE);
       }
       tell();
       drawNow();
       if (!panel.hidden) drawDone();
+    },
+    // What the server has now. A task that it didn't have before is of the command that is
+    // running, or else of the last one.
+    tasks(list) {
+      let changed = false;
+      for (const task of [...list].sort((a, b) => Date.parse(a.creation_time ?? "") - Date.parse(b.creation_time ?? "") || 0)) {
+        const before = tasks.get(task.id);
+        if (!before) (at ?? done[0])?.tasks.push(task.id);
+        changed ||= before?.state !== task.state;
+        tasks.set(task.id, { name: task.name, state: task.state });
+      }
+      if (!changed || panel.hidden) return;
+      drawDone();
+      drawTasks(nowTasks, at?.tasks ?? []);
     },
     open,
     // told how many are waiting, now and whenever that changes

@@ -179,6 +179,10 @@ export const TEXTS = {
   "becomes a file for the task": (r, max, text) => (r.usesDrs ? (r.direct ? "is read by Nextflow itself" : text) : ""),
   "drs://localhost:5000/": (r) => (r.usesDrs ? `drs://${cut(r.host, 26)}/` : "no drs:// inputs in this run"),
   "  data/input.txt": (r) => (r.usesDrs ? `  ${cut(r.object, 28)}` : ""),
+  // what the arrows that aren't there would be for, on a phone
+  "GET /objects/…": (r, max, text) => (r.usesDrs ? text : ""),
+  "the file": (r, max, text) => (r.usesDrs ? text : ""),
+  "publish the result": (r, max, text) => (r.usesDrs ? text : ""),
   "data/input.txt": (r) => cut(r.object, 24),
   "results/": (r) => (r.published ? `${cut(r.published.replace(/\/?[^/]*$/, ""), 22)}/` : ""),
   "  output.txt": (r) => (r.published ? `  ${cut(base(r.published), 22)}` : ""),
@@ -271,8 +275,11 @@ export function setUpLive(box, type, shown, news) {
       const sent = index((e) => e.step === 3 && e.task === t.id), got = index((e) => e.step === 2 && t.inputs.some((f) => f.from === e.object));
       return got < 0 ? sent : Math.min(sent, got);
     },
-    unused: (item) => Boolean(run) && !usesDrs() && (UNUSED.has(item.in) || [1, 2, 7].includes(item.step)),
+    // how much shows of what has no part in the run: its arrows not at all, its boxes a little
+    unused: (item) => (!run ? undefined : [1, 2].includes(item.step) && !asks() || item.step === 7 && !usesDrs() ? 0 : !usesDrs() && UNUSED.has(item.in) ? 0.2 : undefined),
     label(svg, at, narrow) {
+      const num = /class="num"[^>]*>(\d)</.exec(svg);
+      if (num) return svg.replace(/(class="num"[^>]*>)\d/, `$1${numbered(Number(num[1]))}`);
       const r = about(at), files = narrow && /class="code mono"/.test(svg) ? 16 : 24;
       return svg.replace(/(<text[^>]*>)([^<]*)/g, (all, tag, text) => {
         const says = TEXTS[unescape(text)];
@@ -287,6 +294,9 @@ export function setUpLive(box, type, shown, news) {
     return new File([blob], `${base(run.script || "workflow").replace(/\.nf$/, "").replace(/[^\w.-]+/g, "-") || "workflow"}.${type}`, { type: blob.type });
   });
   const usesDrs = () => events.some((e) => e.object);
+  // Without a DRS object to ask for, a run begins with what is the guide's step 3
+  const asks = () => events.some((e) => e.step === 1);
+  const numbered = (step) => (asks() ? step : Math.max(1, step - 2));
   const taskOf = (id) => run?.tasks.find((t) => t.id === id);
 
   // The task that a leg is about: for a file that is fetched, the one that reads it
@@ -317,7 +327,7 @@ export function setUpLive(box, type, shown, news) {
     story.legs = events.filter((e) => e.step).map((event) => {
       const task = event.task && taskOf(event.task);
       const leg = LEGS[event.step](event, task && { ...task, name: cut(short(task.name), 26) });
-      return { ...leg, label: cut(leg.label, 20), step: event.step, event };
+      return { ...leg, label: cut(leg.label, 20), step: event.step, number: numbered(event.step), event };
     });
     // the same step, for one task after another, is one chapter
     story.chapters = [];
@@ -327,6 +337,7 @@ export function setUpLive(box, type, shown, news) {
       else story.chapters.push([CHAPTER[leg.step], i, 1]);
     });
     story.over = Boolean(run.end);
+    $(".chapters").classList.toggle("tight", story.chapters.length > 5);
     $(".chapters").classList.toggle("many", story.chapters.length > 10);
     $(".chapters").classList.toggle("crowded", story.chapters.length > 12);
     $(".chapters").classList.toggle("most", story.chapters.length > 18);
@@ -355,7 +366,7 @@ export function setUpLive(box, type, shown, news) {
     list.replaceChildren(...events.map((e) => {
       const li = document.createElement("li");
       li.dataset.id = e.id;
-      li.innerHTML = `<time>${Math.max(0, (e.at - run.start) / 1000).toFixed(1)} s</time>${e.step ? `<b aria-hidden="true">${e.step}</b>` : "<span></span>"}`;
+      li.innerHTML = `<time>${Math.max(0, (e.at - run.start) / 1000).toFixed(1)} s</time>${e.step ? `<b aria-hidden="true">${numbered(e.step)}</b>` : "<span></span>"}`;
       const text = document.createElement(e.step ? "button" : "span");
       text.textContent = e.text;
       if (e.failed) text.className = "failed";

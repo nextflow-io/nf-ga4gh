@@ -27,6 +27,7 @@ export const ANY_RUN = {
   made: (item) => LEGS.findIndex((leg) => leg.step === item.made), // the leg that makes it
 };
 
+const number = (leg) => leg.number ?? leg.step; // a run that leaves steps out counts its own
 const plain = (leg) => leg.say.replace(/<.*?>/g, "");
 const icon = (id, attrs = 'class="icon"') => `<svg ${attrs} aria-hidden="true"><use href="icons.svg#${id}"/></svg>`;
 export const part = (q, from, to) => Math.min(1, Math.max(0, (q - from) / (to - from)));
@@ -142,7 +143,7 @@ export function startTour(box, player, drawing, story) {
       p.ink.classList.toggle("new", Boolean(p.item.made) && story.made(p.item, at) === at);
       p.ink.classList.toggle("on", step ? step === leg.step : kind === "rect" && leg.between.includes(p.item.in));
       p.el.style.opacity = p.now.at(-1) * p.light;
-      p.lightTo = story.unused?.(p.item) ? 0.2 : lit(p.item, leg) ? 1 : step || kind === "wire" ? 0.28 : 0.4;
+      p.lightTo = story.unused?.(p.item) ?? (lit(p.item, leg) ? 1 : step || kind === "wire" ? 0.28 : 0.4);
       if (kind !== "wire") continue;
       // the arrowhead lights up too, at the other end for an answer
       const on = step === leg.step, head = drawing.ref(on ? `arrow-${leg.color}` : "arrow");
@@ -154,9 +155,9 @@ export function startTour(box, player, drawing, story) {
       if (at >= from && at < from + Number(b.dataset.legs)) b.setAttribute("aria-current", "step");
       else b.removeAttribute("aria-current");
     }
-    bar.setAttribute("aria-valuetext", `Step ${leg.step}: ${plain(leg)}`);
+    bar.setAttribute("aria-valuetext", `Step ${number(leg)}: ${plain(leg)}`);
     message = drawMessage(leg);
-    callout.innerHTML = `<i>${leg.step}</i> ${leg.say}`;
+    callout.innerHTML = `<i>${number(leg)}</i> ${leg.say}`;
     place(leg);
   }
 
@@ -167,7 +168,7 @@ export function startTour(box, player, drawing, story) {
     drawing.layer.replaceChildren();
     for (const p of drawing.parts) {
       p.ink.classList.remove("on", "new");
-      p.lightTo = story.unused?.(p.item) ? 0.2 : 1;
+      p.lightTo = story.unused?.(p.item) ?? 1;
       p.el.style.opacity = p.now.at(-1) * p.light;
       if (p.item.kind !== "wire") continue;
       p.el.setAttribute("marker-end", drawing.ref("arrow"));
@@ -283,14 +284,14 @@ export function startTour(box, player, drawing, story) {
     [at, q, stale, ended] = [i, 0, true, false];
     setPlaying(true);
     held = picked = true;
-    announce.textContent = `Step ${story.legs[i].step}. ${plain(story.legs[i])}`;
+    announce.textContent = `Step ${number(story.legs[i])}. ${plain(story.legs[i])}`;
   }
 
   const flex = (n) => `style="flex: ${n}"`;
   function drawTimeline() {
     const { legs } = story;
     track.innerHTML = story.chapters.map(([, i, n]) => `<span data-color="${legs[i].color}" ${flex(n)}><i></i></span>`).join("") || `<span ${flex(1)}></span>`;
-    chapters.innerHTML = story.chapters.map(([title, i, n]) => `<button type="button" tabindex="-1" data-leg="${i}" data-legs="${n}" data-color="${legs[i].color}" ${flex(n)} aria-label="Step ${legs[i].step}: ${title}"><b>${legs[i].step}</b><span>${title}</span></button>`).join("");
+    chapters.innerHTML = story.chapters.map(([title, i, n]) => `<button type="button" tabindex="-1" data-leg="${i}" data-legs="${n}" data-color="${legs[i].color}" ${flex(n)} aria-label="Step ${number(legs[i])}: ${title}"><b>${number(legs[i])}</b><span>${title}</span></button>`).join("");
     bar.setAttribute("aria-valuemax", legs.length);
   }
   drawTimeline();

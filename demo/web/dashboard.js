@@ -19,11 +19,11 @@ export function setUpDirectDashboard(frame, vm, endpoint) {
     return { scripts, styles };
   };
 
-  // Opens it, or opens it again where it was: it doesn't refresh itself
-  return async () => {
+  // Opens it at a path, or opens it again where it was: it doesn't refresh itself
+  return async (path) => {
     const { scripts, styles } = await (parts ??= load());
     const { pathname, search } = frame.contentWindow.location;
-    const at = /^\/(tasks|nodes|service-info)\b/.test(pathname) ? pathname + search : "/tasks";
+    const at = path ? `/${path}` : /^\/(tasks|nodes|service-info)\b/.test(pathname) ? pathname + search : "/tasks";
     // an empty page first, which ends the one before with all that it was doing
     await new Promise((resolve) => {
       frame.addEventListener("load", resolve, { once: true });

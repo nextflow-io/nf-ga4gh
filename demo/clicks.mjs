@@ -94,8 +94,8 @@ const walk = async (size, options, tabs, folders = true) => {
     const look = () => {
       const pill = document.querySelector("#toast:not([hidden])");
       if (pill && !pill.getAnimations().some((a) => a.animationName === "rise")) {
-        const { top, height } = pill.getBoundingClientRect();
-        window.said?.add(`${Math.round(top)} px from the top, ${Math.round(height)} high`);
+        const { top, width, height } = pill.getBoundingClientRect();
+        window.said?.add(`${Math.round(top)} px from the top, ${Math.round(height)} high, ${Math.round(width)} wide`);
       }
       if (window.said) requestAnimationFrame(look);
     };
@@ -108,7 +108,7 @@ const walk = async (size, options, tabs, folders = true) => {
     ok(said === `nf-ga4gh ${version}` && got === version, `${size}: the menu changes nf-ga4gh to ${version}`, `the page says ${said}, and Nextflow has ${got}`);
   }
   const places = await page.evaluate(() => { const { said } = window; window.said = null; return [...said]; });
-  ok(places.length === 1 && places[0].startsWith(`${stood[0]} px`), `${size}: what it says stands where the pill stood at the start, on one line`, places.join("; "));
+  ok(places.length === 1 && places[0].startsWith(`${stood[0]} px`), `${size}: what it says stands where the pill stood at the start, on one line and in one width`, places.join("; "));
 
   const press = async (where, what) => {
     const before = errors.length;
@@ -153,6 +153,7 @@ const walk = async (size, options, tabs, folders = true) => {
   await press("#debug-open", "the debug symbol");
   const link = await page.locator("#report-ask").getAttribute("href").catch(() => "");
   ok(/^https:\/\/github\.com\/.*issues\/new/.test(link ?? ""), `${size}: Report a problem opens an issue`, link?.slice(0, 48));
+  ok(await page.evaluate(() => getComputedStyle(document.querySelector("#runs")).opacity) === "1", `${size}: the versions stay while it is open`);
   await press("#stats-copy", "Copy report");
   await press("#stats .dialog-close button", "the window's close button");
   await press(".runner-ring", "the queue's button");
@@ -161,6 +162,18 @@ const walk = async (size, options, tabs, folders = true) => {
   await press("#run-hello", "Run hello.nf");
   await page.waitForFunction(() => /2 of 2/.test(document.querySelector("#terminal").innerText), null, { timeout: 180000 })
     .then(() => ok(true, `${size}: hello.nf runs through`, "2 of 2"), () => ok(false, `${size}: hello.nf runs through`, "it never finished"));
+
+  // The queue has the run's tasks, and one of them opens in the dashboard, with nothing run again
+  await press(".runner-ring", "the queue's button, after a run");
+  const sent = page.locator(".runner-done .runner-tasks button");
+  await sent.filter({ hasText: "complete" }).nth(1).waitFor({ timeout: 10000 }).catch(() => {});
+  ok(await sent.count() === 2, `${size}: the queue has the tasks of hello.nf`, (await sent.allInnerTexts()).join("; ").replace(/\n/g, " "));
+  const id = (await sent.first().getAttribute("title").catch(() => ""))?.split(": ").pop();
+  await press(".runner-done .runner-tasks button", "a task in the queue");
+  await page.frameLocator("#dashboard").getByText(id).first().waitFor({ timeout: 15000 })
+    .then(() => ok(true, `${size}: it opens in the dashboard`, id), () => ok(false, `${size}: it opens in the dashboard`, id));
+  ok(await page.evaluate(() => !document.documentElement.hasAttribute("data-busy")), `${size}: and nothing runs again`);
+  if (size !== "desk") await press("#views button >> nth=0", "back to the terminal");
   await press("#list-tasks", "List tasks");
 
   await press("#menu-open", "Examples");
@@ -225,6 +238,12 @@ const walk = async (size, options, tabs, folders = true) => {
     .then(async () => ok(/"INVALID"/.test(await test.innerText()) && /expects\s+400 Bad Request/.test(await test.innerText()), `${size}: a compliance test says what it sends`),
       (err) => ok(false, `${size}: a compliance test says what it sends`, err.message.split("\n")[0]));
   await page.screenshot({ path: join(shots, `${size}-${n++}-compliance.png`) });
+
+  // A run that asks for no DRS object counts its own steps, from 1
+  await press(tabs.find(([what]) => what === "diagram")[1], "the Diagram tab, for its steps");
+  const steps = async () => (await page.locator("#live-view .chapters b").allInnerTexts()).join("");
+  await page.waitForFunction(() => document.querySelectorAll("#live-view .chapters b").length > 3, null, { timeout: 15000 }).catch(() => {});
+  ok(await steps() === "1234", `${size}: the diagram of hello.nf has steps 1 to 4`, await steps());
 
   const links = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => ({
     name: (a.textContent || a.getAttribute("aria-label") || "").trim().slice(0, 30), href: a.href, target: a.target, rel: a.rel,

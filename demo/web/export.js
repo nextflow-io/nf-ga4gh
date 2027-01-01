@@ -147,16 +147,27 @@ async function film(story, { command, state }) {
     const mono = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", sans = plain(page.fontFamily);
     const step = legs.map(({ color }) => ({ green: "#15803d", blue: "#2563eb", amber: "#b45309" })[color]);
     const gap = n > 20 ? 1.5 : 3, w = (W - 16 + gap) / n - gap, bar = TOP + H + 8;
+    // under it, its steps, as the page has them: a number each, and a name where there is room
+    const steps = n && story.chapters.length <= 18 ? story.chapters : [], named = steps.length <= 10, under2 = bar + 20, foot = steps.length ? (named ? 44 : 26) : 0;
+    const quiet = plain(styleOf(document.querySelector(".hint")).color);
+    const chapter = ([title, i, many], on) => {
+      const x = round(8 + i * (w + gap) + (many * (w + gap) - gap) / 2), { number = legs[i].step } = legs[i];
+      const words = (y, size, weight, fill, text) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${esc(sans)}" font-size="${size}" font-weight="${weight}" fill="${fill}">${esc(text)}</text>`;
+      return `<circle cx="${x}" cy="${under2}" r="9" fill="${step[i]}"${on ? "" : ' fill-opacity=".22"'}/>${words(under2 + 3.9, 11, 600, on ? "#fff" : quiet, number)}`
+        + (named && many * (w + gap) > 42 ? words(under2 + 24, 12, on ? 600 : 400, on ? plain(page.color) : quiet, title) : "");
+    };
+    const current = ([, i, many]) => (t) => t >= i * seconds && t < (i + many) * seconds;
     const segment = (i, more = "") => `<rect ${more} y="0" width="${round(w)}" height="5" rx="${Math.min(2.5, w / 2)}" fill="${step[i]}"`;
     const statics = [...base.children].filter((el) => !/^(title|desc|style)$/.test(el.localName)).map((el) => styled(el, icons)).join("");
     return {
-      length, width: W, height: bar + 17, title: `${command}: ${state}`,
+      length, width: W, height: bar + 17 + foot, title: `${command}: ${state}`,
       nodes: [
-        { inner: `<rect width="${W}" height="${bar + 17}" rx="12" fill="${plain(page.backgroundColor)}"/>`
+        { inner: `<rect width="${W}" height="${bar + 17 + foot}" rx="12" fill="${plain(page.backgroundColor)}"/>`
           + `<text x="10" y="29" font-family="${mono}" font-size="15" font-weight="600" fill="${plain(page.color)}">${esc(command)}</text>`
-          + `<text x="${W - 10}" y="29" text-anchor="end" font-family="${esc(sans)}" font-size="13" fill="${plain(styleOf(document.querySelector(".hint")).color)}">${esc(state)}</text>`
+          + `<text x="${W - 10}" y="29" text-anchor="end" font-family="${esc(sans)}" font-size="13" fill="${quiet}">${esc(state)}</text>`
           + legs.map((_, i) => `<g transform="translate(${round(8 + i * (w + gap))} ${bar})">${segment(i)} fill-opacity=".25"/></g>`).join("") },
         ...legs.map((_, i) => ({ inner: `${segment(i)}/>`, at: (t) => ({ o: t > i * seconds ? 1 : 0, x: 8 + i * (w + gap), y: bar, sx: Math.max(0.01, part(t, i * seconds, (i + 1) * seconds)), sy: 1 }) })),
+        ...steps.flatMap((one) => [{ inner: chapter(one, false), on: (t) => !current(one)(t) }, { inner: chapter(one, true), on: current(one) }]),
         { y: TOP, inner: [{ inner: statics }, ...of("wire"), ...under, ...of("rect"), ...of("g"), ...over] },
       ],
     };
