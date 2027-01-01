@@ -12,6 +12,7 @@ import { FilesFs, PLACE, askForFiles, filesFs, offerFiles } from "./picked.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
+import { setUpPlugin } from "./plugin.js";
 import { copyLink, linked, unlink } from "./share.js";
 import { COMPLIANCE, setUpCompliance } from "./compliance.js";
 import { credits, line, link, named, projects } from "./credits.js";
@@ -671,6 +672,7 @@ const isRun = (command) => command.startsWith("nextflow run ");
 let queue; // the runner in the terminal's corner (queue.js), set up with the page
 let proxied = false; // whether sw.js answers for the kernel's workers (workerIsAnswered)
 let compliance; // setUpCompliance()
+let pluginReady = () => {}; // the menu of nf-ga4gh's versions, which waits for the machine (plugin.js)
 let testsRef = "HEAD"; // the commit that its tests are from, once demo.json has said it
 let examples; // setUpExamples()
 
@@ -1688,6 +1690,7 @@ async function main() {
   }
   machine = vm.exec.bind(vm);
   host = vm;
+  pluginReady(vm.exec.bind(vm));
   await examples.connect(vm.exec.bind(vm));
   runCommand = type;
   if (pending) type(pending);
@@ -1863,11 +1866,22 @@ main().catch((err) => {
 // (both in demo.json, from versions.mjs). Snapshots built before it have neither.
 // What the machine runs, and whose it is, wherever the page shows it
 function showVersions(info) {
-  const all = projects(info);
-  $("runs").firstChild.append(...line([all.nextflow, all["nf-ga4gh"]]));
+  const all = projects(info), { plugins = [], nfGa4gh: installed } = info;
+  const list = (some) => {
+    $("about-runs").replaceChildren(...credits(Object.values(some)));
+    for (const el of document.querySelectorAll("[data-project]")) el.replaceChildren(link(some[el.dataset.project].home, named(some[el.dataset.project])));
+  };
   $("tes-credit").firstChild.append(...line([all.tes]), " · ", link(all.tes.home, "Website"));
-  $("about-runs").append(...credits(Object.values(all)));
-  for (const el of document.querySelectorAll("[data-project]")) el.replaceChildren(link(all[el.dataset.project].home, named(all[el.dataset.project])));
+  if (plugins.length > 1) {
+    const box = document.createElement("span");
+    box.className = "plugin";
+    $("runs").firstChild.append(...line([all.nextflow]), " · ", box);
+    pluginReady = setUpPlugin(box, { plugins, installed, say: toast,
+      shown: (version) => list(version === installed ? all : projects({ ...info, nfGa4gh: version, plugin: version })) });
+  } else {
+    $("runs").firstChild.append(...line([all.nextflow, all["nf-ga4gh"]]));
+    list(all);
+  }
 
   const c = info.commit;
   if (c) {

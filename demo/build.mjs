@@ -137,7 +137,7 @@ const haveBase = existsSync(base) && existsSync(baseKeyFile) && (await readFile(
 const stage = await mkdtemp(join(tmpdir(), "nf-ga4gh-demo-"));
 for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel", "drs-lite", "sprocket"]) await copyFile(join(assets, f), join(stage, f));
 for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.sh", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "sprocket.toml", "funnel/funnel.yaml",
-  "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server"])
+  "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server", "nfwarm/use-plugin"])
   await copyFile(join(here, f), join(stage, f.split("/").pop()));
 await cp(join(assets, "compliance"), join(stage, "compliance"), { recursive: true });
 if (args.ca) await copyFile(resolve(args.ca), join(stage, "extra-ca.crt"));
@@ -187,7 +187,7 @@ else {
 if (!fallback) await sh("install", `
 mkdir -p /opt/nextflow/home/plugins/nf-ga4gh-${pluginVersion} /opt/demo
 install -m 755 /host/nextflow-slim /usr/local/bin/nextflow
-install -m 755 /host/funnel /host/drs-lite /host/sprocket /host/nocontainer /host/nfwarm-server /usr/local/bin/
+install -m 755 /host/funnel /host/drs-lite /host/sprocket /host/nocontainer /host/nfwarm-server /host/use-plugin /usr/local/bin/
 cp /host/client.sh /opt/nextflow/nfwarm-client.sh
 cp /host/nextflow-java-args /opt/nextflow/java-args
 cp /host/funnel.yaml /opt/demo/

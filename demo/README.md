@@ -67,6 +67,7 @@ is used; `out/` keeps it) and serves `web/` as it is. Edit a file and reload.
 | The examples, everywhere on the page | `web/examples.js`, and their code in `examples/` |
 | The DRS servers | `web/drs.js` |
 | The credits | `web/credits.js` |
+| The versions of nf-ga4gh to pick from | `plugins.mjs`, and the menu in `web/plugin.js` |
 | The comparison of TES servers, at `matrix/` | `web/matrix/matrix.js` |
 | The diagram | `architecture.py`, which writes `architecture.svg` and `web/diagram.json` |
 | The icon, and the picture that links show | `pictures.mjs` |
@@ -121,6 +122,7 @@ checks it, as CI does.
 | `versions.mjs` | Reads the versions of what was built, for the page |
 | `run.mjs` | Runs commands or the examples on the saved machine, in Node |
 | `site.mjs` | Assembles the page and the machine in `out/site/` |
+| `plugins.mjs` | Gets the other releases of nf-ga4gh from Nextflow's registry |
 | `guide.mjs` | Turns `web/guide.md` into HTML |
 | `reuse.sh` | Lets a merge use the machine that its pull request built, in GitHub Actions |
 | `preview.mjs`, `serve.mjs` | Serve the page while you edit it, and the assembled site |
@@ -201,6 +203,10 @@ and saves the machine with it. `nextflow run` hands its arguments to that JVM.
 - A JVM can't change its folder, so runs outside the home folder start cold. So does a
   second run while one is in progress, and any run with `NXF_WARM=false`.
 - The plugin system stays loaded between runs. `.nextflow/plr/` has to stay for that.
+- The menu under the terminal changes nf-ga4gh to another release, from 1.6.2 on: the
+  newest five, as the registry has them when the site is assembled. `nfwarm/use-plugin`
+  puts it in the machine and has the JVM load it, in 2 or 3 seconds. Without that the JVM
+  would keep the plugin it has, while Nextflow's log said it had started the other.
 - Every visitor's first run has the same name, as the random numbers are saved too.
 
 **The files are on a disk, not in memory.** `root.erofs` has Java, Nextflow, Funnel and

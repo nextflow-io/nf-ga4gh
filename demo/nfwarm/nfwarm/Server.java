@@ -159,8 +159,18 @@ public class Server {
 
     static volatile byte[] SINK;
 
+    // `use-plugin nf-ga4gh@1.6.2`: loads that version, and prints the one that is loaded
+    static int usePlugin(String plugin) {
+        nextflow.plugin.Plugins.init();
+        nextflow.plugin.Plugins.start(plugin);
+        var loaded = nextflow.plugin.Plugins.getManager().getPlugin(plugin.split("@")[0]);
+        System.out.println(loaded.getDescriptor().getVersion());
+        return 0;
+    }
+
     static int run(String[] args) {
         try {
+            if (args.length == 2 && args[0].equals("use-plugin")) return usePlugin(args[1]);
             // Nextflow makes .nextflow (history, cache) once per JVM; the build's
             // tidy-up, or a visitor, may have removed it since
             Files.createDirectories(Path.of(".nextflow"));

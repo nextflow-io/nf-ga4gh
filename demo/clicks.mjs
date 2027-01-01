@@ -116,6 +116,22 @@ const walk = async (size, options, tabs, folders = true) => {
     .then(() => ok(true, `${size}: hello.nf runs through`, "2 of 2"), () => ok(false, `${size}: hello.nf runs through`, "it never finished"));
   await press("#list-tasks", "List tasks");
 
+  // Another version of nf-ga4gh. Nextflow's log says that it started the one it was asked
+  // for even if it didn't, so a workflow asks which one is loaded.
+  const versions = page.locator(".plugin select"), first = await versions.inputValue();
+  const oldest = await versions.locator("option").last().getAttribute("value");
+  const loaded = () => page.evaluate(async () => {
+    const ask = `println "loaded: \${nextflow.plugin.Plugins.manager.getPlugin('nf-ga4gh').descriptor.version}"`;
+    const { stdout } = await window.demo.vm.exec("sh", ["-c", "cd && cat > /tmp/loaded.nf && nextflow run /tmp/loaded.nf"], { input: ask, timeout: 120_000 });
+    return /loaded: (\S+)/.exec(stdout)?.[1] ?? stdout;
+  });
+  for (const version of [oldest, first]) {
+    await versions.selectOption(version);
+    await page.waitForFunction(() => !document.querySelector(".plugin select").disabled, null, { timeout: 120000 }).catch(() => {});
+    const said = await page.locator(".plugin span").innerText(), got = await loaded();
+    ok(said === `nf-ga4gh ${version}` && got === version, `${size}: the menu changes nf-ga4gh to ${version}`, `the page says ${said}, and Nextflow has ${got}`);
+  }
+
   await press("#menu-open", "Examples");
   for (const i of [0, 1]) await press(`#menu .menu-tab >> nth=${i}`, `the panel's tab ${i + 1}`);
   await press('#menu .icon-button[aria-label^="Copy"]', "a command's copy button"); // they are on the second tab

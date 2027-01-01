@@ -3,7 +3,10 @@
 # directory. Sourced by `nextflow`; returns to it, for a normal start, when
 # the warm JVM can't take the command.
 W=/tmp/nfwarm
-case "$1" in run|info|-version|-v|help|config|log|list) nfwarm_command=true ;; esac
+case "$1" in run|info|-version|-v|help|config|log|list|use-plugin) nfwarm_command=true ;; esac
+# the plugin is changing to another version (use-plugin): a moment, and it is warm again
+i=0
+while [ -n "$nfwarm_command" ] && [ -z "$NFWARM_CHANGING" ] && [ -e $W/changing ] && [ $i -lt 150 ]; do sleep .2; i=$((i + 1)); done
 if [ -n "$nfwarm_command" ] && [ "${NXF_WARM:-true}" = true ] && [ -p $W/req ] \
    && [ "$PWD" = "$(cat $W/cwd 2>/dev/null)" ] \
    && kill -0 "$(cat $W/pid 2>/dev/null)" 2>/dev/null && mkdir $W/lock 2>/dev/null; then

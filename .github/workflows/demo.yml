@@ -61,7 +61,7 @@ jobs:
             demo/out/root.erofs
           key: >-
             demo-machine-${{ hashFiles('src/main/**', 'gradle/**', '*.gradle', 'VERSION', '.github/workflows/demo.yml',
-            'demo/**', '!demo/**/*.md', '!demo/web/**', '!demo/architecture.*', '!demo/site.mjs', '!demo/serve.mjs', '!demo/preview.mjs', '!demo/run.mjs', '!demo/examples/**', '!demo/reuse.sh') }}
+            'demo/**', '!demo/**/*.md', '!demo/web/**', '!demo/architecture.*', '!demo/site.mjs', '!demo/serve.mjs', '!demo/preview.mjs', '!demo/plugins.mjs', '!demo/run.mjs', '!demo/examples/**', '!demo/reuse.sh') }}
 
       # main can't read a pull request's cache. What the pull request built is also
       # an artifact, by the same name, so a merge that changes nothing takes that.

@@ -10,6 +10,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { withGuide } from "./guide.mjs";
+import { plugins } from "./plugins.mjs";
 import { serve } from "./serve.mjs";
 import { assemble } from "./site.mjs";
 
@@ -25,6 +26,7 @@ if (!res.ok) throw new Error(`${live}${INFO}: ${res.status} ${res.statusText}`);
 const info = await res.json();
 for (const part of [...info.snapshotParts, ...info.fallback?.snapshotParts ?? []]) part.at ??= 0; // a machine published when each had a file of its own
 delete info.kernel; // unkernel is node_modules'
+info.plugins = await plugins(site, info.nfGa4gh, join(here, "out/plugins"));
 await writeFile(join(site, INFO), JSON.stringify(info));
 const { version } = JSON.parse(await readFile(join(here, "node_modules/unkernel/package.json"), "utf8"));
 if (info.unkernel && info.unkernel !== version) console.warn(`The published machine is for unkernel ${info.unkernel}, and this is ${version}: it may not start.`);
