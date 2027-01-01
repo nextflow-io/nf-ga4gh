@@ -1,0 +1,18 @@
+# Download the Funnel release given by FUNNEL_VERSION, check it against
+# FUNNEL_SHA256 and install it on the PATH.
+name: Install Funnel
+description: Install the pinned Funnel release
+
+runs:
+  using: composite
+  steps:
+    - name: Install Funnel
+      shell: bash
+      run: |
+        tarball="funnel-linux-amd64-${FUNNEL_VERSION}.tar.gz"
+        curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+          "https://github.com/calypr/funnel/releases/download/${FUNNEL_VERSION}/${tarball}"
+        echo "${FUNNEL_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+        tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" funnel
+        sudo install "$RUNNER_TEMP/funnel" /usr/local/bin/funnel
+        funnel version

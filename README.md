@@ -214,6 +214,7 @@ Every pull request runs the plugin against real GA4GH servers, not just mocks:
 | TES | [Funnel](https://github.com/calypr/funnel) v0.12.3 | [TES conformance suite](tests/tes-conformance): exit codes, retries, tags, task IDs, file staging | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | [TESK](https://github.com/elixir-cloud-aai/TESK) v0.5.0 (Kubernetes, S3 work dir) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | [Poiesis](https://github.com/jaeaeich/poiesis) `main`@c506d9d (Kubernetes, S3 work dir) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
+| TES | [Gen3 Workflow](https://github.com/uc-cdis/gen3-workflow) 2026.11 in front of Funnel (bearer token, S3 work dir; mock authentication) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | Funnel | [nf-canary](https://github.com/seqeralabs/nf-canary) end-to-end pipeline | [`build.yml`](.github/workflows/build.yml) |
 | DRS | [Syfon](https://github.com/calypr/syfon) + MinIO | `drs://` resolution, metadata and reads through presigned S3 URLs | [`drs.yml`](.github/workflows/drs.yml) |
 

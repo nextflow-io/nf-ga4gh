@@ -1,0 +1,21 @@
+# Gen3 Workflow settings for the TES conformance tests: a local Funnel
+# and MinIO behind it, and no AWS, Fence or Arborist.
+HOSTNAME: ci
+
+# Accept any bearer token, as user 64. TES and S3 requests must still
+# carry one. DPoP proofs, which nf-ga4gh doesn't send, aren't required.
+MOCK_AUTH: true
+DPOP_REQUIRED: false
+
+TES_SERVER_URL: http://localhost:8000
+TASK_IMAGE_WHITELIST:
+  - ubuntu:*
+
+S3_UPSTREAM_ENDPOINT: http://localhost:9000
+S3_ENDPOINTS_AWS_ACCESS_KEY_ID: minioadmin
+S3_ENDPOINTS_AWS_SECRET_ACCESS_KEY: minioadmin
+KMS_ENCRYPTION_ENABLED: false
+
+# Kubernetes only
+ENABLE_OPTIMIZED_NODE_SCHEDULING: false
+ENABLE_JSON_LOGS: false

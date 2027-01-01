@@ -9,6 +9,9 @@ name: TES Conformance Tests
 #   TESK     -- Kubernetes (kind) via its Helm chart, S3 (MinIO) work directory
 #   Poiesis  -- Kubernetes (kind) via its Helm chart, S3 (MinIO) work directory
 #               (built from a pinned commit, see the job)
+#   Gen3 Workflow
+#            -- container in front of Funnel, S3 (MinIO) work directory through
+#               its S3 endpoint, and a bearer token for both
 #
 # Server versions are pinned so a failure means a change in the plugin, not
 # in a server; bump them deliberately.
@@ -26,6 +29,8 @@ permissions:
 
 env:
   NXF_ANSI_LOG: 'false'
+  FUNNEL_VERSION: v0.12.3
+  FUNNEL_SHA256: 60ab4f8d337a1ce6ce302d9ef22f4834944a71aa557ef36bc3b0ac840991e172
   MINIO_IMAGE: cgr.dev/chainguard/minio@sha256:3d31f083d667321d205e35b7aa3cb924677b65428b52843d158a38c2a204070a
   S3_BUCKET: nf-ga4gh-tes
   S3_ENDPOINT: http://localhost:9000
@@ -41,9 +46,6 @@ jobs:
     name: Funnel v0.12.3
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      FUNNEL_VERSION: v0.12.3
-      FUNNEL_SHA256: 60ab4f8d337a1ce6ce302d9ef22f4834944a71aa557ef36bc3b0ac840991e172
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
@@ -54,14 +56,7 @@ jobs:
         uses: ./.github/actions/setup-nf-ga4gh
 
       - name: Install Funnel
-        run: |
-          tarball="funnel-linux-amd64-${FUNNEL_VERSION}.tar.gz"
-          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
-            "https://github.com/calypr/funnel/releases/download/${FUNNEL_VERSION}/${tarball}"
-          echo "${FUNNEL_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" funnel
-          sudo install "$RUNNER_TEMP/funnel" /usr/local/bin/funnel
-          funnel version
+        uses: ./.github/actions/install-funnel
 
       - name: Start Funnel
         run: |
@@ -274,5 +269,91 @@ jobs:
           path: |
             results/
             .nextflow.log
+          include-hidden-files: true
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Gen3 Workflow
+  # ---------------------------------------------------------------------------
+  # Gen3 Workflow sits in front of a TES server (here Funnel) and the user's
+  # bucket (here in MinIO), and wants the user's token for both. This runs it
+  # with mock authentication, so it covers sending the token and using both
+  # endpoints, but not real Gen3 tokens, permissions or DPoP.
+  gen3-workflow:
+    name: Gen3 Workflow 2026.11
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # 2026.12 and 2027.01 fail on every S3 request with MOCK_AUTH: its user
+      # ID is a number, where the code that names the bucket needs a string.
+      GEN3_WORKFLOW_IMAGE: quay.io/cdis/gen3-workflow:2026.11@sha256:5a53ee865b6f5c7a3b8645b2f5b04f6fe424b7183b79fb0f139ab63d30ccc3e5
+      # The bucket of user 64, which is who MOCK_AUTH says everyone is.
+      # `GET /storage/setup` would create it, but needs Arborist.
+      S3_BUCKET: gen3wf-ci-64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Set up nf-ga4gh
+        uses: ./.github/actions/setup-nf-ga4gh
+
+      - name: Start MinIO
+        uses: ./.github/actions/start-minio
+        with:
+          network: bridge
+
+      - name: Install Funnel
+        uses: ./.github/actions/install-funnel
+
+      - name: Start Funnel
+        run: |
+          nohup funnel server run --config tests/tes-conformance/gen3/funnel.yaml > funnel.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8000/service-info && exit 0
+            sleep 1
+          done
+          echo "Funnel failed to start"; cat funnel.log; exit 1
+
+      - name: Start Gen3 Workflow
+        run: |
+          docker run -d --name gen3-workflow --network host \
+            -v "$PWD/tests/tes-conformance/gen3/gen3-workflow.yaml:/config.yaml:ro" \
+            -e GEN3WORKFLOW_CONFIG_PATH=/config.yaml \
+            -e UVICORN_PORT=8080 \
+            -e AWS_DEFAULT_REGION \
+            "$GEN3_WORKFLOW_IMAGE"
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:8080/ga4gh/tes/v1/service-info && exit 0
+            sleep 1
+          done
+          echo "Gen3 Workflow failed to start"; docker logs gen3-workflow; exit 1
+
+      # Gen3 Workflow's S3 endpoint takes the token as the access key.
+      - name: Run TES conformance tests
+        run: |
+          tests/tes-conformance/run.sh http://localhost:8080/ga4gh/tes \
+            -c tests/tes-conformance/s3.config -c tests/tes-conformance/token.config
+        env:
+          TES_TOKEN: test-token
+          S3_ENDPOINT: http://localhost:8080/s3
+          AWS_ACCESS_KEY_ID: test-token
+          AWS_SECRET_ACCESS_KEY: N/A
+
+      - name: Server logs
+        if: always()
+        run: docker logs gen3-workflow > gen3-workflow.log 2>&1 || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+        with:
+          name: tes-conformance-gen3-workflow
+          path: |
+            results/
+            .nextflow.log
+            funnel.log
+            gen3-workflow.log
           include-hidden-files: true
           retention-days: 7
