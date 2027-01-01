@@ -56,7 +56,8 @@ function status(stage, detail = "") {
   if (first.textContent !== stage) first.textContent = stage;
   second.textContent = detail;
 }
-// The pill rises into place, and fades out when it is done (style.css).
+// The pill rises into place at the foot of the terminal, and fades out when it is done
+// (style.css). Every message stands on that one spot.
 function showToast(again = false) {
   const el = $("toast");
   clearTimeout(toast.timer);
@@ -65,22 +66,7 @@ function showToast(again = false) {
   el.classList.remove("opening", "closing");
   void el.offsetWidth; // from the start, if it was already opening
   el.classList.add("opening");
-  standPill();
   placeHint?.();
-}
-// Where the pill stands, settled as it comes up: it never moves while it shows, so the
-// one that counts the start fades out where it was. At the foot of the terminal, as a
-// status line does — except over the examples: a message that comes while they are up
-// stands at the top of the terminal's area, above them, and covers none of them.
-function standPill() {
-  const el = $("toast"), over = !$("term-start").hidden;
-  const area = $("terminal").getBoundingClientRect(), under = el.offsetParent?.getBoundingClientRect();
-  if (!over || !under || !area.height) {
-    el.style.top = el.style.bottom = "";
-    return;
-  }
-  el.style.top = `${Math.round(area.top - under.top) + 8}px`;
-  el.style.bottom = "auto";
 }
 function hideToast() {
   const el = $("toast");
@@ -91,7 +77,6 @@ function hideToast() {
   const closed = () => {
     if (!el.classList.contains("closing")) return;
     el.hidden = true;
-    el.style.top = el.style.bottom = "";
   };
   el.onanimationend = (e) => e.target === el && closed();
   toast.timer = setTimeout(closed, 1000); // a tab in the background doesn't animate
@@ -978,10 +963,12 @@ function toast(text, seconds = 6) {
   $("toast-text").children[0].textContent = text;
   $("toast-text").children[1].textContent = "";
   showToast();
-  // from one message's width to the next one's
-  const to = el.getBoundingClientRect();
-  if (from && from.height === to.height && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    el.animate([{ width: `${from.width}px` }, { width: `${to.width}px` }], { duration: 300, easing: "ease-out" });
+  // from one message's width to the next one's, without breaking the line on the way: one
+  // that takes more than a line just comes up
+  const to = el.getBoundingClientRect(), line = parseFloat(getComputedStyle(el).fontSize);
+  if (from && $("toast-text").offsetHeight < 2 * line && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const whiteSpace = "nowrap";
+    el.animate([{ width: `${from.width}px`, whiteSpace }, { width: `${to.width}px`, whiteSpace }], { duration: 300, easing: "ease-out" });
   }
   toast.timer = setTimeout(hideToast, seconds * 1000);
 }
@@ -1389,7 +1376,7 @@ async function main() {
   // views does not move the eye. The line is where a block of --empty-block would sit in
   // the middle of the pane, unless that would push it past the end of the terminal's own
   // area, which stops above the foot: then they all rise by as much as it needs. The
-  // pill never moves them (standPill).
+  // pill never moves them, and stands under them.
   function lineUp() {
     const box = $("term-start"); // the panel's own view, whichever of them is up: they share a box
     const pane = document.querySelector("#tasks .view:not([hidden])")?.getBoundingClientRect();
