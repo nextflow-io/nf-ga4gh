@@ -75,6 +75,37 @@ const walk = async (size, options, tabs, folders = true) => {
   const stood = await page.evaluate(() => [...window.stood]);
   ok(stood.length === 1, `${size}: the pill goes where it stood, without a jump`, `${stood.join(", ")} px from the top`);
 
+  // Another version of nf-ga4gh. Nextflow's log says that it started the one it was asked
+  // for even if it didn't, so a workflow asks which one is loaded.
+  const versions = page.locator(".plugin select"), first = await versions.inputValue();
+  const oldest = await versions.locator("option").last().getAttribute("value");
+  const loaded = () => page.evaluate(async () => {
+    const ask = `println "loaded: \${nextflow.plugin.Plugins.manager.getPlugin('nf-ga4gh').descriptor.version}"`;
+    const { stdout } = await window.demo.vm.exec("sh", ["-c", "cd && cat > /tmp/loaded.nf && nextflow run /tmp/loaded.nf"], { input: ask, timeout: 120_000 });
+    return /loaded: (\S+)/.exec(stdout)?.[1] ?? stdout;
+  });
+  // what it says meanwhile stands where the pill stood at the start, on one line
+  await page.evaluate(() => {
+    window.said = new Set();
+    const look = () => {
+      const pill = document.querySelector("#toast:not([hidden])");
+      if (pill && !pill.getAnimations().some((a) => a.animationName === "rise")) {
+        const { top, height } = pill.getBoundingClientRect();
+        window.said?.add(`${Math.round(top)} px from the top, ${Math.round(height)} high`);
+      }
+      if (window.said) requestAnimationFrame(look);
+    };
+    look();
+  });
+  for (const version of [oldest, first]) {
+    await versions.selectOption(version);
+    await page.waitForFunction(() => !document.querySelector(".plugin select").disabled, null, { timeout: 120000 }).catch(() => {});
+    const said = await page.locator(".plugin span").innerText(), got = await loaded();
+    ok(said === `nf-ga4gh ${version}` && got === version, `${size}: the menu changes nf-ga4gh to ${version}`, `the page says ${said}, and Nextflow has ${got}`);
+  }
+  const places = await page.evaluate(() => { const { said } = window; window.said = null; return [...said]; });
+  ok(places.length === 1 && places[0].startsWith(`${stood[0]} px`), `${size}: what it says stands where the pill stood at the start, on one line`, places.join("; "));
+
   const press = async (where, what) => {
     const before = errors.length;
     try {
@@ -115,22 +146,6 @@ const walk = async (size, options, tabs, folders = true) => {
   await page.waitForFunction(() => /2 of 2/.test(document.querySelector("#terminal").innerText), null, { timeout: 180000 })
     .then(() => ok(true, `${size}: hello.nf runs through`, "2 of 2"), () => ok(false, `${size}: hello.nf runs through`, "it never finished"));
   await press("#list-tasks", "List tasks");
-
-  // Another version of nf-ga4gh. Nextflow's log says that it started the one it was asked
-  // for even if it didn't, so a workflow asks which one is loaded.
-  const versions = page.locator(".plugin select"), first = await versions.inputValue();
-  const oldest = await versions.locator("option").last().getAttribute("value");
-  const loaded = () => page.evaluate(async () => {
-    const ask = `println "loaded: \${nextflow.plugin.Plugins.manager.getPlugin('nf-ga4gh').descriptor.version}"`;
-    const { stdout } = await window.demo.vm.exec("sh", ["-c", "cd && cat > /tmp/loaded.nf && nextflow run /tmp/loaded.nf"], { input: ask, timeout: 120_000 });
-    return /loaded: (\S+)/.exec(stdout)?.[1] ?? stdout;
-  });
-  for (const version of [oldest, first]) {
-    await versions.selectOption(version);
-    await page.waitForFunction(() => !document.querySelector(".plugin select").disabled, null, { timeout: 120000 }).catch(() => {});
-    const said = await page.locator(".plugin span").innerText(), got = await loaded();
-    ok(said === `nf-ga4gh ${version}` && got === version, `${size}: the menu changes nf-ga4gh to ${version}`, `the page says ${said}, and Nextflow has ${got}`);
-  }
 
   await press("#menu-open", "Examples");
   for (const i of [0, 1]) await press(`#menu .menu-tab >> nth=${i}`, `the panel's tab ${i + 1}`);
