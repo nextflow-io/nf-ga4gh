@@ -180,6 +180,19 @@ A process value replaces the run-wide one, except that backend parameters are me
 - The backend parameters depend on the server and its compute backend, for example `vm_size` for TES on Azure and `gpu_count` for some backends of Funnel. `GET /service-info` lists them as `tesResources_backend_parameters`.
 - Servers may ignore `preemptible` and `zones`.
 
+### Ignored directives
+
+These process directives have no effect with the TES executor. The plugin logs a warning when a process sets one:
+
+| Directive | What to use instead |
+|---|---|
+| `accelerator`, `machineType`, `clusterOptions` | `ext.tesBackendParameters`, if the server has an equivalent |
+| `queue` | `ext.tesBackendParameters` or `ext.tesZones`, if the server has an equivalent |
+| `containerOptions` | TES has no equivalent |
+| `time` | TES has no equivalent: tasks have no time limit, unless the server sets one |
+
+The warning appears once per process and directive, except for `time`, which pipelines often set for every process: it appears once per run. A process that also sets the `ext` option in the table gets no warning, so it can keep the directive for other executors. To remove a directive for TES only, set it to `null` in a config profile, for example `process.withName: TRAIN { containerOptions = null }`.
+
 ### Task metrics
 
 When Nextflow collects task metrics (with `trace`, `report` or `timeline` enabled, or a plugin that asks for them), the plugin declares `.command.trace` as a TES output and creates it at the start of the task, so that the metrics measured inside the container (`%cpu`, `peak_rss`, `peak_vmem`, `rss`, `vmem`, I/O counters, `cpu_model` and `realtime`) reach the trace and the report. Without metrics, the file isn't declared. Some things to know:
