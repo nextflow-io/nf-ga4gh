@@ -605,4 +605,29 @@ class TesTaskHandlerTest extends Specification {
         handler.requestId == '12345'
     }
 
+    // The Gen3 Workflow integration tests and the demo (demo/web/live.js) find the
+    // TES task IDs in Nextflow's log by this line: changing it breaks them
+    def 'should log the ID of a submitted task in the form that other tools read' () {
+        given:
+        def appender = new ListAppender()
+        def logger = (Logger) LoggerFactory.getLogger(TesTaskHandler)
+        appender.start()
+        logger.addAppender(appender)
+        and:
+        def handler = Spy(TesTaskHandler)
+        handler.@client = Mock(TaskServiceApi) { createTask(_) >> new TesCreateTaskResponse(id: 'dac45sp88r2s73a7f5bg') }
+        handler.@executor = Mock(TesExecutor)
+        handler.task = Mock(TaskRun)
+        handler.newTesBashBuilder(_, _) >> Mock(TesBashBuilder)
+        handler.newTesTask() >> new TesTask(name: 'sayHello (3)')
+
+        when:
+        handler.submit()
+        then:
+        appender.list.findAll { it.level == Level.INFO }*.formattedMessage == ['[TES] Created task with ID: dac45sp88r2s73a7f5bg, name: sayHello (3)']
+
+        cleanup:
+        logger.detachAppender(appender)
+    }
+
 }
