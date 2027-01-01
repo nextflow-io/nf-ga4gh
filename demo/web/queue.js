@@ -151,13 +151,9 @@ export function setUpQueue({ box, run = () => {}, show = () => {} }) {
     past.hidden = done.length === 0;
     past.replaceChildren(...done.map(({ line, secs, tasks: ids }) => {
       const row = document.createElement("li"), head = make("div", "runner-line"), sent = make("ul", "runner-tasks");
-      const what = make(ids.length ? "button" : "div", "runner-sent");
+      const what = make("div", "runner-sent");
       const took = secs === undefined ? "" : secs < 1 ? "under a second" : spent(secs * 1000);
       what.append(make("span", "command", line), make("small", "", took));
-      if (ids.length) Object.assign(what, { type: "button", title: `Open ${ids.length === 1 ? "its task" : "its tasks"} in ${tes.name}`, onclick: () => {
-        open(false);
-        show(ids.length === 1 ? ids[0] : undefined);
-      } });
       const again = button("refresh", `Run “${line}” again`);
       again.onclick = () => {
         open(false);
