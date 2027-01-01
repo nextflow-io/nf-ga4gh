@@ -23,6 +23,23 @@
   <link rel="stylesheet" href="xterm/xterm.css">
   <link rel="stylesheet" href="style.css">
   <script>
+    // A page in a frame may not be allowed to keep anything, and then only asking for
+    // localStorage throws. It keeps things for the visit instead.
+    for (const name of ["localStorage", "sessionStorage"]) {
+      try {
+        window[name].getItem("theme");
+      } catch {
+        const all = new Map();
+        Object.defineProperty(window, name, { value: {
+          getItem: (key) => all.get(key) ?? null, setItem: (key, value) => void all.set(key, String(value)), removeItem: (key) => void all.delete(key),
+        } });
+      }
+    }
+    // in a frame on another page, the demo waits to be started, unless ?start=auto (embed.js)
+    if (window.parent !== window) {
+      document.documentElement.dataset.embedded = "";
+      if (new URLSearchParams(location.search).get("start") !== "auto") document.documentElement.dataset.start = "waiting";
+    }
     // before the first paint: the theme (?theme=light or dark, else the last
     // one picked, else light) and whether the dashboard panel is hidden
     document.documentElement.dataset.theme =
@@ -69,8 +86,9 @@
     </div>
   </dialog>
   <script>
-    // on the first visit, until it is closed (main.js); not after a crash: main.js asks about that first
-    if (localStorage.getItem("about") !== "skip" && !new URLSearchParams(location.search).has("run") && !localStorage.getItem("doing")) {
+    // on the first visit, until it is closed (main.js); not after a crash: main.js asks about that first;
+    // and not in a frame, where the page around it says what this is
+    if (!("embedded" in document.documentElement.dataset) && localStorage.getItem("about") !== "skip" && !new URLSearchParams(location.search).has("run") && !localStorage.getItem("doing")) {
       const about = document.getElementById("about");
       about.showModal();
       about.dataset.shown = "";
@@ -129,6 +147,9 @@
           <button id="about-open" class="icon-only" type="button" aria-label="About this demo" title="About this demo">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#info-circle"/></svg></button>
           <button id="share-open" class="icon-only" type="button" aria-label="Copy a link to this view" title="Copy a link to this view"><svg class="icon" aria-hidden="true"><use href="icons.svg#share"/></svg></button>
+          <!-- in a frame, instead of the link to copy (embed.js) -->
+          <button id="own-tab" class="icon-only" type="button" aria-label="Open the demo in its own tab" title="Open the demo in its own tab">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#external-link"/></svg></button>
           <button id="theme" class="icon-only" type="button" aria-label="Switch to the dark theme" title="Switch to the dark theme">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#moon"/></svg></button>
           <button id="panel" class="icon-only" type="button" aria-controls="tasks" aria-expanded="true"
@@ -149,6 +170,11 @@
       <!-- over the terminal until the machine has started: an animation, or what went wrong -->
       <div id="loading">
         <canvas id="animation" aria-hidden="true"></canvas>
+        <!-- in a frame: nothing big is downloaded until this is pressed (embed.js) -->
+        <div id="start">
+          <button id="start-demo" class="primary" type="button"><svg class="icon" aria-hidden="true"><use href="icons.svg#player-play"/></svg>Start the demo</button>
+          <p>Nextflow, nf-ga4gh and a GA4GH TES server, running in your browser. <span id="start-size"></span></p>
+        </div>
         <div id="error" role="alert" hidden>
           <p id="error-text"></p>
           <button id="try-again" class="primary" type="button" hidden>Try again</button>

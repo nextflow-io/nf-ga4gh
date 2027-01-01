@@ -35,7 +35,7 @@ export function serve({ port, dirs, plain = false, before = async () => {} }) {
       ...(plain ? {} : {
         "Cross-Origin-Opener-Policy": "same-origin",
         "Cross-Origin-Embedder-Policy": "require-corp",
-        "Cross-Origin-Resource-Policy": "same-origin",
+        "Cross-Origin-Resource-Policy": "cross-origin", // so that an isolated page can have it in a frame
       }),
       "Accept-Ranges": "bytes",
       "Cache-Control": "no-cache",

@@ -128,7 +128,7 @@ async function isolate(request) {
   const headers = new Headers(res.headers);
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
   headers.set("Cross-Origin-Embedder-Policy", "require-corp");
-  headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  headers.set("Cross-Origin-Resource-Policy", "cross-origin"); // an isolated page may have this one in a frame
   headers.set("Server-Timing", kept ? "kept" : "asked"); // for web/stats.js
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }

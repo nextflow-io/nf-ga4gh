@@ -46,12 +46,16 @@ export function editor(file, changed) {
     area.focus({ preventScroll: true }); // the button has gone
   };
   copy.onclick = async () => {
-    await navigator.clipboard.writeText(api.text);
     const say = (icon, label) => {
       copy.querySelector("use").setAttribute("href", `icons.svg#${icon}`);
       copy.title = copy.ariaLabel = label;
     };
-    say("check", "Copied");
+    try {
+      await navigator.clipboard.writeText(api.text);
+      say("check", "Copied");
+    } catch { // as in a frame that isn't allowed the clipboard
+      say("x", "This browser would not let the page copy it");
+    }
     setTimeout(say, 1500, "copy", "Copy the code");
   };
   const api = {

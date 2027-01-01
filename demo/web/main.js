@@ -13,14 +13,15 @@ import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
 import { setUpPlugin } from "./plugin.js";
-import { copyLink, linked, unlink } from "./share.js";
+import { copyLink, linked, linkTo, unlink } from "./share.js";
+import { embedded, start, started, takenOver, waits } from "./embed.js";
 import { COMPLIANCE, setUpCompliance } from "./compliance.js";
 import { credits, line, link, named, projects } from "./credits.js";
 import { editor } from "./editor.js";
 import { text as fileText } from "./files.js";
 import { startLoading } from "./loading.js";
 import { setUpDirectDashboard } from "./dashboard.js";
-import { machineIs, mark, noteRequest, noteStart, reloading, setUpStats, statsFor } from "./stats.js";
+import { begins, machineIs, mark, noteRequest, noteStart, reloading, setUpStats, statsFor } from "./stats.js";
 import { steady } from "./steady.js";
 import { setUpSheet } from "./sheet.js";
 import { checkSupport, createKernel, decodeSnapshot, loadKernelModule } from "./unkernel/web.mjs";
@@ -37,7 +38,8 @@ const touch = matchMedia("(pointer: coarse)");
 
 // Focusing the terminal opens a touch screen's keyboard, over half of the
 // page, so there only a tap on the terminal does it.
-const focusTerminal = () => touch.matches || term?.focus();
+// In a frame, only once the reader is in it: the focus is the page's around it until then.
+const focusTerminal = () => touch.matches || (embedded && !document.hasFocus()) || term?.focus();
 
 // How far the machine has got: the pill at the bottom of the terminal fills up,
 // and the animation over it comes together. Screen readers get the stage, not
@@ -100,6 +102,7 @@ function progress(fraction) {
 }
 // What went wrong has the terminal to itself, and as much room as it needs.
 function failed(text) {
+  start(); // in a frame, it takes the start button's place
   loading?.stop();
   loading = null;
   $("animation").hidden = true;
@@ -472,7 +475,8 @@ function setUpPanelTabs() {
     }
     document.dispatchEvent(new Event("viewchange"));
     if (focus) tab.focus();
-    tab.scrollIntoView({ block: "nearest", inline: "nearest" }); // in a narrow panel
+    // in a narrow panel. Not as the page opens: in a frame it scrolls the page around it too
+    if (keep) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
   for (const t of tabs) {
     t.onclick = () => select(t);
@@ -692,7 +696,8 @@ function run(command) {
   else if (runCommand) runCommand(command);
   else {
     pending = command;
-    status();
+    if (waits()) start(); // it needs the machine
+    else status();
   }
 }
 
@@ -742,7 +747,7 @@ function setUpAbout() {
   };
   $("how").addEventListener("toggle", drawDiagram);
   // Once closed, it doesn't open with the page again, but it does if an error closed it
-  const seen = localStorage.getItem("about") === "skip";
+  const seen = embedded || localStorage.getItem("about") === "skip";
   about.addEventListener("close", () => $("error").hidden && localStorage.setItem("about", "skip"));
   // the page has opened it already, before this script came, unless it was in doubt
   const shown = "shown" in about.dataset || seen || linkedExample();
@@ -957,7 +962,10 @@ function land(el) {
   // long slow ride, so it goes there at once and the ring says where it landed
   const view = $("examples-view").getBoundingClientRect();
   const far = Math.abs(el.getBoundingClientRect().top - view.top) > view.height * 1.5;
-  el.scrollIntoView({ block: "start", behavior: easy && !far ? "smooth" : "auto" });
+  const behavior = easy && !far ? "smooth" : "auto";
+  // scrollIntoView would scroll the page around a frame too
+  if (embedded) $("examples-view").scrollBy({ top: el.getBoundingClientRect().top - view.top, behavior });
+  else el.scrollIntoView({ block: "start", behavior });
   card.classList.remove("landed");
   void card.offsetWidth; // so that a second visit plays it again
   card.classList.add("landed");
@@ -1152,6 +1160,13 @@ function setUpSharing() {
   });
 }
 
+// In a frame (embed.js): the button that starts the machine, and one for the page itself,
+// as it is set up here. style.css shows them only there.
+function setUpEmbedded() {
+  $("start-demo").onclick = start;
+  $("own-tab").onclick = () => window.open(linkTo(setup()), "_blank", "noopener");
+}
+
 async function main() {
   // iPhones zoom in on a text field with small text, as the examples' code is, and stay so.
   // This stops that, and not zooming by hand there, which it would elsewhere.
@@ -1312,8 +1327,9 @@ async function main() {
   };
   $("stats").addEventListener("close", focusTerminal);
   const closed = closedWhile();
-  if (!closed) openAbout();
-  animate();
+  if (closed) start(); // the page asks about that instead
+  else openAbout();
+  if (!waits()) animate();
   const worker = startWorker();
   const dashboardReady = setUpDashboard(worker);
 
@@ -1330,6 +1346,7 @@ async function main() {
   fit.fit();
   setUpFontSize(fit);
   setUpSharing();
+  setUpEmbedded();
   setUpTouchScroll();
   // the terminal follows its box: the window, the splitter, the panel hidden or shown
   new ResizeObserver(() => fit.fit()).observe($("terminal"));
@@ -1473,7 +1490,16 @@ async function main() {
   testsRef = info.runnerRef ?? testsRef;
   Object.assign(tes, info.tes);
   showVersions(info);
-  if (info.cpus > 1 && await reloadForIsolation(await worker)) return;
+  if (waits()) {
+    $("start-size").textContent = `Downloads ${mib(info.compressedBytes)} MiB the first time, and more as it runs.`;
+    await started();
+    begins(); // for how long the start takes
+    animate();
+    status("Getting ready…");
+  }
+  // A frame is isolated only if the page around it is, so there a reload changes nothing
+  if (embedded) await worker && await takenOver();
+  else if (info.cpus > 1 && await reloadForIsolation(await worker)) return;
   // No isolation, as without service workers in the browsers that apps such as LinkedIn
   // open links in: a machine with one CPU doesn't need it.
   if (info.cpus > 1 && !crossOriginIsolated && info.fallback) {

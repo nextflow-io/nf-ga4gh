@@ -244,6 +244,13 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 #error-text { margin: 0 0 .75rem; color: #ff8a80; }
 #try-again { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #try-again[hidden] { display: none; }
+/* In a frame on another page, until the machine is asked for (embed.js) */
+#start { position: relative; max-width: 26rem; }
+#start p { margin: .9rem 0 0; font-size: .85rem; color: color-mix(in srgb, var(--term-fg) 75%, var(--term)); }
+#start-demo { padding: .6rem 1.2rem; font-size: 1rem; font-weight: 600; background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+:root:not([data-start]) #start, :root[data-start] #toast { display: none; }
+/* its address is only this page's: a tab of its own has another service worker, or none */
+:root[data-embedded] :is(#dashboard-tab, #share-open), :root:not([data-embedded]) #own-tab { display: none; }
 
 /* The pill at the bottom of the terminal: it fills up as the machine loads, goes
    once it has started, and later has other short messages */

@@ -4,6 +4,7 @@
 // model and network in that). The machine's logs are not in it: they can hold anything
 // that was typed, so anyone who wants them pastes them in themselves.
 import { EXAMPLES } from "./examples.js";
+import { embedded } from "./embed.js";
 
 const NEW_ISSUE = "https://github.com/nextflow-io/nf-ga4gh/issues/new?template=demo.yml";
 
@@ -49,6 +50,7 @@ async function environment() {
   return [
     ["Browser", `${browser}, on ${exact}`],
     ["Opened in", app ?? "the browser itself"],
+    ...(embedded ? [["Embedded", "in another page"]] : []), // not which one
     ["Window", `${innerWidth} × ${innerHeight}, at ${+devicePixelRatio.toFixed(2)}×${matchMedia("(pointer: coarse)").matches ? ", touch" : ""}`],
     ...(navigator.deviceMemory ? [["Memory", `${navigator.deviceMemory} GB${navigator.deviceMemory >= 8 ? " or more" : ""}`]] : []),
     ["Service worker", !("serviceWorker" in navigator) ? "not in this browser" : navigator.serviceWorker.controller ? "yes" : "not running"],

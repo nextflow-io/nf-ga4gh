@@ -4,13 +4,17 @@
 // this thread, even when the kernel is in a worker). Nothing is uploaded: the bytes
 // go from the disk to the machine in this tab.
 import { FsError } from "./unkernel/web.mjs";
+import { inAnotherSite } from "./embed.js";
 
-export const canOpenFolder = () => typeof globalThis.showDirectoryPicker === "function";
+const hasPicker = () => typeof globalThis.showDirectoryPicker === "function";
+export const canOpenFolder = () => hasPicker() && !inAnotherSite(); // browsers refuse it there
 
 // Where it does work, for the browsers where it doesn't: those have picked.js. Every
 // browser on an iPhone or an iPad is Safari underneath, Chrome and Edge included, so
 // this says "on a computer", which "Chrome and Edge" alone did not.
-export const whereFolderWorks = `To share a whole folder, which the machine can also save to, open this page in <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome or Edge on a computer, or Chrome on Android</a>.`;
+export const whereFolderWorks = hasPicker() && inAnotherSite()
+  ? "To share a whole folder, which the machine can also save to, open the demo in its own tab."
+  : `To share a whole folder, which the machine can also save to, open this page in <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome or Edge on a computer, or Chrome on Android</a>.`;
 
 // The browser's errors, as the guest's
 const CODES = {
