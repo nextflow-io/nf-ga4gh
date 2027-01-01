@@ -198,7 +198,9 @@ machine can write to; the other is a read-only copy of the files that were picke
 API (Chrome, Edge; not Firefox or Safari yet). The visitor picks a folder, and the page
 mounts it in the machine at `~/<its name>`, so a workflow reads and writes their real
 files: `nextflow run ~/data/main.nf --input ~/data/reads.fq`. The bytes go straight from
-the disk to the machine in that tab, and nothing is uploaded.
+the disk to the machine in that tab, and nothing is uploaded. It works both ways: a file
+changed or deleted in the machine is changed or deleted on the disk, with no undo, and
+the page says so beside the button.
 
 `web/folder.js` serves the folder to the machine as an unkernel `Fs` over 9p. The
 handlers run on the page's thread, even though the kernel is in a worker. A file the
