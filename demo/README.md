@@ -149,7 +149,7 @@ checks it, as CI does.
   saves it in the machine, and a reload puts it back.
 - The share button copies a link to the page as it is set up: `tab=tes`, `drs`,
   `live` or `examples`, `tasks=list` or `compliance`, `panel=hidden` or its width in percent,
-  `theme=dark` and `font=18`. Add `run=hello.nf`, or another example's file, to run it
+  `theme=light` and `font=18`. Add `run=hello.nf`, or another example's file, to run it
   once the machine has started.
 - The page remembers the theme, the text size, the tab and the panel's width.
 
@@ -174,7 +174,7 @@ In a frame, the page is a guest (`web/embed.js`):
 
 The settings of a link work here too (see [Using the page](#using-the-page)), and one more,
 `start=auto`, which doesn't wait for the button. For example,
-`?theme=dark&tab=live&run=hello.nf` starts in the dark theme, and runs `hello.nf` once
+`?theme=light&tab=live&run=hello.nf` starts in the light theme, and runs `hello.nf` once
 someone presses Start.
 
 - **Size:** up to 760 px wide it has the phone's layout, with one view at a time; wider,
