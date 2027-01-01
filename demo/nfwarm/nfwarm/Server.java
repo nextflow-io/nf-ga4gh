@@ -111,6 +111,22 @@ public class Server {
             if (getManager() == null) super.init(embedded);
         }
 
+        // The config can ask for another version than the one that is kept, as after the
+        // page's version menu. Nextflow only says that it starts that one: offline, it
+        // goes on with the plugin it has. So let go of the plugins, and set up afresh.
+        @Override
+        public void start(List<nextflow.plugin.PluginRef> specs) {
+            for (var spec : specs) {
+                var kept = getManager().getPlugin(spec.getId());
+                if (kept != null && spec.getVersion() != null && !spec.getVersion().equals(kept.getDescriptor().getVersion())) {
+                    super.stop();
+                    super.init(false);
+                    break;
+                }
+            }
+            super.start(specs);
+        }
+
         @Override
         public synchronized void stop() { }
     }
