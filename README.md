@@ -113,6 +113,25 @@ tes {
 }
 ```
 
+### Server errors
+
+When the TES server can't be reached or answers with status 429, 500, 502, 503 or 504 to a request for the status of a task, the plugin tries again at the next poll, and the run only fails if a task's status can't be read for 5 minutes. After three such errors in a row, it stops polling all tasks for 10 seconds, then checks with a single request whether the server is back. Other errors, for example 401 or 404, fail at once. The plugin doesn't retry a failed task submission, because the server may have created the task even if the response was lost, so a submission that fails during an outage still ends the run.
+
+### Task failures
+
+When a task script fails (`EXECUTOR_ERROR`), the task has the exit code that the TES server reports. When the server fails or cancels the task itself (`SYSTEM_ERROR` or `CANCELED`), for example because it can't pull the image or upload an output, Nextflow reports that instead, with the TES task ID and the end of the server's system logs. The exit status is then missing: it shows as `-`, and `task.exitStatus` is `Integer.MAX_VALUE`. The same holds if the server reports no exit code for an `EXECUTOR_ERROR`. If a command fails with an exit code and the server then ends the task as `SYSTEM_ERROR`, for example because an output is missing, `task.exitStatus` is that exit code.
+
+`errorStrategy` and `maxRetries` apply as usual, so a process can retry only the failures without an exit status:
+
+```groovy
+process {
+    errorStrategy = { task.exitStatus == Integer.MAX_VALUE ? 'retry' : 'finish' }
+    maxRetries = 3
+}
+```
+
+The plugin removes query strings from the URLs in the logs that it shows, because they can hold the signature of a presigned URL.
+
 ### Output globs
 
 TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin sends them as they are, apart from the first directory (see below), and declares one TES output for each alternative of a brace group, for example `*.bam` and `*.bai` for `*.{bam,bai}`. In a wildcard path, it sends an escaped `*`, `?`, `[` or `\` as a bracket expression (`[*]`, `[?]`, `[[]`, `[\\]`), because servers handle backslash escapes differently. What to know about outputs:
