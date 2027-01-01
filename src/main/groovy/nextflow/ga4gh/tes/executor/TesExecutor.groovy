@@ -16,6 +16,8 @@
 
 package nextflow.ga4gh.tes.executor
 
+import dev.failsafe.CircuitBreaker
+import dev.failsafe.event.CircuitBreakerStateChangedEvent
 import groovy.transform.CompileStatic
 import groovy.transform.PackageScope
 import groovy.transform.TypeCheckingMode
@@ -62,6 +64,8 @@ class TesExecutor extends Executor implements ExtensionPoint {
     private Path remoteBinDir
 
     private List<Path> remoteBinFiles = []
+
+    private final CircuitBreaker pollBreaker = newPollBreaker()
 
     @Override
     protected void register() {
@@ -124,6 +128,31 @@ class TesExecutor extends Executor implements ExtensionPoint {
 
     TaskServiceApi getClient() {
         client
+    }
+
+    /**
+     * Pauses the polling of all tasks while the TES server is down. One thread
+     * polls them in turn, so a server that doesn't answer would otherwise hold
+     * it for the client's timeout times the number of tasks. After the pause,
+     * a single request tells if the server is back.
+     */
+    @PackageScope
+    CircuitBreaker getPollBreaker() {
+        pollBreaker
+    }
+
+    static private CircuitBreaker newPollBreaker() {
+        return CircuitBreaker.builder()
+            .withFailureThreshold(3)
+            .withSuccessThreshold(1)
+            .withDelay(java.time.Duration.ofSeconds(10))
+            .onOpen { CircuitBreakerStateChangedEvent e ->
+                // not when it fails again after a pause
+                if( e.previousState == CircuitBreaker.State.CLOSED )
+                    log.warn "The TES endpoint is not responding properly -- polling of tasks is paused, and will be retried"
+            }
+            .onClose { log.info "The TES endpoint is responding again" }
+            .build()
     }
 
     @PackageScope
