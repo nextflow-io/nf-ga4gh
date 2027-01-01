@@ -357,11 +357,20 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .task.compliance-test .task-body { padding-left: .9rem; }
 .compliance-test .task-body h3 { margin: .8rem 0 .3rem; font-size: .8rem; color: var(--fg); }
 .compliance-test .task-body > h3:first-child { margin-top: .2rem; }
-.compliance-test .request b { padding: .05rem .4rem; border-radius: 4px; color: var(--link); background: color-mix(in srgb, currentColor 13%, transparent); font-size: .75rem; font-weight: 600; }
+.compliance-test .request { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .45rem; }
+.compliance-test .request code { min-width: 0; overflow-wrap: anywhere; }
+.compliance-test .wants { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.compliance-test .wants .icon { width: 1rem; height: 1rem; }
+.compliance-test .request .status { --kind: #1a7f37; color: var(--kind); }
+.compliance-test .request .status:not([data-kind="2"]) { --kind: #9a6700; }
+:root[data-theme="dark"] .compliance-test .request .status { --kind: #3fb950; }
+:root[data-theme="dark"] .compliance-test .request .status:not([data-kind="2"]) { --kind: #d29922; }
+.compliance-test .request b { flex: none; padding: .05rem .4rem; border-radius: 4px; color: var(--link); background: color-mix(in srgb, currentColor 13%, transparent); font-size: .75rem; font-weight: 600; }
 .compliance-test .request code { font-size: .9em; }
 .compliance-test .request + pre { margin-top: .35rem; }
 .compliance-test .expects { margin-top: .35rem; color: var(--muted); }
 .compliance-test .source { margin-top: .8rem; }
+.compliance-test .source a { display: inline-flex; align-items: center; gap: .35rem; }
 .result { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.2rem; height: 1.2rem; border: 2px solid var(--line); border-radius: 50%; }
 .result .icon { width: .9rem; height: .9rem; stroke-width: 3; }
 .result[data-looks="passed"] { border: 0; color: var(--link); background: color-mix(in srgb, currentColor 15%, transparent); }

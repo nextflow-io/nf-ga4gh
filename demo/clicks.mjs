@@ -191,7 +191,7 @@ const walk = async (size, options, tabs, folders = true) => {
   const test = page.locator(".compliance-test", { hasText: "Refuse an unknown backend parameter" });
   await test.locator("summary").click({ timeout: 15000 })
     .then(() => test.locator(".request + pre").waitFor({ timeout: 60000 }))
-    .then(async () => ok(/"INVALID"/.test(await test.innerText()) && /Expects status 400/.test(await test.innerText()), `${size}: a compliance test says what it sends`),
+    .then(async () => ok(/"INVALID"/.test(await test.innerText()) && /expects\s+400 Bad Request/.test(await test.innerText()), `${size}: a compliance test says what it sends`),
       (err) => ok(false, `${size}: a compliance test says what it sends`, err.message.split("\n")[0]));
   await page.screenshot({ path: join(shots, `${size}-${n++}-compliance.png`) });
 
