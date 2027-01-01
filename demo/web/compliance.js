@@ -1,6 +1,10 @@
 // The Compliance view of the TES tasks tab: GA4GH's own tests for TES servers
-// (examples/compliance.sh), test by test as they finish, then what each one checked.
-// It is drawn from the test runner's log, and from its report once that is written.
+// (examples/compliance.sh). Before they run it lists them, and each one opens to show the
+// requests it sends; then it marks each as it finishes, and adds what it checked.
+// It is drawn from the tests' own files, the test runner's log, and its report once
+// that is written.
+import { highlight } from "./code.js";
+import { aboutTime, takesFor } from "./examples.js";
 import { tes } from "./tes.js";
 
 export const COMPLIANCE = "sh compliance.sh";
@@ -15,11 +19,53 @@ echo @@; grep -E 'Provided server|Initiating Test-|Compliance Test-' ${LOG} 2> /
 echo @@; stat -c %Y ${LOG} 2> /dev/null || echo 0
 echo @@; at=$(stat -c %Y ${REPORT} 2> /dev/null || echo 0); echo $at
 echo @@; [ $at = 0 ] || [ $at = ${known} ] || cat ${REPORT}`;
+// The steps of every test, as JSON: the test runner's own way of reading its files, which
+// puts the templates they share in their place. Read once, when the first test is opened.
+const STEPS = `cd /opt/compliance && PYTHONPATH=lib python3 - << 'END'
+import glob, json, os, yaml
+def fill(x, args):
+    if isinstance(x, dict): return {k: fill(v, args) for k, v in x.items()}
+    if isinstance(x, list): return [fill(v, args) for v in x]
+    for k, v in args.items():
+        if x == "{" + k + "}": return v
+    return x
+def steps(jobs):
+    for job in jobs:
+        if "$ref" in job: yield from fill(yaml.safe_load(open(job["$ref"])), job.get("args", {}))
+        else: yield job
+print(json.dumps({os.path.basename(f)[:-4]: list(steps(yaml.safe_load(open(f))["jobs"])) for f in glob.glob("tests/*.yml")}))
+END`;
 
 const GROUPS = [["service_info", "Service info"], ["create_task", "Create tasks"], ["get_task", "Get a task"], ["list_tasks", "List tasks"], ["filter_task", "Filter tasks"], ["cancel_task", "Cancel tasks"], ["", "Other"]];
 const groupOf = (name) => GROUPS.find(([start]) => name.startsWith(start))[1];
 const nameOf = (path) => path.replace(/^.*\//, "").replace(/\.yml$/, "");
-const about = (text) => text.trim().replace(/^Job to (\w)/, (_, first) => first.toUpperCase()).replace(" a new TES Task", " a task").replace(/\bTES Task\b/, "task").replace(/\bTES tasks\b/, "tasks");
+// What each test is for, in a few words. One that isn't here, as in a newer version of
+// the test runner, has its own description.
+const TITLES = {
+  service_info: "Read the service info",
+  create_task: "Create a task",
+  create_task_backend_parameters: "Create a task with backend parameters",
+  create_task_backend_parameters_negative: "Refuse an unknown backend parameter",
+  create_task_functional: "Create a task and wait for it to finish",
+  create_task_ignore_error: "Create a task that ignores an error",
+  create_task_inputs: "Create a task with inputs",
+  create_task_optional_filetype: "Create a task without file types",
+  create_task_outputs: "Create a task with outputs",
+  create_task_streamable: "Create a task with a streamable input",
+  get_task_minimal: "Get the minimal view",
+  get_task_basic: "Get the basic view",
+  get_task_full: "Get the full view",
+  list_tasks_minimal: "List the minimal view",
+  list_tasks_basic: "List the basic view",
+  list_tasks_full: "List the full view",
+  list_tasks_page_size: "Limit the size of a page",
+  list_tasks_page_token: "Get the next page",
+  filter_task_by_name: "Filter by name",
+  filter_task_by_state: "Filter by state",
+  filter_task_by_tag: "Filter by tag",
+  cancel_task: "Cancel a task",
+  cancel_task_functional: "Cancel a task and wait for it to stop",
+};
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const make = (tag, className = "", ...inside) => {
@@ -38,13 +84,13 @@ function parse(out) {
   const [running, descriptions, log, logAt, reportAt, report] = out.split(/^@@\n/m);
   const tests = descriptions.trim().split("\n").filter(Boolean).map((line) => {
     const [, file, text] = /^([^:]+):description:(.*)$/.exec(line);
-    return { name: nameOf(file), about: about(text) };
+    return { name: nameOf(file), about: TITLES[nameOf(file)] ?? text.trim() };
   });
   const state = {}; // by the test's name: running, PASS, FAIL or SKIP
   for (const [, name] of log.matchAll(/Initiating Test-\d+ for (\S+)/g)) state[nameOf(name)] = "running";
   for (const [, name, how] of log.matchAll(/Compliance Test-\d+ for (\S+) (successful|failed)/g)) state[nameOf(name)] = how === "failed" ? "FAIL" : "PASS";
-  const [, server, version] = /Provided server: (\S+) version: (\S+)/.exec(log) ?? [];
-  return { running: running.includes("running"), tests, state, server, version, logAt: Number(logAt), reportAt: Number(reportAt), report: report?.trim() };
+  const [, server] = /Provided server: (\S+)/.exec(log) ?? [];
+  return { running: running.includes("running"), tests, state, server, logAt: Number(logAt), reportAt: Number(reportAt), report: report?.trim() };
 }
 
 // The report's tests, with their checks. A test's end is written as its start, so how
@@ -52,10 +98,10 @@ function parse(out) {
 function results({ phases }) {
   return phases.map((phase, i) => ({
     name: nameOf(phase.phase_name),
-    about: about(phase.phase_description),
+    about: TITLES[nameOf(phase.phase_name)] ?? phase.phase_description,
     status: phase.tests.length ? phase.status : "SKIP",
     seconds: phases[i + 1] ? (Date.parse(phases[i + 1].start_time) - Date.parse(phase.start_time)) / 1000 : 0,
-    steps: phase.tests,
+    done: phase.tests,
   }));
 }
 
@@ -69,22 +115,51 @@ function mark(status) {
   return el;
 }
 
-function checks(steps) {
-  return steps.flatMap((step) => {
-    const list = make("ul", "checks");
-    for (const { status, message, case_name, log_messages = [] } of step.cases) {
-      const item = make("li", "", mark(status), make("span", "", message || case_name));
-      const log = log_messages.filter((line) => line && line !== "No logs for success").join("\n");
-      if (status !== "PASS" && log) item.lastChild.append(make("pre", "", log));
-      list.append(item);
-    }
-    return [make("h3", "", step.test_description || step.test_name), list];
-  });
+// What the test runner says of a check that passed, in plainer words. What it says of one
+// that failed is left as it is, to be looked up.
+const PLAINER = [[/^Proper JSON format in request body/, "The request is valid JSON"], [/^Request Body Schema validation successful/, "The request follows the TES schema"],
+  [/ Successful Response status code$/, "The status is the expected one"], [/^Response Schema validation successful/, "The response follows the TES schema"],
+  [/^Filter-\d+ passed/, "The values are the expected ones"]];
+const plainer = (message) => PLAINER.find(([says]) => says.test(message))?.[1] ?? message;
+
+function checks(step) {
+  const list = make("ul", "checks");
+  for (const { status, message, case_name, log_messages = [] } of step.cases) {
+    const item = make("li", "", mark(status), make("span", "", status === "PASS" ? plainer(message || case_name) : message || case_name));
+    const log = log_messages.filter((line) => line && line !== "No logs for success").join("\n");
+    if (status !== "PASS" && log) item.lastChild.append(make("pre", "", log));
+    list.append(item);
+  }
+  return list;
 }
 
-// `run` starts the tests in the terminal. Returns `asked`, for when something else did,
-// and `look`, which reads the machine again: `exec` runs a command there.
-export function setUpCompliance(box, run) {
+// What a step sends, and what has to come back
+function request({ operation, endpoint, query_parameters = [], request_body, response = {}, polling, env_vars, filter = [] }) {
+  const query = query_parameters.flatMap((p) => Object.entries(p)).flatMap(([k, v]) => [v].flat().map((one) => `${k}=${one}`)).join("&");
+  const line = make("p", "request", make("b", "", operation), " ", make("code", "", `/v1${endpoint}${query ? `?${query}` : ""}`));
+  const parts = [line];
+  if (request_body) {
+    const pre = make("pre");
+    pre.innerHTML = highlight(request_body.trim(), "body.json");
+    parts.push(pre);
+  }
+  const wants = [`status ${Object.keys(response)[0] ?? 200}`];
+  for (const { path, size, value } of filter) {
+    const what = path.replace("$response.", "");
+    if (value !== undefined) wants.push(`${what} ${/^\s*\{/.test(value) ? "with the same values" : `of ${value}`}`);
+    if (size !== undefined && value === undefined) wants.push(`${size} in ${what}`);
+  }
+  parts.push(make("p", "expects", `Expects ${wants.join(", ")}${polling ? `. Asks every ${polling.interval} s until the task ${env_vars?.check_cancel ? "is cancelled" : "has finished"}` : ""}`));
+  return parts;
+}
+
+// The server they are for, without which a result says little
+const tested = (server) => (server && server.replace(/\/$/, "") !== tes.endpoint ? server : [tes.name, tes.version].filter(Boolean).join(" "));
+
+// `run` starts the tests in the terminal, and `source` is where a test's file is on the
+// web. Returns `asked`, for when something else started them, and `look`, which reads the
+// machine again: `exec` runs a command there.
+export function setUpCompliance(box, run, source) {
   const title = make("b", "compliance-title"), note = make("p", "hint"), bar = make("progress");
   const again = make("button", "primary", icon("player-play"), make("span")), save = make("button", "", icon("download"), "Report");
   const list = make("div", "compliance-tests");
@@ -92,9 +167,9 @@ export function setUpCompliance(box, run) {
   bar.setAttribute("aria-label", "Tests finished");
   again.type = save.type = "button";
   save.title = "Download the report (JSON)";
-  box.append(make("div", "compliance-head", make("div", "", title, note), make("div", "compliance-buttons", again, save)), bar, list);
+  box.append(make("div", "compliance-head", title, make("div", "compliance-buttons", again, save), note), bar, list);
 
-  let report = null, text = "", at = 0, waiting = false, idle = 0, drawn = "";
+  let report = null, text = "", at = 0, waiting = false, idle = 0, known = [], read = null, steps = null;
   again.onclick = () => run(COMPLIANCE);
   save.onclick = () => {
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
@@ -102,52 +177,103 @@ export function setUpCompliance(box, run) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
-  const show = ({ said, more = "", tests, busy = false, whole = false }) => {
+  // The rows stay, and only what changes in them is drawn again: one can be open, and
+  // being read, while the tests run.
+  const rows = new Map(), groups = new Map(); // by the test's name, and the group's
+  const open = async (row) => {
+    if (!row.el.open) return;
+    const { test } = row, drawn = `${Boolean(steps)} ${test.done ? at : ""}`;
+    if (row.drawn === drawn) return;
+    row.drawn = drawn;
+    const ran = test.done ?? [], sends = steps?.[test.name] ?? [];
+    const parts = [], count = Math.max(ran.length, sends.length);
+    for (let i = 0; i < count; i++) {
+      const about = ran[i]?.test_description || sends[i]?.description || ran[i]?.test_name || "";
+      parts.push(make("h3", "", count > 1 ? `${i + 1}. ${about}` : about), ...(sends[i] ? request(sends[i]) : []), ...(ran[i] ? [checks(ran[i])] : []));
+    }
+    if (!steps) parts.push(make("p", "hint", read ? "Reading the test…" : "The requests can't be read now. Close this and open it to try again."));
+    const link = Object.assign(make("a", "", "This test on GitHub"), { href: source(test.name), target: "_blank", rel: "noopener" });
+    row.body.replaceChildren(...parts, make("p", "source", link));
+  };
+  let exec = null;
+  const opened = (row) => {
+    row.drawn = null;
+    if (row.el.open && !steps) {
+      read ??= exec(STEPS).then((out) => { steps = JSON.parse(out); })
+        .catch((err) => console.debug("compliance:", err)) // busy, or stopped: the next one opened asks again
+        .finally(() => {
+          read = null;
+          for (const each of rows.values()) open(each);
+        });
+    }
+    open(row);
+  };
+  const draw = (tests) => {
+    for (const test of tests) {
+      if (rows.has(test.name)) continue;
+      const row = { mark: make("span"), time: make("span", "task-time"), body: make("div", "task-body") };
+      row.el = make("details", "task compliance-test", make("summary", "", row.mark, make("b", "", test.about), row.time), row.body);
+      row.el.ontoggle = () => opened(row);
+      rows.set(test.name, row);
+      const name = groupOf(test.name);
+      if (!groups.has(name)) groups.set(name, { el: make("section"), count: make("span", "task-time"), rows: [] });
+      groups.get(name).rows.push(row);
+    }
+    if (known.length !== rows.size) {
+      known = [...rows.keys()];
+      list.replaceChildren(...GROUPS.filter(([, name]) => groups.has(name)).map(([, name]) => {
+        const group = groups.get(name);
+        group.el.replaceChildren(make("h3", "", name, group.count), make("div", "compliance-group", ...group.rows.map((row) => row.el)));
+        return group.el;
+      }));
+    }
+    const failed = tests.filter((t) => t.status === "FAIL");
+    for (const test of tests) {
+      const row = rows.get(test.name), before = row.test?.status;
+      row.test = test;
+      if (before !== test.status || !row.mark.dataset.looks) {
+        const now = mark(test.status);
+        row.mark.replaceWith(now);
+        row.mark = now;
+        if (test.status === "FAIL" && test.done && failed.length === 1) row.el.open = true;
+      }
+      const count = test.done?.reduce((n, step) => n + step.cases.length, 0);
+      row.time.textContent = [count && plural(count, "check"), test.seconds >= 1 && `${test.seconds} s`].filter(Boolean).join(", ");
+      open(row);
+    }
+    for (const { count, rows: own } of groups.values()) {
+      const passed = own.filter((row) => row.test.status === "PASS").length;
+      count.textContent = own.some((row) => row.test.status) ? `${passed} of ${own.length} passed` : String(own.length);
+    }
+  };
+
+  const show = ({ said, more = "", server, tests, busy = false, whole = false, looks = "" }) => {
     box.dataset.ran = tests.length ? "yes" : "no"; // nothing yet: the head sits in the middle
-    title.textContent = said;
-    note.textContent = more;
+    title.replaceChildren(...(looks ? [mark(looks)] : []), said);
+    note.textContent = [tested(server), more].filter(Boolean).join(" · ");
     again.disabled = busy;
-    again.lastChild.textContent = busy ? "Running" : whole || tests.some((t) => t.status) ? "Run again" : "Run the tests";
+    again.lastChild.textContent = busy ? "Running" : whole || tests.some((t) => t.status) ? "Run again" : "Run";
     save.hidden = !whole;
     bar.hidden = !busy;
     bar.max = tests.length || 1;
     bar.value = tests.filter((t) => t.status && t.status !== "running").length;
-    const now = JSON.stringify([whole && at, tests.map((t) => t.status)]);
-    if (now === drawn) return;
-    drawn = now;
-    const groups = Map.groupBy(tests, (t) => groupOf(t.name)), rows = [];
-    for (const [, group] of GROUPS) {
-      if (!groups.has(group)) continue;
-      rows.push(make("h3", "", group));
-      for (const test of groups.get(group)) {
-        const line = [mark(test.status), make("b", "", test.about)];
-        if (!test.steps) {
-          rows.push(make("div", "task compliance-test", ...line));
-          continue;
-        }
-        const count = test.steps.reduce((n, step) => n + step.cases.length, 0);
-        const row = make("details", "task compliance-test", make("summary", "", ...line,
-          make("span", "task-time", `${plural(count, "check")}${test.seconds >= 1 ? `, ${test.seconds} s` : ""}`)));
-        row.open = test.status === "FAIL" && tests.filter((t) => t.status === "FAIL").length === 1;
-        // filled in when it is opened, as there are close to 200
-        const fill = () => row.open && row.children.length === 1 && row.append(make("div", "task-body", ...checks(test.steps)));
-        row.ontoggle = fill;
-        fill();
-        rows.push(row);
-      }
-    }
-    list.replaceChildren(...rows);
+    if (tests.length) draw(tests);
   };
-  const nothing = (said = "Not run yet") => show({ said, more: "They take about a minute, in the terminal.", tests: [] });
-  nothing();
+  const plain = () => [...rows.values()].map(({ test: { name, about } }) => ({ name, about })); // none of them run yet
+  const ready = (tests) => show({
+    said: "TES v1.1 compliance tests", tests,
+    more: [tests.length && plural(tests.length, "test"), `about ${aboutTime(takesFor(COMPLIANCE))}`].filter(Boolean).join(" · "),
+  });
+  ready([]);
 
   return {
     asked() {
       waiting = true;
       idle = 0;
-      show({ said: "Starting the tests…", more: "They start once the terminal is free.", tests: [], busy: true });
+      show({ said: "Starting the tests…", more: "They start once the terminal is free.", tests: plain(), busy: true });
     },
-    async look(exec, terminalBusy) {
+    async look(run, terminalBusy) {
+      exec = run;
       const now = parse(await exec(reading(at)));
       if (now.report) {
         text = now.report;
@@ -160,23 +286,21 @@ export function setUpCompliance(box, run) {
       if (now.running) waiting = false;
       else if (waiting && (terminalBusy || idle++ < 3)) return;
       waiting = false;
-      const where = (server) => (server && server.replace(/\/$/, "") !== tes.endpoint ? server : `${tes.name}, the server in this tab`);
-      const version = now.version ? `TES ${now.version}` : "";
       if (now.running) {
         const tests = now.tests.map((t) => ({ ...t, status: now.state[t.name] })), done = tests.filter((t) => t.status && t.status !== "running").length;
         const failed = tests.filter((t) => t.status === "FAIL").length;
-        show({ said: !Object.keys(now.state).length ? "Starting the tests…" : `${done} of ${plural(tests.length, "test")} finished${failed ? `, ${failed} failed` : ""}`, more: [version, where(now.server)].filter(Boolean).join(" · "), tests, busy: true });
+        show({ said: !Object.keys(now.state).length ? "Starting the tests…" : `${done} of ${plural(tests.length, "test")} finished${failed ? `, ${failed} failed` : ""}`, server: now.server, tests, busy: true });
       } else if (now.logAt && !over && now.logAt > at) {
         show({ said: "Stopped before the end", more: "The tests did not all run.", tests: now.tests.map((t) => ({ ...t, status: now.state[t.name] === "running" ? "stopped" : now.state[t.name] })) });
       } else if (report) {
         const tests = results(report), passed = tests.filter((t) => t.status === "PASS").length, skipped = tests.filter((t) => t.status === "SKIP").length;
-        const { summary, phases } = report, count = summary.passed + summary.failed;
+        const { summary, phases } = report, count = summary.passed + summary.failed, all = passed === tests.length - skipped;
         const seconds = (Date.parse(phases.at(-1).end_time) - Date.parse(phases[0].start_time)) / 1000;
         show({
-          said: `${passed} of ${plural(tests.length - skipped, "test")} passed`, whole: true, tests,
-          more: [summary.failed ? `${summary.passed} of ${count} checks passed` : plural(count, "check"), version, where(report.platform_name), `${seconds}\u00a0s`].filter(Boolean).join(" · "),
+          said: all ? `All ${plural(passed, "test")} passed` : `${passed} of ${plural(tests.length - skipped, "test")} passed`, looks: all ? "PASS" : "FAIL", whole: true, tests,
+          more: [summary.failed ? `${summary.passed} of ${count} checks passed` : plural(count, "check"), `${seconds}\u00a0s`].join(" · "), server: report.platform_name,
         });
-      } else nothing();
+      } else ready(now.tests);
     },
   };
 }

@@ -168,7 +168,7 @@ export function offerFiles(picked, { pick, title, about, folder, clear }, before
     title.textContent = count ? "Add more files\u2026" : "Add files\u2026";
     about.textContent = count
       ? `${count} ${count === 1 ? "file" : "files"} (${saySize(picked.fs.size())}) in ~/${picked.name}, as a read-only copy.`
-      : "The machine gets a read-only copy of the files you pick. Nothing is uploaded.";
+      : "Everything stays in your browser. The demo reads a copy of your files and can\u2019t change the originals.";
     clear.hidden = !count;
   });
 }

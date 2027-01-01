@@ -10,7 +10,7 @@ export const canOpenFolder = () => typeof globalThis.showDirectoryPicker === "fu
 // Where it does work, for the browsers where it doesn't: those have picked.js. Every
 // browser on an iPhone or an iPad is Safari underneath, Chrome and Edge included, so
 // this says "on a computer", which "Chrome and Edge" alone did not.
-export const whereFolderWorks = `A live folder, which the machine can also write to, needs the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a>: <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome or Edge on a computer, Chrome on Android</a>.`;
+export const whereFolderWorks = `To share a whole folder, which the machine can also save to, open this page in <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome or Edge on a computer, or Chrome on Android</a>.`;
 
 // The browser's errors, as the guest's
 const CODES = {

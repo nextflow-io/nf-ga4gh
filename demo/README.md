@@ -139,7 +139,7 @@ checks it, as CI does.
 - The terminal is a real shell, with `curl`, `jq` and `tmux`. `exit` starts a new
   one. Buttons type their commands at its prompt, and wait if something is running.
 - **TES tasks** shows Funnel's own dashboard, a list of the tasks that works with any TES
-  server, or the results of GA4GH's compliance tests (`web/compliance.js`). **DRS objects** shows what `drs-lite` serves.
+  server, or GA4GH's compliance tests (`web/compliance.js`): what each one sends, and how it went. **DRS objects** shows what `drs-lite` serves.
 - **Diagram** draws the last `nextflow run`, or one of the nine before it, from
   Nextflow's log and the two servers' APIs. It can save the run as an animated SVG or
   a GIF.

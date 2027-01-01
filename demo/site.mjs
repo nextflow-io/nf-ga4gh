@@ -49,14 +49,14 @@ async function main() {
   console.log(`site in ${site}`);
 }
 
-// The versions of the other TES clients in the machine, from where they are pinned
+// The versions of the other TES clients in the machine, and of the compliance tests, from where they are pinned
 async function clients() {
   const pinned = async (file, version) => {
     const found = version.exec(await readFile(join(here, file), "utf8"));
     if (!found) throw new Error(`no version in ${file}: update clients() in site.mjs`);
     return found[1];
   };
-  return { sprocket: await pinned("fetch-assets.sh", /sprocket:v([0-9.]+)/), pyTes: await pinned("compliance/requirements.txt", /^py-tes==([0-9.]+)/m) };
+  return { runnerRef: await pinned("fetch-assets.sh", /RUNNER_REF:-([0-9a-f]{40})/), sprocket: await pinned("fetch-assets.sh", /sprocket:v([0-9.]+)/), pyTes: await pinned("compliance/requirements.txt", /^py-tes==([0-9.]+)/m) };
 }
 
 // A saved machine, in parts. Returns what the page needs to know of them.

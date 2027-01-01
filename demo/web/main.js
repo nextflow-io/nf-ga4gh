@@ -53,7 +53,7 @@ function status(stage, detail = "") {
   if (first.textContent !== stage) first.textContent = stage;
   second.textContent = detail;
 }
-// The pill rises into place, and goes back down when it is done (style.css).
+// The pill rises into place, and fades out when it is done (style.css).
 function showToast(again = false) {
   const el = $("toast");
   clearTimeout(toast.timer);
@@ -65,10 +65,10 @@ function showToast(again = false) {
   standPill();
   placeHint?.();
 }
-// Where the pill stands. At the foot of the terminal, as a status line does — except
-// while the examples are up: there it stands at the top of the terminal's area instead,
-// above them. The blocks then keep their line whether it is up or not, and the pill
-// covers none of them.
+// Where the pill stands, settled as it comes up: it never moves while it shows, so the
+// one that counts the start fades out where it was. At the foot of the terminal, as a
+// status line does — except over the examples: a message that comes while they are up
+// stands at the top of the terminal's area, above them, and covers none of them.
 function standPill() {
   const el = $("toast"), over = !$("term-start").hidden;
   const area = $("terminal").getBoundingClientRect(), under = el.offsetParent?.getBoundingClientRect();
@@ -671,6 +671,7 @@ const isRun = (command) => command.startsWith("nextflow run ");
 let queue; // the runner in the terminal's corner (queue.js), set up with the page
 let proxied = false; // whether sw.js answers for the kernel's workers (workerIsAnswered)
 let compliance; // setUpCompliance()
+let testsRef = "HEAD"; // the commit that its tests are from, once demo.json has said it
 let examples; // setUpExamples()
 
 function run(command) {
@@ -1160,7 +1161,7 @@ async function main() {
   setUpPanelTabs();
   setUpViews();
   setUpTasksAs();
-  compliance = setUpCompliance($("compliance-results"), run);
+  compliance = setUpCompliance($("compliance-results"), run, (test) => `https://github.com/ga4gh/openapi-test-runner/blob/${testsRef}/tests/${test}.yml`);
   const live = setUpLive($("live-view"), run, () => shown("live") && !covered() && !document.hidden, (count, running) => {
     for (const badge of [$("live-count"), $("live-badge")]) {
       badge.textContent = count;
@@ -1343,7 +1344,6 @@ async function main() {
     const box = $("term-start");
     if (!on) {
       box.hidden = true;
-      standPill(); // back to the foot, with nothing to stand over
       lineUp();
       return;
     }
@@ -1359,11 +1359,9 @@ async function main() {
       });
     }
     box.hidden = false;
-    standPill(); // it stands above the block while the block is up
     // in the middle of what is under the bar, as the diagram's block is in the middle of
     // what is under its tabs, so that the two sit at the same height; but never over the
-    // foot's own strip, nor over the pill that counts the machine's start, which takes a
-    // lane at the bottom of the terminal's area while it is up. On a tall window the
+    // foot's own strip. On a tall window the
     // block keeps the height it shares with the diagram; on a short one it rises.
     lineUp();
   }
@@ -1372,7 +1370,7 @@ async function main() {
   // views does not move the eye. The line is where a block of --empty-block would sit in
   // the middle of the pane, unless that would push it past the end of the terminal's own
   // area, which stops above the foot: then they all rise by as much as it needs. The
-  // pill never moves them: while they are up it stands above them (standPill).
+  // pill never moves them (standPill).
   function lineUp() {
     const box = $("term-start"); // the panel's own view, whichever of them is up: they share a box
     const pane = document.querySelector("#tasks .view:not([hidden])")?.getBoundingClientRect();
@@ -1470,6 +1468,7 @@ async function main() {
   }
 
   const info = JSON.parse(await fileText("demo.json"));
+  testsRef = info.runnerRef ?? testsRef;
   Object.assign(tes, info.tes);
   showVersions(info);
   if (info.cpus > 1 && await reloadForIsolation(await worker)) return;

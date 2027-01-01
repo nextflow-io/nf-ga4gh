@@ -1,5 +1,6 @@
 // The examples' code, coloured as GitHub does it: just enough of Nextflow's
-// language, WDL, Python and sh for the files in examples/.
+// language, WDL, Python and sh for the files in examples/, and JSON for what the
+// compliance tests send.
 const STRINGS = String.raw`"""[^]*?"""|'''[^]*?'''|"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'`;
 const LANGUAGES = {
   nf: {
@@ -24,6 +25,11 @@ const LANGUAGES = {
     keyword: String.raw`\b(?:import|from|as|def|return|if|else|elif|for|in|while|not|and|or|with|None|True|False)\b`,
     constant: String.raw`\b\d[\d.]*\b`,
     function: String.raw`\b\w+(?=\()`,
+  },
+  json: {
+    function: String.raw`"(?:\\[^]|[^"\\])*"(?=\s*:)`,
+    string: String.raw`"(?:\\[^]|[^"\\])*"`,
+    constant: String.raw`-?\b\d[\d.]*\b|\b(?:true|false|null)\b`,
   },
   sh: {
     comment: String.raw`^[ \t]*#.*`,

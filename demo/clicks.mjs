@@ -56,12 +56,24 @@ const walk = async (size, options, tabs, folders = true) => {
   page.on("pageerror", (e) => errors.push(`${size}: ${e.message.slice(0, 160)}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${size}: ${m.text().slice(0, 160)}`));
   await page.addInitScript(() => localStorage.setItem("about", "skip"));
+  // where the pill that counts the start stands, for as long as it shows without moving in
+  await page.addInitScript(() => {
+    window.stood = new Set();
+    const look = () => {
+      const pill = document.querySelector("#toast.loading:not([hidden])");
+      if (pill && !pill.getAnimations().some((a) => a.animationName === "rise")) window.stood.add(Math.round(pill.getBoundingClientRect().top));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   // the phone is an iPhone, which cannot open a folder, though the browser playing it can
   if (!folders) await page.addInitScript(() => { delete Window.prototype.showDirectoryPicker; delete window.showDirectoryPicker; });
   await page.goto(base);
   await page.waitForFunction(() => document.querySelector("#loading")?.hidden, null, { timeout: 180000 });
   await page.waitForTimeout(1500);
   ok(true, `${size}: the machine is up`);
+  const stood = await page.evaluate(() => [...window.stood]);
+  ok(stood.length === 1, `${size}: the pill goes where it stood, without a jump`, `${stood.join(", ")} px from the top`);
 
   const press = async (where, what) => {
     const before = errors.length;
@@ -85,6 +97,9 @@ const walk = async (size, options, tabs, folders = true) => {
   for (const [where, what] of [["#font-smaller", "the smaller type"], ["#font-larger", "the larger type"],
     ["#theme", "the light and the dark"], ["#share-open", "share"], ["#about-open", "the information card"]]) await press(where, what);
   ok(await page.locator("#about[open]").count() === 1, `${size}: the card is open`);
+  await page.waitForSelector("#diagram-player .chapters button", { timeout: 10000 }).catch(() => {});
+  const shows = () => page.evaluate(() => document.querySelector("#diagram-player .chapters").getBoundingClientRect().bottom <= document.querySelector("#about .dialog-body").getBoundingClientRect().bottom);
+  ok(await shows(), `${size}: the card shows its whole timeline`);
   await press("#about .dialog-close button", "the card's close button");
   await shut();
 
@@ -153,6 +168,16 @@ const walk = async (size, options, tabs, folders = true) => {
     for (let i = 0; i < Math.min(await inside.count(), 3); i++) await press(`:is(#tes-view, #drs-view, #live-view, #examples-view):visible button:visible >> nth=${i}`, `${what}, button ${i + 1}`);
     await shut();
   }
+
+  // The compliance tests are listed before they run, and say what they send
+  await press(tabs.find(([what]) => what === "tes")[1], "the TES tasks tab, for compliance");
+  await press("#tasks-as [data-as=compliance]", "Compliance");
+  const test = page.locator(".compliance-test", { hasText: "Refuse an unknown backend parameter" });
+  await test.locator("summary").click({ timeout: 15000 })
+    .then(() => test.locator(".request + pre").waitFor({ timeout: 60000 }))
+    .then(async () => ok(/"INVALID"/.test(await test.innerText()) && /Expects status 400/.test(await test.innerText()), `${size}: a compliance test says what it sends`),
+      (err) => ok(false, `${size}: a compliance test says what it sends`, err.message.split("\n")[0]));
+  await page.screenshot({ path: join(shots, `${size}-${n++}-compliance.png`) });
 
   const links = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => ({
     name: (a.textContent || a.getAttribute("aria-label") || "").trim().slice(0, 30), href: a.href, target: a.target, rel: a.rel,
