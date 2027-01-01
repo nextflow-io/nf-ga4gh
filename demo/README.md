@@ -67,6 +67,7 @@ is used; `out/` keeps it) and serves `web/` as it is. Edit a file and reload.
 | The examples, everywhere on the page | `web/examples.js`, and their code in `examples/` |
 | The DRS servers | `web/drs.js` |
 | The credits | `web/credits.js` |
+| The versions of nf-ga4gh to pick from | `plugins.mjs`, and the menu in `web/plugin.js` |
 | The comparison of TES servers, at `matrix/` | `web/matrix/matrix.js` |
 | The diagram | `architecture.py`, which writes `architecture.svg` and `web/diagram.json` |
 | The icon, and the picture that links show | `pictures.mjs` |
@@ -121,6 +122,7 @@ checks it, as CI does.
 | `versions.mjs` | Reads the versions of what was built, for the page |
 | `run.mjs` | Runs commands or the examples on the saved machine, in Node |
 | `site.mjs` | Assembles the page and the machine in `out/site/` |
+| `plugins.mjs` | Gets the other releases of nf-ga4gh from Nextflow's registry |
 | `guide.mjs` | Turns `web/guide.md` into HTML |
 | `reuse.sh` | Lets a merge use the machine that its pull request built, in GitHub Actions |
 | `preview.mjs`, `serve.mjs` | Serve the page while you edit it, and the assembled site |
@@ -139,7 +141,7 @@ checks it, as CI does.
 - The terminal is a real shell, with `curl`, `jq` and `tmux`. `exit` starts a new
   one. Buttons type their commands at its prompt, and wait if something is running.
 - **TES tasks** shows Funnel's own dashboard, a list of the tasks that works with any TES
-  server, or the results of GA4GH's compliance tests (`web/compliance.js`). **DRS objects** shows what `drs-lite` serves.
+  server, or GA4GH's compliance tests (`web/compliance.js`): what each one sends, and how it went. **DRS objects** shows what `drs-lite` serves.
 - **Diagram** draws the last `nextflow run`, or one of the nine before it, from
   Nextflow's log and the two servers' APIs. It can save the run as an animated SVG or
   a GIF.
@@ -189,7 +191,10 @@ someone presses Start.
 
 ## Your own files
 
-The Examples menu offers **Open a folder…** in browsers with the File System Access
+The Examples menu and the Examples tab offer two ways in. One is a live folder, which the
+machine can write to; the other is a read-only copy of the files that were picked.
+
+**Open a folder…** is there in browsers with the File System Access
 API (Chrome, Edge; not Firefox or Safari yet). The visitor picks a folder, and the page
 mounts it in the machine at `~/<its name>`, so a workflow reads and writes their real
 files: `nextflow run ~/data/main.nf --input ~/data/reads.fq`. The bytes go straight from
@@ -200,6 +205,15 @@ handlers run on the page's thread, even though the kernel is in a worker. A file
 guest writes is held in the page until it closes or syncs it, and then written out in
 one go, because the browser's writable files only reach the disk at close. Closing the
 folder from the menu unmounts it.
+
+**Add files…** is there in every browser, on phones too, where it is the only way:
+`nextflow run main.nf --input ~/files/reads.fq`. It is a plain file input, and
+`web/picked.js` serves the `File`s it returns at `~/files`, where a write answers
+"Read-only file system". Files can be added more than once: a name that is taken gets a
+number (`image-2.jpg`), as an iPhone may call every photo the same. On a computer,
+**Copy a folder…** brings in all the files of a folder the same way. Nothing is uploaded
+here either. The files are as they were when they were picked: if one changes on the
+disk, the browser may refuse to read it until it is added again.
 
 ## DRS
 
@@ -225,11 +239,18 @@ and saves the machine with it. `nextflow run` hands its arguments to that JVM.
 - A JVM can't change its folder, so runs outside the home folder start cold. So does a
   second run while one is in progress, and any run with `NXF_WARM=false`.
 - The plugin system stays loaded between runs. `.nextflow/plr/` has to stay for that.
+- The menu under the terminal changes nf-ga4gh to another release, from 1.6.2 on: the
+  newest five, as the registry has them when the site is assembled. `nfwarm/use-plugin`
+  puts it in the machine and has the JVM load it, in 2 or 3 seconds. Without that the JVM
+  would keep the plugin it has, while Nextflow's log said it had started the other.
 - Every visitor's first run has the same name, as the random numbers are saved too.
 
 **The files are on a disk, not in memory.** `root.erofs` has Java, Nextflow, Funnel and
 the rest. The page reads the parts it needs with Range requests, and `site.mjs` puts
-those that the examples read (`out/reads.json`, from `run.mjs --examples`) first.
+those that the examples read (`out/reads.json`, from `run.mjs --examples`) first — the
+pieces the machine's start reads ahead of the rest, and how many those are. A first
+visit asks for the start's pieces in one request, and leaves an example's until it is
+run (`web/disk.js`).
 
 **Java and Nextflow are cut down.** Java is a `jlink` runtime with only the modules
 that Nextflow uses. Nextflow starts straight from its jar, without its launcher.
@@ -300,7 +321,7 @@ The host needs to:
 
 `.github/workflows/demo.yml` builds the demo on each pull request that changes it, and
 publishes it from `main`. To turn publishing on, set **Settings → Pages → Source** to
-**GitHub Actions**.
+**GitHub Actions**. A new release of the plugin starts a build too (`demo-release.yml`).
 
 - A full build takes about 9 minutes. The machine is kept in the repository's Actions
   cache until the plugin or something in the machine changes, and so is that the examples

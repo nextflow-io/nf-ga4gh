@@ -26,8 +26,11 @@ import static nextflow.processor.TaskStatus.RUNNING
 
 import java.nio.file.Path
 
+import dev.failsafe.CircuitBreaker
 import groovy.transform.CompileStatic
 import groovy.util.logging.Slf4j
+import nextflow.exception.NodeTerminationException
+import nextflow.exception.ProcessException
 import nextflow.exception.ProcessUnrecoverableException
 import nextflow.ga4gh.tes.client.ApiException
 import nextflow.executor.BashWrapperBuilder
@@ -46,6 +49,7 @@ import nextflow.processor.TaskRun
 import nextflow.processor.TaskStatus
 import nextflow.script.params.FileOutParam
 import nextflow.trace.TraceRecord
+import nextflow.util.Duration
 import nextflow.util.Escape
 import nextflow.util.MemoryUnit
 /**
@@ -59,9 +63,16 @@ class TesTaskHandler extends TaskHandler {
 
     static final private String WORK_DIR = '/work'
 
-    final List<TesState> COMPLETE_STATUSES = [TesState.COMPLETE, TesState.EXECUTOR_ERROR, TesState.SYSTEM_ERROR, TesState.CANCELED]
+    final List<TesState> COMPLETE_STATUSES = [TesState.COMPLETE, TesState.EXECUTOR_ERROR, TesState.SYSTEM_ERROR, TesState.CANCELED, TesState.PREEMPTED]
 
-    final List<TesState> STARTED_STATUSES = [TesState.INITIALIZING, TesState.RUNNING, TesState.PAUSED] + COMPLETE_STATUSES
+    final List<TesState> STARTED_STATUSES = [TesState.INITIALIZING, TesState.RUNNING, TesState.PAUSED, TesState.CANCELING] + COMPLETE_STATUSES
+
+    /** HTTP statuses of errors that may go away; 0 is for requests that got no response */
+    static final private List<Integer> TRANSIENT_ERRORS = [0, 429, 500, 502, 503, 504]
+
+    /** How much of a TES log to show: the last lines, and at most this many characters of them */
+    static final private int MAX_LOG_LINES = 10
+    static final private int MAX_LOG_CHARS = 1000
 
     private TesExecutor executor
 
@@ -85,6 +96,15 @@ class TesTaskHandler extends TaskHandler {
 
     private String requestId
 
+    /** Shared by all tasks, see {@link TesExecutor#getPollBreaker()} */
+    private CircuitBreaker pollBreaker
+
+    /** How long the polls of a task may keep failing before giving up */
+    private Duration maxPollFailure = Duration.of('5m')
+
+    /** When the polls started to fail (`System.nanoTime`), for each TES view */
+    private final Map<String,Long> failingSince = new HashMap<>()
+
     /** only for testing purpose -- do not use */
     protected TesTaskHandler() {}
 
@@ -92,6 +112,7 @@ class TesTaskHandler extends TaskHandler {
         super(task)
         this.executor = executor
         this.client = executor.getClient()
+        this.pollBreaker = executor.getPollBreaker()
 
         this.logFile = task.workDir.resolve(TaskRun.CMD_LOG)
         this.scriptFile = task.workDir.resolve(TaskRun.CMD_SCRIPT)
@@ -105,12 +126,52 @@ class TesTaskHandler extends TaskHandler {
 
     protected String getRequestId() { requestId }
 
+    /**
+     * Gets the task from the TES server. The polls of all tasks share one thread,
+     * so this doesn't wait and retry after a transient error: the next poll does.
+     *
+     * @return The task, or {@code null} to try again at the next poll
+     */
+    private TesTask pollTask(String view) {
+        if( pollBreaker?.tryAcquirePermit() == false )
+            return null
+
+        try {
+            final response = client.getTask(requestId, view)
+            if( response == null )
+                throw new ApiException("Empty response for TES task: $requestId")
+            pollBreaker?.recordSuccess()
+            failingSince.remove(view)
+            return response
+        }
+        catch( Exception e ) {
+            if( !isTransient(e) ) {
+                // the server did answer
+                pollBreaker?.recordSuccess()
+                throw e
+            }
+            pollBreaker?.recordFailure()
+            final now = System.nanoTime()
+            failingSince.putIfAbsent(view, now)
+            if( now - failingSince.get(view) >= maxPollFailure.toMillis() * 1_000_000 ) {
+                log.warn "[TES] Giving up on task [id: $requestId, name: $task.name]: its status could not be read for ${maxPollFailure} -- ${e.message}"
+                throw e
+            }
+            log.debug "[TES] Cannot get the status of task [id: $requestId, name: $task.name], will retry -- ${e.message}"
+            return null
+        }
+    }
+
+    static private boolean isTransient(Exception e) {
+        return e instanceof ApiException && ((ApiException) e).code in TRANSIENT_ERRORS
+    }
+
     @Override
     boolean checkIfRunning() {
 
         if( requestId && isSubmitted() ) {
-            final response = client.getTask(requestId, null)
-            final started = response.state in STARTED_STATUSES
+            final response = pollTask(null)
+            final started = response?.state in STARTED_STATUSES
             if( started ) {
                 log.trace "[TES] Task started > $task.name"
                 status = RUNNING
@@ -127,12 +188,26 @@ class TesTaskHandler extends TaskHandler {
             return false
         }
 
-        final response = client.getTask(requestId, null)
+        final response = pollTask(null)
+        if( response == null )
+            return false
         normalizeTaskUrls(response)
         if( response.state in COMPLETE_STATUSES ) {
+            final preempted = response.state == TesState.PREEMPTED
+            final exitStatus = preempted ? null : readExitStatus()
+            if( exitStatus == null && !preempted )
+                return false
             // finalize the task
             log.trace "[TES] Task completed > $task.name"
-            task.exitStatus = readExitStatus()
+            if( preempted ) {
+                // not a failure of the script: Nextflow always retries a task with
+                // this error, whatever its error strategy, as for evicted K8s pods
+                log.warn "[TES] Task [id: $requestId, name: $task.name] was preempted by the TES server"
+                task.error = new NodeTerminationException("TES task $requestId was preempted")
+            }
+            else {
+                task.exitStatus = exitStatus
+            }
             task.stdout = outputFile
             task.stderr = errorFile
             status = COMPLETED
@@ -142,9 +217,18 @@ class TesTaskHandler extends TaskHandler {
         return false
     }
 
-    private int readExitStatus() {
+    /**
+     * Reads the exit status, and sets the task error when the failure isn't (only)
+     * that of the task script. A task with an error but without an exit status keeps
+     * {@code Integer.MAX_VALUE}, Nextflow's value for a missing one.
+     *
+     * @return The exit status, or {@code null} to try again at the next poll
+     */
+    private Integer readExitStatus() {
         try {
-            TesTask tesTask = client.getTask(requestId, 'FULL')
+            TesTask tesTask = pollTask('FULL')
+            if( tesTask == null )
+                return null
             normalizeTaskUrls(tesTask)
             if (tesTask.state == TesState.COMPLETE) {
                 return 0
@@ -154,19 +238,82 @@ class TesTaskHandler extends TaskHandler {
             // authoritative, and within it the last executor log is the one that ran last
             final TesTaskLog tesTaskLog = tesTask.logs ? tesTask.logs.last() : null
             final TesExecutorLog tesExecutorLog = tesTaskLog?.logs ? tesTaskLog.logs.last() : null
-            log.warn "[TES] Task [id: $requestId, name: $task.name] failed with status `${tesTask.state}`.\nPlease look at the TES task logs for more details:"
-            if (tesTask.state == TesState.EXECUTOR_ERROR && tesExecutorLog?.exitCode != null) {
-                log.warn "${tesExecutorLog}"
-                return tesExecutorLog.exitCode
-            } else {
-                log.warn "${tesTaskLog}.\nDefaulting exit_code to 1."
-                return 1
+            // the exit code of a cancelled task is that of the kill, not of the script
+            final exitCode = tesTask.state != TesState.CANCELED ? tesExecutorLog?.exitCode : null
+            final cause = getServerError(tesTask.state, exitCode)
+            if( cause ) {
+                final reason = logTail(tesTaskLog?.systemLogs?.join('\n'))
+                task.error = new ProcessException(reason ? "$cause:\n$reason" : "$cause, without giving a reason in its system logs")
             }
+            logFailure(tesTask.state, exitCode, tesTaskLog, tesExecutorLog)
+            return exitCode ?: Integer.MAX_VALUE
         }
         catch( Exception e ) {
             log.trace "[TES] Cannot read exitstatus for task: `$task.name` | ${e.message}"
             return Integer.MAX_VALUE
         }
+    }
+
+    /**
+     * @return What to report for a failed task instead of just its exit status,
+     *      or {@code null} if the task script failed and its exit code is known
+     */
+    private String getServerError(TesState state, Integer exitCode) {
+        if( state == TesState.CANCELED )
+            return "The TES server cancelled task $requestId"
+        if( state == TesState.EXECUTOR_ERROR ) {
+            if( exitCode )
+                return null
+            return "TES task $requestId failed with status $state, but the TES server reported ${exitCode == null ? 'no exit code' : 'exit code 0'}"
+        }
+        // the script may have failed first, e.g. when the server then misses its outputs
+        return "The TES server failed task $requestId with status $state" + (exitCode ? ", after its command exited with status $exitCode" : '')
+    }
+
+    /**
+     * Logs why a task failed. Nextflow only shows the task error when it ends the run,
+     * not when it retries or ignores the task, so this gives the last system log as well.
+     */
+    private void logFailure(TesState state, Integer exitCode, TesTaskLog taskLog, TesExecutorLog executorLog) {
+        final message = new StringBuilder("[TES] Task [id: $requestId, name: $task.name] failed with status `$state`")
+        if( exitCode != null )
+            message << " and exit code $exitCode"
+        final stderr = logTail(executorLog?.stderr)
+        final stdout = logTail(executorLog?.stdout)
+        final sections = [
+            'system logs': logTail(taskLog?.systemLogs?.join('\n'), task.error ? 1 : MAX_LOG_LINES),
+            stderr: stderr,
+            stdout: stdout != stderr ? stdout : null ]
+        for( final section : sections.entrySet() ) {
+            if( section.value )
+                message << "\n  ${section.key}:\n" << section.value.readLines().collect { "    $it" }.join('\n')
+        }
+        log.warn(message.toString())
+    }
+
+    /**
+     * @return The end of a log, without credentials, or {@code null} if it is blank
+     */
+    static protected String logTail(String text, int maxLines = MAX_LOG_LINES) {
+        final lines = text?.readLines()?.findAll { !it.isBlank() }
+        if( !lines )
+            return null
+        // redact whole lines, since a trimmed URL can't be recognised
+        final result = lines.takeRight(maxLines).collect { redactUrls(it.stripTrailing()) }.join('\n')
+        return result.size() > MAX_LOG_CHARS
+            ? '...' + result.substring(result.size() - MAX_LOG_CHARS)
+            : result
+    }
+
+    /**
+     * Removes user names, passwords and query strings, since the latter hold the
+     * signature of a presigned URL. Servers may log a query string without the host.
+     */
+    static private String redactUrls(String line) {
+        return line
+            .replaceAll(/(?i)\b((?:https?|ftp):\/\/)[^\s\/@]+@/, '$1<redacted>@')
+            .replaceAll(/(:\/\/[^\s?'"<>]+)\?[^\s'"<>]+/, '$1?<redacted>')
+            .replaceAll(/\?[^\s'"<>=]+=[^\s'"<>]*/, '?<redacted>')
     }
 
     @Override
@@ -352,10 +499,64 @@ class TesTaskHandler extends TaskHandler {
             .cpuCores(config.getCpus())
             .ramGb(toGiga(config.getMemory()))
             .diskGb(config.getDisk()?.toGiga())
+            .preemptible(toBoolean(getResourceOption(config, 'preemptible')))
+            .zones(getZones(config))
+            .backendParameters(getBackendParameters(config))
+        // the model's default is `false`: keep it when the option isn't set
+        final strict = toBoolean(getResourceOption(config, 'backendParametersStrict'))
+        if( strict != null )
+            res.backendParametersStrict(strict)
         log.trace("[TES] Adding resource request: $res")
-        // @TODO preemptible
-        // @TODO zones
         return res
+    }
+
+    /**
+     * The value of a TES resource option for this task: that of the process,
+     * e.g. `ext.tesPreemptible`, or else the run-wide one, e.g. `tes.preemptible`
+     */
+    private Object getResourceOption(TaskConfig config, String name) {
+        final value = getProcessOption(config, name)
+        return value != null ? value : executor.getResourceOption(name)
+    }
+
+    private Object getProcessOption(TaskConfig config, String name) {
+        return (config.get('ext') as Map)?.get('tes' + name.capitalize())
+    }
+
+    private List<String> getZones(TaskConfig config) {
+        final value = getResourceOption(config, 'zones')
+        final List<String> result = []
+        for( Object zone : (value instanceof Collection ? (Collection)value : [value]) ) {
+            if( zone )
+                result.add(zone.toString())
+        }
+        return result ?: null
+    }
+
+    /**
+     * The backend parameters of the process merged over the run-wide ones. The
+     * TES spec has keys case insensitive, and servers such as Funnel reject a
+     * task with twice the same one, so `VM_SIZE` replaces `vm_size`. A
+     * {@code null} value removes a run-wide parameter.
+     */
+    private Map<String,String> getBackendParameters(TaskConfig config) {
+        final result = new TreeMap<String,String>(String.CASE_INSENSITIVE_ORDER)
+        for( Object params : [executor.getResourceOption('backendParameters'), getProcessOption(config, 'backendParameters')] ) {
+            for( Map.Entry entry : (Set<Map.Entry>) ((params ?: [:]) as Map).entrySet() ) {
+                final key = entry.key.toString()
+                // Nextflow leaves it to us to evaluate the closures in a map
+                final value = entry.value instanceof Closure ? ((Closure)entry.value).call() : entry.value
+                result.remove(key)
+                if( value != null )
+                    result.put(key, value.toString())
+            }
+        }
+        return result ?: null
+    }
+
+    private Boolean toBoolean(Object value) {
+        // via a string, because e.g. an environment variable set to 'false' is true in Groovy
+        return value != null ? Boolean.valueOf(value.toString()) : null
     }
 
     private Double toGiga(MemoryUnit size) {

@@ -74,6 +74,8 @@ To publish a new plugin version:
     make release
     ```
 
+    The README becomes the plugin's description in the registry, which rejects the release with `INVALID_DESCRIPTION` unless it has the sections `Summary`, `Get Started`, `Examples` and `License`.
+
     If it reports `BUILD FAILED`, check the [registry page](https://registry.nextflow.io/plugins/nf-ga4gh) before retrying: the upload may have gone through. A retry that fails with `409 DUPLICATE_PLUGIN` means the version is already published.
 
 6. Make a [GitHub release](https://github.com/nextflow-io/nf-ga4gh/releases) titled `Version <version>`, with a new tag `<version>` on `main` (e.g. `1.6.2`), and close the release's [milestone](https://github.com/nextflow-io/nf-ga4gh/milestones). With the GitHub CLI:

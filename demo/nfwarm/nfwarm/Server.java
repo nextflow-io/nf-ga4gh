@@ -111,6 +111,22 @@ public class Server {
             if (getManager() == null) super.init(embedded);
         }
 
+        // The config can ask for another version than the one that is kept, as after the
+        // page's version menu. Nextflow only says that it starts that one: offline, it
+        // goes on with the plugin it has. So let go of the plugins, and set up afresh.
+        @Override
+        public void start(List<nextflow.plugin.PluginRef> specs) {
+            for (var spec : specs) {
+                var kept = getManager().getPlugin(spec.getId());
+                if (kept != null && spec.getVersion() != null && !spec.getVersion().equals(kept.getDescriptor().getVersion())) {
+                    super.stop();
+                    super.init(false);
+                    break;
+                }
+            }
+            super.start(specs);
+        }
+
         @Override
         public synchronized void stop() { }
     }
@@ -143,8 +159,18 @@ public class Server {
 
     static volatile byte[] SINK;
 
+    // `use-plugin nf-ga4gh@1.6.2`: loads that version, and prints the one that is loaded
+    static int usePlugin(String plugin) {
+        nextflow.plugin.Plugins.init();
+        nextflow.plugin.Plugins.start(plugin);
+        var loaded = nextflow.plugin.Plugins.getManager().getPlugin(plugin.split("@")[0]);
+        System.out.println(loaded.getDescriptor().getVersion());
+        return 0;
+    }
+
     static int run(String[] args) {
         try {
+            if (args.length == 2 && args[0].equals("use-plugin")) return usePlugin(args[1]);
             // Nextflow makes .nextflow (history, cache) once per JVM; the build's
             // tidy-up, or a visitor, may have removed it since
             Files.createDirectories(Path.of(".nextflow"));

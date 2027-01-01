@@ -4,14 +4,15 @@ A small Nextflow pipeline (`main.nf`) plus a checker (`verify.py`) that run
 the nf-ga4gh TES executor against a **real** TES server and confirm that
 Nextflow and the server agree on what happened to every task.
 
-CI runs it against three independent TES implementations on every pull
-request (`.github/workflows/tes.yml`):
+CI runs it against four TES servers on every pull request
+(`.github/workflows/tes.yml`):
 
 | Server | Version | Deployment | Work directory |
 |---|---|---|---|
 | [Funnel](https://github.com/calypr/funnel) | v0.12.3 | binary, local Docker worker | local filesystem |
 | [TESK](https://github.com/elixir-cloud-aai/TESK) | chart v0.5.0 (tesk-api 2.1.0) | Helm on kind | S3 (MinIO) |
 | [Poiesis](https://github.com/jaeaeich/poiesis) | `main`@c506d9d (v0.2.0 has an input-mount bug, see `tes.yml`) | Helm on kind | S3 (MinIO) |
+| [Gen3 Workflow](https://github.com/uc-cdis/gen3-workflow) | 2026.11, with mock authentication | container in front of Funnel | S3 (MinIO), through Gen3 Workflow |
 
 ## What is checked
 
@@ -49,4 +50,8 @@ tests/tes-conformance/run.sh http://localhost:8080/ga4gh/tes -c tests/tes-confor
 
 Set `TES_USER`/`TES_PASSWORD` or `TES_TOKEN` for servers that need auth
 when `verify.py` queries them (configure the plugin's own credentials with
-an extra `-c` config file).
+an extra `-c` config file; `token.config` is one, for `TES_TOKEN`).
+
+The Gen3 Workflow job covers the plugin's `tes.oauthToken` and a work
+directory behind Gen3 Workflow's S3 endpoint. It doesn't cover real Gen3
+tokens, permissions or DPoP, which need a Gen3 deployment.

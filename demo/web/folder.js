@@ -9,16 +9,12 @@ import { inAnotherSite } from "./embed.js";
 const hasPicker = () => typeof globalThis.showDirectoryPicker === "function";
 export const canOpenFolder = () => hasPicker() && !inAnotherSite(); // browsers refuse it there
 
-// Why not, in the page's own words, and where it does work. Every browser on an iPhone
-// or an iPad is Safari underneath, Chrome and Edge included, so there it is the device
-// that cannot, not the browser the visitor chose — which "Chrome and Edge" did not say.
-const APPLE = () => /iPad|iPhone|iPod/.test(navigator.userAgent)
-  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // an iPad says it is a Mac
-export const whyNoFolder = () => hasPicker() ? "Not while the demo is inside another page. Open it in its own tab for this."
-  : APPLE()
-  ? "No browser on an iPhone or iPad can hand a folder to a page."
-  : "This browser cannot hand a folder to a page.";
-export const whereFolderWorks = `Needs the <a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API" target="_blank" rel="noopener">File System API</a>: <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome or Edge on a computer, Chrome on Android</a>.`;
+// Where it does work, for the browsers where it doesn't: those have picked.js. Every
+// browser on an iPhone or an iPad is Safari underneath, Chrome and Edge included, so
+// this says "on a computer", which "Chrome and Edge" alone did not.
+export const whereFolderWorks = hasPicker() && inAnotherSite()
+  ? "To share a whole folder, which the machine can also save to, open the demo in its own tab."
+  : `To share a whole folder, which the machine can also save to, open this page in <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome or Edge on a computer, or Chrome on Android</a>.`;
 
 // The browser's errors, as the guest's
 const CODES = {
@@ -289,5 +285,5 @@ export async function askForFolder() {
 // A name for it in the machine: the folder's own, where that works as a file name
 export function placeFor(handle, home) {
   const name = (handle.name || "folder").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+/, "").slice(0, 40) || "folder";
-  return `${home}/${name}`;
+  return `${home}/${name === "files" ? "files-folder" : name}`; // ~/files has the files they pick (picked.js)
 }

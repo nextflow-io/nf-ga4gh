@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { build } from "esbuild";
 import { withGuide } from "./guide.mjs";
+import { plugins } from "./plugins.mjs";
 import { commit } from "./versions.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -32,6 +33,7 @@ async function main() {
   // of them from an older machine can't mix them with this one's.
   const hash = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 10);
   Object.assign(info, await clients());
+  info.plugins = await plugins(site, info.nfGa4gh, join(out, "plugins"));
   info.commit = commit() ?? info.commit; // the page's, which can be newer than the machine
   info.disk = await writeDisk(site, out, hash);
   Object.assign(info, await writeSnapshot(site, join(out, "demo.snap.zst"), "demo.snap", hash));
@@ -49,14 +51,14 @@ async function main() {
   console.log(`site in ${site}`);
 }
 
-// The versions of the other TES clients in the machine, from where they are pinned
+// The versions of the other TES clients in the machine, and of the compliance tests, from where they are pinned
 async function clients() {
   const pinned = async (file, version) => {
     const found = version.exec(await readFile(join(here, file), "utf8"));
     if (!found) throw new Error(`no version in ${file}: update clients() in site.mjs`);
     return found[1];
   };
-  return { sprocket: await pinned("fetch-assets.sh", /sprocket:v([0-9.]+)/), pyTes: await pinned("compliance/requirements.txt", /^py-tes==([0-9.]+)/m) };
+  return { runnerRef: await pinned("fetch-assets.sh", /RUNNER_REF:-([0-9a-f]{40})/), sprocket: await pinned("fetch-assets.sh", /sprocket:v([0-9.]+)/), pyTes: await pinned("compliance/requirements.txt", /^py-tes==([0-9.]+)/m) };
 }
 
 // A saved machine, in parts. Returns what the page needs to know of them.
@@ -98,14 +100,20 @@ async function writeSnapshot(site, from, name, hash) {
 
 // The machine's disk, with the pieces that its start and the examples read at the
 // front, in the order they are read (reads.json, from `node run.mjs --examples`):
-// the page gets them in few requests. Returns its name and its layout, which
-// web/disk.js reads.
+// the page gets them in few requests. The start's own pieces come first, and its
+// count goes into the layout, so that a request for them never drags in a piece that
+// only an example needs. Returns the disk's name and its layout, which web/disk.js
+// reads.
 async function writeDisk(site, out, hash) {
   const PIECE = 262144;
   const image = await readFile(join(out, "root.erofs"));
   const reads = join(out, "reads.json");
-  const front = existsSync(reads) ? JSON.parse(await readFile(reads, "utf8")) : [];
+  const noted = existsSync(reads) ? JSON.parse(await readFile(reads, "utf8")) : [];
+  // an older reads.json is a plain array: then the start's share of it is unknown
+  const front = Array.isArray(noted) ? noted : noted.order;
+  const start = Array.isArray(noted) ? front.length : noted.start;
   if (!front.length) console.log("no reads.json: the page will need more requests (run node run.mjs --examples first)");
+  if (!(start >= 0 && start <= front.length)) throw new Error("reads.json has no sensible start: run node run.mjs --examples again");
   const count = Math.ceil(image.length / PIECE);
   if (new Set(front).size !== front.length || front.some((i) => !(i >= 0 && i < count))) throw new Error("reads.json is not of this disk: run node run.mjs --examples again");
   const first = new Set(front);
@@ -114,7 +122,7 @@ async function writeDisk(site, out, hash) {
   order.forEach((piece, at) => image.copy(laidOut, at * PIECE, piece * PIECE, (piece + 1) * PIECE));
   const file = `root.${hash(laidOut)}.erofs`;
   await writeFile(join(site, file), laidOut);
-  return `${file}#disk=${[image.length, ...front].map((n) => n.toString(36)).join(".")}`;
+  return `${file}#disk=${[image.length, start, ...front].map((n) => n.toString(36)).join(".")}`;
 }
 
 // The service worker sends some addresses to the server in the machine. A file of the
@@ -252,7 +260,7 @@ async function writeIcons(site) {
   const tabler = join(mods, "@tabler/icons");
   const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
     "external-link", "download", "player-play", "player-stop", "list-details", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "arrows-minimize", "sitemap",
-    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "bulb", "apps", "copy", "check", "folder", "share", "brand-python", "settings", "bug", "menu-2", "server", "cpu", "terminal-2", "playlist", "grip-vertical", "brand-github", "list-check"];
+    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "bulb", "apps", "copy", "check", "folder", "share", "brand-python", "settings", "bug", "menu-2", "server", "cpu", "terminal-2", "playlist", "grip-vertical", "brand-github", "list-check", "arrow-right"];
   const inner = async (name) => (await readFile(join(tabler, "icons/outline", `${name}.svg`), "utf8"))
     .replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, "").replace(/<\/svg>\s*$/, "").trim();
   // on each symbol: an icon drawn through <use> doesn't inherit from the sprite's root

@@ -42,6 +42,77 @@ process.executor = 'tes'
 >
 > Declare directory outputs with `type: 'dir'`, for example `path 'results', type: 'dir'`. A TES task has to say before it runs whether each output is a file or a directory, so the plugin sends outputs of the default type (`any`) as files. TES servers that upload outputs to object storage, such as S3, can then fail on outputs that turn out to be directories (see [#11](https://github.com/nextflow-io/nf-ga4gh/issues/11)).
 
+## Examples
+
+These examples need a TES server at `http://localhost:8000`, for example [Funnel](#tes-server) on your own machine.
+
+### Run a pipeline on a TES server
+
+`nextflow.config`:
+
+```groovy
+plugins {
+    id 'nf-ga4gh'
+}
+
+process {
+    executor  = 'tes'
+    container = 'ubuntu:24.04'
+}
+
+tes.endpoint = 'http://localhost:8000'
+```
+
+`main.nf`:
+
+```groovy
+process HELLO {
+    input:
+    val name
+
+    output:
+    path "${name}.txt"
+
+    script:
+    """
+    echo 'Hello, ${name}!' > ${name}.txt
+    """
+}
+
+workflow {
+    HELLO(Channel.of('TES', 'DRS')).view { it.text }
+}
+```
+
+Each greeting is a TES task:
+
+```bash
+nextflow run main.nf
+```
+
+### Read a file from a DRS server
+
+With the same `nextflow.config`, this pipeline counts the lines of an open-access file from the US National Cancer Institute's DRS server:
+
+```groovy
+process COUNT_LINES {
+    input:
+    path maf
+
+    output:
+    stdout
+
+    script:
+    """
+    gzip -dc ${maf} | wc -l
+    """
+}
+
+workflow {
+    COUNT_LINES(file('drs://nci-crdc.datacommons.io/085615ac-a63a-4092-81c6-7763dfc548a0')).view()
+}
+```
+
 ## Configuration
 
 ```groovy
@@ -74,11 +145,7 @@ tes {
 
 ### Endpoint
 
-> [!TIP]
->
-> It is important that the endpoint is specified without the trailing slash; otherwise, the resulting URLs will not be normalized and the requests to TES will fail.
-
-The default endpoint is `http://localhost:8000`
+The default endpoint is `http://localhost:8000`. Trailing slashes are ignored.
 
 ```groovy
 tes {
@@ -117,6 +184,25 @@ tes {
 }
 ```
 
+### Server errors
+
+When the TES server can't be reached or answers with status 429, 500, 502, 503 or 504 to a request for the status of a task, the plugin tries again at the next poll, and the run only fails if a task's status can't be read for 5 minutes. After three such errors in a row, it stops polling all tasks for 10 seconds, then checks with a single request whether the server is back. Other errors, for example 401 or 404, fail at once. The plugin doesn't retry a failed task submission, because the server may have created the task even if the response was lost, so a submission that fails during an outage still ends the run.
+
+### Task failures
+
+When a task script fails (`EXECUTOR_ERROR`), the task has the exit code that the TES server reports. When the server fails or cancels the task itself (`SYSTEM_ERROR` or `CANCELED`), for example because it can't pull the image or upload an output, Nextflow reports that instead, with the TES task ID and the end of the server's system logs. The exit status is then missing: it shows as `-`, and `task.exitStatus` is `Integer.MAX_VALUE`. The same holds if the server reports no exit code for an `EXECUTOR_ERROR`. If a command fails with an exit code and the server then ends the task as `SYSTEM_ERROR`, for example because an output is missing, `task.exitStatus` is that exit code.
+
+`errorStrategy` and `maxRetries` apply as usual, so a process can retry only the failures without an exit status:
+
+```groovy
+process {
+    errorStrategy = { task.exitStatus == Integer.MAX_VALUE ? 'retry' : 'finish' }
+    maxRetries = 3
+}
+```
+
+The plugin removes query strings from the URLs in the logs that it shows, because they can hold the signature of a presigned URL.
+
 ### Output globs
 
 TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin sends them as they are, apart from the first directory (see below), and declares one TES output for each alternative of a brace group, for example `*.bam` and `*.bai` for `*.{bam,bai}`. In a wildcard path, it sends an escaped `*`, `?`, `[` or `\` as a bracket expression (`[*]`, `[?]`, `[[]`, `[\\]`), because servers handle backslash escapes differently. What to know about outputs:
@@ -127,6 +213,57 @@ TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin s
 - Servers create the directories of an output before the task runs, up to the first wildcard, so a script that creates them with `mkdir` would fail. The plugin therefore declares an output's first directory, or an output with `type: 'dir'`, as a wildcard that only matches this name, for example `chunk[*s]/*.txt` for `chunks/*.txt`.
 - Funnel creates an empty directory with the name of such a wildcard, for example `chunk[*s]`, which the script sees in its work directory. If an output without `type: 'dir'` also matches this name, such as `path 'chunk*'`, Funnel v0.11.8 returns the empty directory too or fails the task, and Funnel v0.12.3 fails the task, as it does for any directory that such an output matches.
 
+### Resource options
+
+The plugin sends the `cpus`, `memory` and `disk` directives to the TES server. Set the other [TES resources](https://ga4gh.github.io/task-execution-schemas/docs/) for the whole run in the `tes` scope, and for a process with the `ext` directive, in the process or in the config:
+
+```groovy
+tes {
+    zones = ['us-west-1', 'us-west-2']
+    backendParameters {
+        vm_size = 'Standard_D4s_v3'
+    }
+    // Ask the server to fail tasks with parameters it doesn't support. Default false.
+    backendParametersStrict = true
+}
+
+process {
+    withLabel: spot {
+        // On a preemptible instance first, then on a standard one
+        ext.tesPreemptible = { task.attempt == 1 }
+    }
+    withName: TRAIN {
+        ext.tesBackendParameters = [vm_size: 'Standard_NC6s_v3']
+    }
+}
+```
+
+| Run-wide | Process | TES resource |
+|---|---|---|
+| `tes.preemptible` | `ext.tesPreemptible` | `preemptible` |
+| `tes.zones` | `ext.tesZones` | `zones` |
+| `tes.backendParameters` | `ext.tesBackendParameters` | `backend_parameters` |
+| `tes.backendParametersStrict` | `ext.tesBackendParametersStrict` | `backend_parameters_strict` |
+
+A process value replaces the run-wide one, except that backend parameters are merged by key, whatever its case; `null` removes a run-wide parameter. If several places set the same `ext` option for a process, for example two selectors, Nextflow only keeps one of them, without merging. What to know about servers:
+
+- An option that isn't set isn't sent, and the server's default applies: TES on Azure runs such tasks on preemptible instances, so set `preemptible = false` there to avoid them.
+- The backend parameters depend on the server and its compute backend, for example `vm_size` for TES on Azure and `gpu_count` for some backends of Funnel. `GET /service-info` lists them as `tesResources_backend_parameters`.
+- Servers may ignore `preemptible` and `zones`.
+
+### Ignored directives
+
+These process directives have no effect with the TES executor. The plugin logs a warning when a process sets one:
+
+| Directive | What to use instead |
+|---|---|
+| `accelerator`, `machineType`, `clusterOptions` | `ext.tesBackendParameters`, if the server has an equivalent |
+| `queue` | `ext.tesBackendParameters` or `ext.tesZones`, if the server has an equivalent |
+| `containerOptions` | TES has no equivalent |
+| `time` | TES has no equivalent: tasks have no time limit, unless the server sets one |
+
+The warning appears once per process and directive, except for `time`, which pipelines often set for every process: it appears once per run. A process that also sets the `ext` option in the table gets no warning, so it can keep the directive for other executors. To remove a directive for TES only, set it to `null` in a config profile, for example `process.withName: TRAIN { containerOptions = null }`.
+
 ### Task metrics
 
 When Nextflow collects task metrics (with `trace`, `report` or `timeline` enabled, or a plugin that asks for them), the plugin declares `.command.trace` as a TES output and creates it at the start of the task, so that the metrics measured inside the container (`%cpu`, `peak_rss`, `peak_vmem`, `rss`, `vmem`, I/O counters, `cpu_model` and `realtime`) reach the trace and the report. Without metrics, the file isn't declared. Some things to know:
@@ -134,6 +271,10 @@ When Nextflow collects task metrics (with `trace`, `report` or `timeline` enable
 - Nextflow's task wrapper needs `ps` in the task image to collect metrics; without it, the task fails with exit status 1. It also uses `awk`, `grep`, `sed`, `tr` and `head`.
 - `realtime` from the trace file is the run time of the task script alone. If a task fails before its script starts, the trace file stays empty, and `realtime` is the time between the polls that saw the task start (`INITIALIZING` counts) and finish, which includes the server's file transfers.
 - With the `scratch` directive, the wrapper writes the trace file in the scratch directory, which the plugin doesn't copy back, so no metrics are reported. The same holds with Fusion and its own trace on (Nextflow 26.10.7 then skips the wrapper's trace).
+
+### Preempted tasks
+
+When the TES server reports a task as `PREEMPTED`, for example because a spot instance was reclaimed, Nextflow submits it again, whatever its `errorStrategy`. There is no limit on these retries. They don't change `task.attempt`, but they do count towards `maxRetries` if the task later fails for another reason.
 
 ## Tested against
 
@@ -144,6 +285,7 @@ Every pull request runs the plugin against real GA4GH servers, not just mocks:
 | TES | [Funnel](https://github.com/calypr/funnel) v0.12.3 | [TES conformance suite](tests/tes-conformance): exit codes, retries, tags, task IDs, file staging | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | [TESK](https://github.com/elixir-cloud-aai/TESK) v0.5.0 (Kubernetes, S3 work dir) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | [Poiesis](https://github.com/jaeaeich/poiesis) `main`@c506d9d (Kubernetes, S3 work dir) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
+| TES | [Gen3 Workflow](https://github.com/uc-cdis/gen3-workflow) 2026.11 in front of Funnel (bearer token, S3 work dir; mock authentication) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | Funnel | [nf-canary](https://github.com/seqeralabs/nf-canary) end-to-end pipeline | [`build.yml`](.github/workflows/build.yml) |
 | DRS | [Syfon](https://github.com/calypr/syfon) + MinIO | `drs://` resolution, metadata and reads through presigned S3 URLs | [`drs.yml`](.github/workflows/drs.yml) |
 
@@ -177,20 +319,40 @@ As with other remote files, Nextflow copies a `drs://` input into the pipeline's
 
 ```groovy
 drs {
-    // Bearer token sent on every DRS request. Takes precedence over
-    // username/password if both are set.
-    accessToken = '<token>'
+    // Credentials for each DRS host, sent only to that host
+    hosts {
+        // Bearer token. Takes precedence over username/password if both are set.
+        'drs.example.org' {
+            accessToken = '<token>'
+        }
 
-    // HTTP Basic auth credentials, for DRS servers that gate access this way
-    // instead of (or in addition to) a bearer token.
-    username = '<username>'
-    password = '<password>'
+        // HTTP Basic auth credentials, for DRS servers that gate access this way
+        // instead of (or in addition to) a bearer token.
+        'drs.example.com:8443' {
+            username = '<username>'
+            password = '<password>'
+        }
+    }
 
     // Scheme used to contact the DRS metadata API. Defaults to 'https';
     // set to 'http' to target a plain-HTTP DRS server (e.g. local development).
     metadataScheme = 'https'
 }
 ```
+
+Put host names in quotes. They have to match the host of the `drs://` URI exactly, apart from upper and lower case; wildcards and subdomains don't match. With a port, the credentials are only for that port; without one, they are for any port on the host.
+
+If you use a single DRS server, you can also set `accessToken`, or `username` and `password`, directly in the `drs` scope:
+
+```groovy
+drs {
+    accessToken = '<token>'
+}
+```
+
+> [!WARNING]
+>
+> Credentials set directly in the `drs` scope are sent to every host that a `drs://` URI names, including URIs in a samplesheet you got from someone else. Nextflow warns when they go to more than one host. Set `drs.hosts` instead if you don't control every `drs://` URI in your inputs: once it is set, a host it doesn't list gets no credentials, not even those set directly in the `drs` scope.
 
 > [!NOTE]
 >

@@ -53,17 +53,31 @@ await mkdir(shots, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ["--no-sandbox"] });
 const { defaultBrowserType, ...phone } = devices["iPhone 13"];
 const errors = [];
-const walk = async (size, options, tabs) => {
+const walk = async (size, options, tabs, folders = true) => {
   // the copy buttons need the clipboard, which a browser gives a person on a click
   // and a browser run by a machine only when it is asked for
   const page = await (await browser.newContext({ ...options, permissions: ["clipboard-read", "clipboard-write"] })).newPage();
   page.on("pageerror", (e) => errors.push(`${size}: ${e.message.slice(0, 160)}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${size}: ${m.text().slice(0, 160)}`));
   await page.addInitScript(() => localStorage.setItem("about", "skip"));
+  // where the pill that counts the start stands, for as long as it shows without moving in
+  await page.addInitScript(() => {
+    window.stood = new Set();
+    const look = () => {
+      const pill = document.querySelector("#toast.loading:not([hidden])");
+      if (pill && !pill.getAnimations().some((a) => a.animationName === "rise")) window.stood.add(Math.round(pill.getBoundingClientRect().top));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  // the phone is an iPhone, which cannot open a folder, though the browser playing it can
+  if (!folders) await page.addInitScript(() => { delete Window.prototype.showDirectoryPicker; delete window.showDirectoryPicker; });
   await page.goto(base);
   await page.waitForFunction(() => document.querySelector("#loading")?.hidden, null, { timeout: 180000 });
   await page.waitForTimeout(1500);
   ok(true, `${size}: the machine is up`);
+  const stood = await page.evaluate(() => [...window.stood]);
+  ok(stood.length === 1, `${size}: the pill goes where it stood, without a jump`, `${stood.join(", ")} px from the top`);
 
   const press = async (where, what) => {
     const before = errors.length;
@@ -87,6 +101,9 @@ const walk = async (size, options, tabs) => {
   for (const [where, what] of [["#font-smaller", "the smaller type"], ["#font-larger", "the larger type"],
     ["#theme", "the light and the dark"], ["#share-open", "share"], ["#about-open", "the information card"]]) await press(where, what);
   ok(await page.locator("#about[open]").count() === 1, `${size}: the card is open`);
+  await page.waitForSelector("#diagram-player .chapters button", { timeout: 10000 }).catch(() => {});
+  const shows = () => page.evaluate(() => document.querySelector("#diagram-player .chapters").getBoundingClientRect().bottom <= document.querySelector("#about .dialog-body").getBoundingClientRect().bottom);
+  ok(await shows(), `${size}: the card shows its whole timeline`);
   await press("#about .dialog-close button", "the card's close button");
   await shut();
 
@@ -103,11 +120,62 @@ const walk = async (size, options, tabs) => {
     .then(() => ok(true, `${size}: hello.nf runs through`, "2 of 2"), () => ok(false, `${size}: hello.nf runs through`, "it never finished"));
   await press("#list-tasks", "List tasks");
 
+  // Another version of nf-ga4gh. Nextflow's log says that it started the one it was asked
+  // for even if it didn't, so a workflow asks which one is loaded.
+  const versions = page.locator(".plugin select"), first = await versions.inputValue();
+  const oldest = await versions.locator("option").last().getAttribute("value");
+  const loaded = () => page.evaluate(async () => {
+    const ask = `println "loaded: \${nextflow.plugin.Plugins.manager.getPlugin('nf-ga4gh').descriptor.version}"`;
+    const { stdout } = await window.demo.vm.exec("sh", ["-c", "cd && cat > /tmp/loaded.nf && nextflow run /tmp/loaded.nf"], { input: ask, timeout: 120_000 });
+    return /loaded: (\S+)/.exec(stdout)?.[1] ?? stdout;
+  });
+  for (const version of [oldest, first]) {
+    await versions.selectOption(version);
+    await page.waitForFunction(() => !document.querySelector(".plugin select").disabled, null, { timeout: 120000 }).catch(() => {});
+    const said = await page.locator(".plugin span").innerText(), got = await loaded();
+    ok(said === `nf-ga4gh ${version}` && got === version, `${size}: the menu changes nf-ga4gh to ${version}`, `the page says ${said}, and Nextflow has ${got}`);
+  }
+
   await press("#menu-open", "Examples");
   for (const i of [0, 1]) await press(`#menu .menu-tab >> nth=${i}`, `the panel's tab ${i + 1}`);
   await press('#menu .icon-button[aria-label^="Copy"]', "a command's copy button"); // they are on the second tab
   await press("#menu .menu-tab >> nth=0", "back to the panel's first tab");
   await press("#menu .menu-close", "the panel's close button");
+
+  // Their own files: picked in the panel, read in the machine, and not written
+  await press("#menu-open", "Examples, for files");
+  ok(await page.locator("#menu").getByText("Open a folder\u2026").count() === (folders ? 1 : 0), `${size}: a folder is offered only where one can be opened`);
+  const beside = async () => (await page.locator("#menu .menu-item:has-text('Add files') .menu-side button:visible").allInnerTexts()).join(", ");
+  ok(await beside() === (folders ? "Copy a folder\u2026" : ""), `${size}: a folder is copied only on a computer, and nothing is there to remove yet`, await beside());
+  const add = async (where, files, what) => {
+    try {
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 6000 }), page.locator(where).click({ timeout: 6000 })]);
+      await chooser.setFiles(files);
+      ok(true, `${size}: ${what}`);
+    } catch (err) {
+      ok(false, `${size}: ${what}`, err.message.split("\n")[0]);
+    }
+  };
+  // without the spaces, as a narrow terminal breaks a line anywhere
+  const says = async (words, what) => page.waitForFunction((words) => document.querySelector("#terminal").innerText.replace(/\s+/g, "").includes(words), words.replace(/\s+/g, ""), { timeout: 30000 })
+    .then(() => ok(true, `${size}: ${what}`), () => ok(false, `${size}: ${what}`, `the terminal never said "${words}"`));
+  const type = async (line) => {
+    await page.locator("#terminal textarea").focus();
+    await page.keyboard.type(`${line}\n`, { delay: 20 });
+    await page.evaluate(() => document.activeElement?.blur()); // a phone's tabs make room for its keyboard
+  };
+  const reads = (text) => ({ name: "image.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+  await add('#menu .menu-run:has-text("Add files")', [reads("picked first\n")], "Add files, in the panel");
+  await says("image.txt", "the file is in the machine");
+  await page.waitForTimeout(1000); // for the prompt
+  await press(tabs.find(([what]) => what === "examples")[1], "the Examples tab, for files");
+  await add('#examples-view .file-open:has-text("Add more files")', [reads("and this second\n")], "Add more files, in the Examples tab");
+  await says("image-2.txt", "a second file of the same name is beside the first");
+  await page.waitForTimeout(1000);
+  await type("clear; cat ~/files/*.txt; touch ~/files/new");
+  await says("and this second", "the machine reads them");
+  await says("picked first", "both of them");
+  await says("Read-only file system", "and cannot write there");
 
   let n = 1;
   await page.screenshot({ path: join(shots, `${size}-${n++}-terminal.png`) });
@@ -120,6 +188,16 @@ const walk = async (size, options, tabs) => {
     for (let i = 0; i < Math.min(await inside.count(), 3); i++) await press(`:is(#tes-view, #drs-view, #live-view, #examples-view):visible button:visible >> nth=${i}`, `${what}, button ${i + 1}`);
     await shut();
   }
+
+  // The compliance tests are listed before they run, and say what they send
+  await press(tabs.find(([what]) => what === "tes")[1], "the TES tasks tab, for compliance");
+  await press("#tasks-as [data-as=compliance]", "Compliance");
+  const test = page.locator(".compliance-test", { hasText: "Refuse an unknown backend parameter" });
+  await test.locator("summary").click({ timeout: 15000 })
+    .then(() => test.locator(".request + pre").waitFor({ timeout: 60000 }))
+    .then(async () => ok(/"INVALID"/.test(await test.innerText()) && /expects\s+400 Bad Request/.test(await test.innerText()), `${size}: a compliance test says what it sends`),
+      (err) => ok(false, `${size}: a compliance test says what it sends`, err.message.split("\n")[0]));
+  await page.screenshot({ path: join(shots, `${size}-${n++}-compliance.png`) });
 
   const links = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => ({
     name: (a.textContent || a.getAttribute("aria-label") || "").trim().slice(0, 30), href: a.href, target: a.target, rel: a.rel,
@@ -135,7 +213,7 @@ const walks = args.walk.split(",");
 if (walks.includes("desk")) await walk("desk", { viewport: { width: 1360, height: 900 } },
   [["tes", "#tab-tes"], ["drs", "#tab-drs"], ["diagram", "#tab-live"], ["examples", "#tab-examples"]]);
 if (walks.includes("phone")) await walk("phone", phone, [["tes", '#views button[data-view="tes"]'], ["drs", '#views button[data-view="drs"]'],
-  ["diagram", '#views button[data-view="live"]'], ["examples", '#views button[data-view="examples"]']]);
+  ["diagram", '#views button[data-view="live"]'], ["examples", '#views button[data-view="examples"]']], false);
 
 // In a frame, on a page of another site (127.0.0.1 is not localhost), as anyone can embed
 // it. The frame starts below the fold: the page around it must stay where it was, with its

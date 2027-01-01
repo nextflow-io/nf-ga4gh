@@ -16,6 +16,8 @@
 
 package nextflow.ga4gh.tes.executor
 
+import dev.failsafe.CircuitBreaker
+import dev.failsafe.event.CircuitBreakerStateChangedEvent
 import groovy.transform.CompileStatic
 import groovy.transform.PackageScope
 import groovy.transform.TypeCheckingMode
@@ -62,6 +64,10 @@ class TesExecutor extends Executor implements ExtensionPoint {
     private Path remoteBinDir
 
     private List<Path> remoteBinFiles = []
+
+    private final CircuitBreaker pollBreaker = newPollBreaker()
+
+    private final IgnoredDirectives ignoredDirectives = new IgnoredDirectives()
 
     @Override
     protected void register() {
@@ -126,6 +132,31 @@ class TesExecutor extends Executor implements ExtensionPoint {
         client
     }
 
+    /**
+     * Pauses the polling of all tasks while the TES server is down. One thread
+     * polls them in turn, so a server that doesn't answer would otherwise hold
+     * it for the client's timeout times the number of tasks. After the pause,
+     * a single request tells if the server is back.
+     */
+    @PackageScope
+    CircuitBreaker getPollBreaker() {
+        pollBreaker
+    }
+
+    static private CircuitBreaker newPollBreaker() {
+        return CircuitBreaker.builder()
+            .withFailureThreshold(3)
+            .withSuccessThreshold(1)
+            .withDelay(java.time.Duration.ofSeconds(10))
+            .onOpen { CircuitBreakerStateChangedEvent e ->
+                // not when it fails again after a pause
+                if( e.previousState == CircuitBreaker.State.CLOSED )
+                    log.warn "The TES endpoint is not responding properly -- polling of tasks is paused, and will be retried"
+            }
+            .onClose { log.info "The TES endpoint is responding again" }
+            .build()
+    }
+
     @PackageScope
     Path getRemoteBinDir() {
         remoteBinDir
@@ -156,7 +187,9 @@ class TesExecutor extends Executor implements ExtensionPoint {
     
     // No logging here: getDisplayName() calls it (see there). register() logs the endpoint.
     protected String getEndpoint() {
-        return session.config.navigate('tes.endpoint', 'http://localhost:8000') as String
+        final endpoint = session.config.navigate('tes.endpoint', 'http://localhost:8000') as String
+        // the client appends paths such as `/v1/tasks`: a trailing slash would give `//v1/tasks`
+        return endpoint?.replaceAll('/+$', '')
     }
 
     protected Map<String, Authentication> getAuthentications() {
@@ -223,6 +256,14 @@ class TesExecutor extends Executor implements ExtensionPoint {
     }
 
     /**
+     * @return The run-wide value of a TES resource option, e.g. `tes.preemptible`,
+     *      or {@code null} when it isn't set
+     */
+    protected Object getResourceOption(String name) {
+        return session.config.navigate("tes.$name")
+    }
+
+    /**
      * @return {@code true} whenever the containerization is managed by the executor itself
      */
     boolean isContainerNative() {
@@ -249,6 +290,7 @@ class TesExecutor extends Executor implements ExtensionPoint {
         assert task
         assert task.workDir
         log.debug "[TES] Launching process > ${task.name} -- work folder: ${task.workDir}"
+        ignoredDirectives.check(task)
         new TesTaskHandler(task, this)
     }
 

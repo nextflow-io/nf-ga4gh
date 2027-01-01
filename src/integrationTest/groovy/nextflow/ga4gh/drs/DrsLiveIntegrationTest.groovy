@@ -82,7 +82,7 @@ class DrsLiveIntegrationTest extends Specification {
     private DrsPath drsPathFor(String did) {
         final provider = new DrsFileSystemProvider() {
             @Override
-            protected DrsClient newDrsClient() {
+            protected DrsClient newDrsClient(URI drsUri) {
                 new DrsClient(null, drsScheme, username, password)
             }
         }

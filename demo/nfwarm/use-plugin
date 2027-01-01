@@ -1,0 +1,26 @@
+#!/bin/sh
+# use-plugin VERSION [< nf-ga4gh-VERSION.zip]: makes this the version of nf-ga4gh that
+# `nextflow` uses, for the page's version menu (web/plugin.js). The zip is for a version
+# that isn't in the machine yet. Waits for a run that is going; one that starts
+# meanwhile waits for this (client.sh). Prints the version that was loaded, as the
+# warm JVM's plugin manager has it.
+set -e
+version=$1 home=/opt/nextflow/home W=/tmp/nfwarm
+at=$home/plugins/nf-ga4gh-$version
+case "$version" in ''|*[!0-9A-Za-z.-]*) echo "not a version: $version" >&2; exit 2 ;; esac
+if [ ! -d "$at" ]; then
+  new=$(mktemp -d $home/new.XXXXXX)
+  trap 'rm -rf "$new"' EXIT
+  cat > "$new/zip"
+  mkdir "$new/plugin" && unzip -q "$new/zip" -d "$new/plugin"
+  mv "$new/plugin" "$at"
+  rm -rf "$new"
+fi
+touch $W/changing
+trap 'rm -f $W/changing' EXIT
+while [ -d $W/lock ] && kill -0 "$(cat $W/pid)" 2>/dev/null; do sleep .2; done
+sed -i "s/nf-ga4gh@[^']*'/nf-ga4gh@$version'/" $home/config
+cd "$(cat $W/cwd)"
+set +e
+# with no warm JVM to tell, the config decides, as each run then starts its own
+(set -- use-plugin "nf-ga4gh@$version"; NFWARM_CHANGING=true; . /opt/nextflow/nfwarm-client.sh; echo "$version")

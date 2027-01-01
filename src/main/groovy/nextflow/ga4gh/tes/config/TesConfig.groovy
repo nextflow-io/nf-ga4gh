@@ -91,4 +91,28 @@ class TesConfig implements ConfigScope {
     Arbitrary tags added to TES tasks.
     ''')
     Map<String, String> tags
+
+    @ConfigOption
+    @Description('''
+    Whether tasks may run on preemptible compute instances.
+    ''')
+    Boolean preemptible
+
+    @ConfigOption
+    @Description('''
+    Compute zones to run tasks in.
+    ''')
+    List<String> zones
+
+    @ConfigOption
+    @Description('''
+    Backend parameters added to the TES task resources. The supported keys depend on the TES server.
+    ''')
+    Map<String, String> backendParameters
+
+    @ConfigOption
+    @Description('''
+    Whether the TES server should fail tasks with backend parameters it doesn't support (default: `false`).
+    ''')
+    Boolean backendParametersStrict
 }

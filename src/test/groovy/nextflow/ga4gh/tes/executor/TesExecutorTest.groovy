@@ -19,6 +19,8 @@ package nextflow.ga4gh.tes.executor
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import nextflow.Session
@@ -27,8 +29,11 @@ import nextflow.ga4gh.tes.client.api.TaskServiceApi
 import nextflow.ga4gh.tes.client.auth.ApiKeyAuth
 import nextflow.ga4gh.tes.client.auth.HttpBasicAuth
 import nextflow.ga4gh.tes.client.auth.OAuth
+import nextflow.ga4gh.tes.client.model.TesTask
 import org.slf4j.LoggerFactory
 import spock.lang.Specification
+
+import static com.github.tomakehurst.wiremock.client.WireMock.*
 
 /**
  *
@@ -50,6 +55,50 @@ class TesExecutorTest extends Specification {
         result == 'http://foo.com'
     }
 
+    def 'should strip trailing slashes from the endpoint' () {
+        given:
+        def exec = new TesExecutor(session: new Session(CONFIG))
+
+        expect:
+        exec.getEndpoint() == EXPECTED
+
+        where:
+        CONFIG                                              | EXPECTED
+        [:]                                                 | 'http://localhost:8000'
+        [tes: [endpoint: 'http://foo.com']]                 | 'http://foo.com'
+        [tes: [endpoint: 'http://foo.com/']]                | 'http://foo.com'
+        [tes: [endpoint: 'http://foo.com:8000///']]         | 'http://foo.com:8000'
+        [tes: [endpoint: 'http://foo.com/ga4gh/tes']]       | 'http://foo.com/ga4gh/tes'
+        [tes: [endpoint: 'http://foo.com/ga4gh/tes/']]      | 'http://foo.com/ga4gh/tes'
+        [tes: [endpoint: 'http://foo.com/ga4gh/tes//']]     | 'http://foo.com/ga4gh/tes'
+        [tes: [endpoint: "http://${'foo.com'}/"]]           | 'http://foo.com'
+    }
+
+    def 'should send requests without a double slash' () {
+        given:
+        def wireMock = new WireMockServer(WireMockConfiguration.options().dynamicPort())
+        wireMock.start()
+        wireMock.stubFor(any(anyUrl()).willReturn(okJson('{"id": "task-1"}')))
+        def endpoint = "http://localhost:${wireMock.port()}${PATH}"
+        def exec = new TesExecutor(session: new Session([tes: [endpoint: endpoint]]), name: 'tes')
+
+        when:
+        exec.register()
+        exec.getClient().createTask(new TesTask())
+
+        then:
+        wireMock.findAll(postRequestedFor(anyUrl()))*.url == [EXPECTED]
+
+        cleanup:
+        wireMock?.stop()
+
+        where:
+        PATH            | EXPECTED
+        ''              | '/v1/tasks'
+        '/'             | '/v1/tasks'
+        '//'            | '/v1/tasks'
+        '/ga4gh/tes/'   | '/ga4gh/tes/v1/tasks'
+    }
 
     def 'should get the display name without logging' () {
         // Nextflow's ANSI progress display calls getDisplayName() while it holds

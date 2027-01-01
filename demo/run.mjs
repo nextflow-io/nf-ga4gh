@@ -8,7 +8,9 @@
 //   node run.mjs --cold       # drs.nf without the warm JVM, which all of those use
 //
 // --fallback takes the machine with one CPU. --examples also notes which pieces of the disk are read, in which order, in
-// reads.json, but not with --fallback: site.mjs lays the page's disk out by it.
+// reads.json, but not with --fallback: site.mjs lays the page's disk out by it. Its
+// `start` is how many of them the start reads, before any example: the page fetches
+// those and leaves the rest until they are wanted.
 import { createKernel, decodeSnapshot, directBackend } from "unkernel";
 import { existsSync } from "node:fs";
 import { open, readFile, writeFile } from "node:fs/promises";
@@ -59,6 +61,26 @@ await putExamples(vm.exec.bind(vm), await Promise.all(EXAMPLES.map(async ({ file
   [file, await readFile(join(here, ["hello.nf", "drs.nf"].includes(file) ? file : `examples/${file}`), "utf8")])));
 
 if (examples) {
+  // What the page does before its prompt appears: it writes the examples in (above),
+  // opens a shell, and asks the machine for the task list, the TES server's own
+  // dashboard with the files that dashboard asks for, and what DRS it serves. All of
+  // that reads parts of programs a visitor would otherwise reach only by running
+  // something. The pieces read up to here are the start's; the rest are the examples',
+  // and web/disk.js leaves those until one of them is run.
+  const shell = await vm.spawn(undefined, undefined, { cols: 80, rows: 24 });
+  await new Promise((done) => setTimeout(done, 2000));
+  try { shell.close(); } catch { /* it has read what it reads */ }
+  await vm.exec("sh", ["-c", [
+    "wget -qO- http://localhost:8000/v1/tasks > /dev/null",
+    "wget -qO- http://localhost:8000/v1/service-info > /dev/null",
+    "wget -qO /tmp/dash.html http://localhost:8000/ > /dev/null",
+    "for at in $(grep -o '\"/[^\"]*\"' /tmp/dash.html | tr -d '\"'); do wget -qO- \"http://localhost:8000$at\" > /dev/null; done",
+    "rm -f /tmp/dash.html",
+    "wget -qO- http://localhost:5000/ga4gh/drs/v1/objects > /dev/null",
+  ].join("\n")], options);
+  const start = reads.size;
+  console.log(`${start} pieces read by the start, ${(start * PIECE / 2 ** 20).toFixed(1)} MiB`);
+
   let failed = 0;
   for (const { file, run, then, online } of EXAMPLES) {
     if (online) {
@@ -75,7 +97,7 @@ if (examples) {
       console.log(`exit ${r.exitCode}, looking for ${prints}\n${r.stdout}\n${r.stderr}`);
     }
   }
-  if (!fallback) await writeFile(join(out, "reads.json"), JSON.stringify([...reads]) + "\n");
+  if (!fallback) await writeFile(join(out, "reads.json"), JSON.stringify({ start, order: [...reads] }) + "\n");
   console.log(`${reads.size} pieces of the disk read, ${(reads.size * PIECE / 2 ** 20).toFixed(0)} MiB`);
   process.exit(failed ? 1 : 0);
 }
