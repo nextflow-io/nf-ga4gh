@@ -1061,6 +1061,7 @@ dialog details p { margin: .4rem 0; }
 .runner-tasks b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .runner-tasks code { flex: 1; color: var(--bar-muted); font-size: .72rem; }
 .runner-tasks .task-state { flex: none; font-size: .7rem; }
+:is(button.runner-sent, .runner-tasks button) { cursor: pointer; }
 :is(button.runner-sent, .runner-tasks button):hover { border-color: var(--bar-line); background: var(--bar-hover); }
 
 /* how long an example usually takes, under what it does */

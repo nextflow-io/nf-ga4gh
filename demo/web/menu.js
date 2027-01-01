@@ -2,7 +2,7 @@
 // worth typing. What is running and waiting is the runner's, in the terminal's corner.
 import { EXAMPLES, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
-import { whereFolderWorks } from "./folder.js";
+import { LIVE_FOLDER, whereFolderWorks } from "./folder.js";
 import { offerFiles } from "./picked.js";
 
 // Dragging `handle` downwards moves `box` with the finger, and far enough lets `go` close it.
@@ -155,8 +155,8 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folde
       folders.watch(() => {
         draw(folders.at ? "x" : "folder");
         title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
-        about.textContent = folders.at ? "The machine stops reading and writing it." : "A live folder: the machine reads and writes your real files. They stay on your computer.";
-        pick.title = folders.at ? `Unmount ${folders.at}` : "Pick a folder for the machine to read and write";
+        about.textContent = folders.at ? "The machine stops reading and writing it." : LIVE_FOLDER;
+        pick.title = folders.at ? `Unmount ${folders.at}` : "Pick a folder for the machine to read, change and delete files in";
       });
     }
     const files = entry(), side = make("span", "menu-side"), folder = make("button"), clear = make("button");

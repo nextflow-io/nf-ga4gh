@@ -3,8 +3,9 @@ name: Publish a release
 # pre-release becomes a full one (pre-releases aren't published). Then it builds the demo
 # again, which offers the plugin's releases as the registry has them (demo/plugins.mjs).
 #
-# It needs the secret NPR_API_KEY, a registry token of the plugin's owner. The
-# environment can hold it, and ask for approval before anything is published.
+# It needs the secret NPR_API_KEY, a registry token of the plugin's owner. Add one for each
+# release and revoke it afterwards (CONTRIBUTING.md). The environment can ask for approval
+# before anything is published.
 #
 # If a step fails, fix its cause and re-run the failed jobs: a version that is already in
 # the registry is left as it is.
@@ -99,7 +100,7 @@ jobs:
       - name: Publish it
         run: |
           if [ -z "$NPR_API_KEY" ]; then
-            echo "::error::The secret NPR_API_KEY isn't set"
+            echo "::error::The secret NPR_API_KEY isn't set: add a registry token (see Publishing in CONTRIBUTING.md), then re-run the failed jobs"
             exit 1
           fi
           ./gradlew releasePluginIfNotExists

@@ -7,7 +7,7 @@ import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
-import { askForFolder, canOpenFolder, folderFs, placeFor, whereFolderWorks } from "./folder.js";
+import { LIVE_FOLDER, askForFolder, canOpenFolder, folderFs, placeFor, whereFolderWorks } from "./folder.js";
 import { FilesFs, PLACE, askForFiles, filesFs, offerFiles } from "./picked.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
@@ -897,7 +897,7 @@ function setUpExamples() {
           title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
           about.textContent = folders.at
             ? "The machine stops reading and writing it."
-            : "A live folder: the machine reads and writes your real files. They stay on your computer.";
+            : LIVE_FOLDER;
         });
         picking.append(pick);
       }
