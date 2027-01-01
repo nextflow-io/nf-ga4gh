@@ -18,8 +18,13 @@ package nextflow.ga4gh.drs
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration
+import nextflow.Global
+import nextflow.Session
+import org.junit.Rule
 import spock.lang.Shared
 import spock.lang.Specification
+import spock.lang.Unroll
+import test.OutputCapture
 
 import java.nio.file.Files
 
@@ -44,8 +49,15 @@ import static com.github.tomakehurst.wiremock.client.WireMock.*
  */
 class DrsFileSystemProviderTest extends Specification {
 
+    @Rule
+    OutputCapture capture = new OutputCapture()
+
     @Shared
     WireMockServer wireMock
+
+    // A second DRS host, for the tests of which host gets which credentials
+    @Shared
+    WireMockServer otherServer
 
     // WireMock binds to a random free port so tests don't collide with other services
     @Shared
@@ -55,15 +67,20 @@ class DrsFileSystemProviderTest extends Specification {
         wireMock = new WireMockServer(WireMockConfiguration.options().dynamicPort())
         wireMock.start()
         port = wireMock.port()
+        otherServer = new WireMockServer(WireMockConfiguration.options().dynamicPort())
+        otherServer.start()
     }
 
     def cleanupSpec() {
         wireMock.stop()
+        otherServer.stop()
     }
 
     def cleanup() {
         // Reset stubs between tests so they don't interfere with each other
         wireMock.resetAll()
+        otherServer.resetAll()
+        Global.session = null
     }
 
     // -------------------------------------------------------------------------
@@ -80,7 +97,7 @@ class DrsFileSystemProviderTest extends Specification {
         def provider = new DrsFileSystemProvider() {
             // Use plain HTTP so WireMock (non-TLS) can serve the metadata requests
             @Override
-            protected DrsClient newDrsClient() { new DrsClient(null, 'http') }
+            protected DrsClient newDrsClient(URI drsUri) { new DrsClient(null, 'http') }
         }
         def fs = new DrsFileSystem(provider, new URI("drs://localhost:${port}"))
         new DrsPath(fs, "/${objectId}")
@@ -206,7 +223,7 @@ class DrsFileSystemProviderTest extends Specification {
         given: 'a provider configured with a bearer token'
         def provider = new DrsFileSystemProvider() {
             @Override
-            protected DrsClient newDrsClient() { new DrsClient('my-drs-token', 'http') }
+            protected DrsClient newDrsClient(URI drsUri) { new DrsClient('my-drs-token', 'http') }
         }
         def fs = new DrsFileSystem(provider, new URI("drs://localhost:${port}"))
         def path = new DrsPath(fs, '/obj-bearer')
@@ -239,7 +256,7 @@ class DrsFileSystemProviderTest extends Specification {
         given: 'a provider configured with basic auth credentials'
         def provider = new DrsFileSystemProvider() {
             @Override
-            protected DrsClient newDrsClient() { new DrsClient(null, 'http', 'drs-user', 'drs-pass') }
+            protected DrsClient newDrsClient(URI drsUri) { new DrsClient(null, 'http', 'drs-user', 'drs-pass') }
         }
         def fs = new DrsFileSystem(provider, new URI("drs://localhost:${port}"))
         def path = new DrsPath(fs, '/obj-basic')
@@ -273,7 +290,7 @@ class DrsFileSystemProviderTest extends Specification {
         given:
         def provider = new DrsFileSystemProvider() {
             @Override
-            protected DrsClient newDrsClient() { new DrsClient('my-drs-token', 'http', 'drs-user', 'drs-pass') }
+            protected DrsClient newDrsClient(URI drsUri) { new DrsClient('my-drs-token', 'http', 'drs-user', 'drs-pass') }
         }
         def fs = new DrsFileSystem(provider, new URI("drs://localhost:${port}"))
         def path = new DrsPath(fs, '/obj-both')
@@ -296,6 +313,190 @@ class DrsFileSystemProviderTest extends Specification {
 
         then:
         content == 'bearer-wins content'
+    }
+
+    // -------------------------------------------------------------------------
+    // Which host gets which credentials
+    // -------------------------------------------------------------------------
+
+    /** A provider that reads its options from the {@code drs} scope of the session config. */
+    private DrsFileSystemProvider providerWithConfig(Map drs) {
+        Global.session = Mock(Session) { getConfig() >> [drs: [metadataScheme: 'http'] + drs] }
+        new DrsFileSystemProvider()
+    }
+
+    /** The captured log without WireMock's own, which shows the requests it gets. */
+    private String pluginLog() {
+        capture.toString().readLines().findAll { it.contains('nextflow.') }.join('\n')
+    }
+
+    private static String basic(String credentials) {
+        "Basic ${Base64.encoder.encodeToString(credentials.bytes)}"
+    }
+
+    /** Read an object that takes both metadata requests, and return the Authorization header of each. */
+    private static List<String> authorizationSentTo(WireMockServer server, DrsFileSystemProvider provider, String host) {
+        server.resetAll()
+        server.stubFor(get(urlEqualTo('/ga4gh/drs/v1/objects/obj'))
+            .willReturn(okJson('{"access_methods": [{"type": "https", "access_id": "a1"}]}')))
+        server.stubFor(get(urlEqualTo('/ga4gh/drs/v1/objects/obj/access/a1'))
+            .willReturn(okJson("""{"url": "http://${host}/download/obj"}""")))
+        server.stubFor(get(urlEqualTo('/download/obj'))
+            .willReturn(ok('content')))
+        final path = provider.getPath(new URI("drs://${host}/obj"))
+        assert Files.readString(path) == 'content'
+        Files.size(path)
+        final requests = server.findAll(getRequestedFor(urlMatching('/ga4gh/.*')))
+        assert requests.size() == 3
+        return requests.collect { it.getHeader('Authorization') }.unique()
+    }
+
+    def 'should send each host only its own credentials'() {
+        given:
+        def provider = providerWithConfig(hosts: [
+            'localhost': [accessToken: 'token-one'],
+            '127.0.0.1': [username: 'user-two', password: 'pass-two'],
+        ])
+
+        expect:
+        authorizationSentTo(wireMock, provider, "localhost:${port}") == ['Bearer token-one']
+        authorizationSentTo(otherServer, provider, "127.0.0.1:${otherServer.port()}") == [basic('user-two:pass-two')]
+        !pluginLog().contains('WARN')
+    }
+
+    @Unroll
+    def 'should send no credentials to an unlisted host, with global options #global'() {
+        given:
+        def provider = providerWithConfig(global + [hosts: ['drs.example.org': [accessToken: 'token-one']]])
+
+        expect:
+        authorizationSentTo(wireMock, provider, "${host}:${port}") == [null]
+
+        and: 'say so once if there are global credentials, without showing any'
+        pluginLog().count("Not sending the global `drs` credentials to '${host}:${port}'") == warnings
+        !pluginLog().contains('token-one')
+        !pluginLog().contains('global-secret')
+
+        where:
+        global                                      | host        | warnings
+        [:]                                         | 'localhost' | 0
+        [accessToken: 'global-secret']              | 'localhost' | 1
+        [username: 'me', password: 'global-secret'] | '127.0.0.1' | 1
+    }
+
+    def 'should not fall back to the global credentials for a listed host without any'() {
+        given:
+        def provider = providerWithConfig(accessToken: 'global-secret', hosts: ['localhost': [:]])
+
+        expect:
+        authorizationSentTo(wireMock, provider, "localhost:${port}") == [null]
+    }
+
+    def 'should prefer the bearer token of a host over its basic auth'() {
+        given:
+        def provider = providerWithConfig(hosts: ['localhost': [accessToken: 'token-one', username: 'me', password: 'pass']])
+
+        expect:
+        authorizationSentTo(wireMock, provider, "localhost:${port}") == ['Bearer token-one']
+    }
+
+    @Unroll
+    def 'should match drs.hosts entry #entry to #uri: #matches'() {
+        given:
+        def provider = providerWithConfig(metadataScheme: scheme, hosts: [(entry): [accessToken: 'token-one']])
+
+        expect:
+        (provider.newDrsClient(new URI(uri)).@bearerToken == 'token-one') == matches
+
+        where:
+        entry                  | scheme  | uri                               | matches
+        'drs.example.org'      | 'https' | 'drs://drs.example.org/obj'       | true
+        'DRS.Example.org'      | 'https' | 'drs://drs.EXAMPLE.org/obj'       | true
+        'drs.example.org'      | 'https' | 'drs://drs.example.org:8080/obj'  | true
+        'drs.example.org:8080' | 'https' | 'drs://drs.example.org:8080/obj'  | true
+        'drs.example.org:8080' | 'https' | 'drs://drs.example.org/obj'       | false
+        'drs.example.org:8080' | 'https' | 'drs://drs.example.org:8081/obj'  | false
+        'drs.example.org:443'  | 'https' | 'drs://drs.example.org/obj'       | true
+        'drs.example.org:80'   | 'http'  | 'drs://drs.example.org/obj'       | true
+        '[::1]:8080'           | 'https' | 'drs://[::1]:8080/obj'            | true
+        'example.org'          | 'https' | 'drs://drs.example.org/obj'       | false
+        'drs.example.org'      | 'https' | 'drs://drs.example.org.evil.com/' | false
+        'drs.example.org'      | 'https' | 'drs://drs.example.org@evil.com/' | false
+        'drs.example.org'      | 'https' | 'drs://drsXexample.org/obj'       | false
+    }
+
+    def 'should prefer the drs.hosts entry with the port of the URI'() {
+        given:
+        def provider = providerWithConfig(hosts: [
+            'localhost:8080': [accessToken: 'token-8080'],
+            'localhost'     : [accessToken: 'token-any'],
+        ])
+
+        expect:
+        provider.newDrsClient(new URI('drs://localhost:8080/obj')).@bearerToken == 'token-8080'
+        provider.newDrsClient(new URI('drs://localhost:9090/obj')).@bearerToken == 'token-any'
+    }
+
+    @Unroll
+    def 'should reject the invalid drs.hosts #hosts without showing secrets'() {
+        when:
+        providerWithConfig(hosts: hosts).newDrsClient(new URI('drs://drs.example.org/obj'))
+
+        then:
+        def e = thrown(IllegalArgumentException)
+        e.message.contains('drs.hosts')
+        !e.message.contains('secret')
+
+        where:
+        hosts << [
+            'secret',
+            [accessToken: 'secret'],
+            ['https://drs.example.org': [accessToken: 'secret']],
+            ['drs.example.org/path': [accessToken: 'secret']],
+            ['me:secret@drs.example.org': [:]],
+            ['*.example.org': [accessToken: 'secret']],
+        ]
+    }
+
+    def 'should warn about an unknown option of a host'() {
+        when:
+        providerWithConfig(hosts: ['drs.example.org': [acessToken: 'secret']]).newDrsClient(new URI('drs://drs.example.org/obj'))
+
+        then:
+        pluginLog().contains("Unrecognized config option 'drs.hosts.'drs.example.org'.acessToken'")
+        !pluginLog().contains('secret')
+    }
+
+    def 'should send the global credentials to every host and warn from the second'() {
+        given:
+        def provider = providerWithConfig(accessToken: 'global-secret')
+
+        expect: 'no warning for a single host, however many requests it gets'
+        authorizationSentTo(wireMock, provider, "localhost:${port}") == ['Bearer global-secret']
+        !pluginLog().contains('Sending the global')
+
+        and: 'one warning for another'
+        authorizationSentTo(otherServer, provider, "127.0.0.1:${otherServer.port()}") == ['Bearer global-secret']
+        authorizationSentTo(wireMock, provider, "localhost:${port}") == ['Bearer global-secret']
+        pluginLog().count('Sending the global') == 1
+        pluginLog().contains("to '127.0.0.1:${otherServer.port()}' as well as 'localhost:${port}'")
+        !pluginLog().contains('global-secret')
+    }
+
+    def 'should not send the credentials on to a host the server redirects to'() {
+        given:
+        def provider = providerWithConfig(hosts: ['localhost': [accessToken: 'token-one']])
+        wireMock.stubFor(get(urlEqualTo('/ga4gh/drs/v1/objects/obj'))
+            .willReturn(temporaryRedirect("http://127.0.0.1:${otherServer.port()}/moved")))
+        otherServer.stubFor(get(urlEqualTo('/moved'))
+            .willReturn(okJson('{"size": 42}')))
+
+        expect:
+        Files.size(provider.getPath(new URI("drs://localhost:${port}/obj"))) == 42
+
+        and:
+        wireMock.verify(1, getRequestedFor(anyUrl()).withHeader('Authorization', equalTo('Bearer token-one')))
+        otherServer.verify(1, getRequestedFor(urlEqualTo('/moved')).withoutHeader('Authorization'))
     }
 
     // -------------------------------------------------------------------------

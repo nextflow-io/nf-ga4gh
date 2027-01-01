@@ -34,21 +34,29 @@ class DrsConfig implements ConfigScope {
 
     @ConfigOption
     @Description('''
-    Bearer token sent on every DRS request. Takes precedence over `username` and `password`.
+    Bearer token sent to every DRS host, unless `hosts` is set. Takes precedence over `username` and `password`.
     ''')
     String accessToken
 
     @ConfigOption
     @Description('''
-    Basic authentication username.
+    Basic authentication username sent to every DRS host, unless `hosts` is set.
     ''')
     String username
 
     @ConfigOption
     @Description('''
-    Basic authentication password.
+    Basic authentication password sent to every DRS host, unless `hosts` is set.
     ''')
     String password
+
+    // A plain map, because Nextflow's config validator splits option names at
+    // dots, so it can't match host names to a `@PlaceholderName` scope
+    @ConfigOption
+    @Description('''
+    Credentials for each DRS host, sent only to that host: a block named after the host, with an optional port, that sets `accessToken`, or `username` and `password`. When set, other hosts get no credentials.
+    ''')
+    Map<String, Map> hosts
 
     @ConfigOption
     @Description('''

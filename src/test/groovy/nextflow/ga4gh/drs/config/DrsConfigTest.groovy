@@ -18,6 +18,8 @@ package nextflow.ga4gh.drs.config
 
 import nextflow.config.ConfigMap
 import nextflow.config.ConfigValidator
+import nextflow.config.parser.v1.ConfigParserV1
+import nextflow.config.parser.v2.ConfigParserV2
 import org.junit.Rule
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -50,5 +52,36 @@ class DrsConfigTest extends Specification {
 
         then:
         capture.toString().contains("Unrecognized config option 'drs.foo'")
+    }
+
+    @Unroll
+    def 'should recognise the options of drs.hosts as parsed by #parser.simpleName'() {
+        when:
+        def config = parser.getConstructor().newInstance().parse("""
+            drs {
+                hosts {
+                    '${host}' {
+                        accessToken = 'token'
+                    }
+                    'localhost:8080' {
+                        username = 'me'
+                        password = 'pass'
+                    }
+                }
+            }
+            """)
+        new ConfigValidator().validate(config)
+
+        then:
+        config.drs.hosts == [
+            (host)           : [accessToken: 'token'],
+            'localhost:8080' : [username: 'me', password: 'pass'],
+        ]
+        !capture.toString().contains('Unrecognized config option')
+
+        where:
+        parser         | host
+        ConfigParserV1 | 'drs.example.org'
+        ConfigParserV2 | 'drs.example.com'  // another host, as Nextflow gives each warning only once
     }
 }
