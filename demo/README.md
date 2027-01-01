@@ -284,7 +284,7 @@ The host needs to:
 
 `.github/workflows/demo.yml` builds the demo on each pull request that changes it, and
 publishes it from `main`. To turn publishing on, set **Settings → Pages → Source** to
-**GitHub Actions**.
+**GitHub Actions**. A new release of the plugin starts a build too (`demo-release.yml`).
 
 - A full build takes about 9 minutes. The machine is kept in the repository's Actions
   cache until the plugin or something in the machine changes, and so is that the examples
