@@ -1,0 +1,8 @@
+# Funnel settings for the Gen3 Workflow job: stage task files through MinIO.
+GenericS3:
+  - Disabled: false
+    Endpoint: http://localhost:9000
+    Key: minioadmin
+    Secret: minioadmin
+AmazonS3:
+  Disabled: true
