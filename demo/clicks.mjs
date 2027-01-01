@@ -177,6 +177,8 @@ const walk = async (size, options, tabs, folders = true) => {
   if (size === "desk") {
     // Another tab of the demo, in front and with no machine yet, must not be the one that is asked
     const other = await page.context().newPage();
+    // and it has no service worker that answers the machine, as in Safari
+    await other.addInitScript(() => Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get: () => null }));
     await other.addInitScript(() => (WebAssembly.compileStreaming = WebAssembly.instantiateStreaming = () => new Promise(() => {})));
     await other.goto(page.url().split("?")[0]);
     await other.bringToFront();
@@ -188,6 +190,13 @@ const walk = async (size, options, tabs, folders = true) => {
     await page.frameLocator("#dashboard").getByText(id).first().waitFor({ timeout: 8000 })
       .then(() => ok(true, `${size}: it opens with another tab of the demo in front`), () => ok(false, `${size}: it opens with another tab of the demo in front`));
     ok(await page.locator("#dashboard-wait").isHidden(), `${size}: and no longer says that it is loading`);
+    const offered = (file) => other.evaluate((file) => ({
+      pill: [...document.querySelectorAll(".pill-pair:not([hidden])")].some((el) => el.textContent.includes(file)),
+      off: [...document.querySelectorAll(".example")].find((el) => el.textContent.includes(`~/${file}`))?.querySelector("button").disabled,
+    }), file);
+    await other.click("#tab-live");
+    const [hello, genome] = [await offered("hello.nf"), await offered("genome.nf")];
+    ok(hello.pill && !hello.off && !genome.pill && genome.off, `${size}: what a browser can't run has no button, and is greyed out in Examples`, JSON.stringify({ hello, genome }));
     await other.close();
     await page.bringToFront();
   }

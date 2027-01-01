@@ -151,6 +151,7 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .pill:disabled { cursor: not-allowed; text-decoration: line-through; }
 /* the name runs it; the page beside the name opens its code */
 .pill-pair { display: inline-flex; align-items: stretch; }
+.pill-pair[hidden] { display: none; }
 .pill-pair .pill { border-start-end-radius: 0; border-end-end-radius: 0; }
 .pill-pair .pill-see { padding: 0 .6rem; border-left-width: 0; border-radius: 0 99px 99px 0; color: var(--muted); }
 .pill-pair .pill-see[hidden] { display: none; }
@@ -1114,4 +1115,5 @@ dialog details p { margin: .4rem 0; }
 .runner-panel > .hint.middle b { margin-bottom: .2rem; font-size: 1.05rem; }
 .can-edit { margin: .1rem 0 .7rem; font-size: .85rem; }
 .can-edit b { color: var(--fg); }
+.example-buttons button:disabled { cursor: not-allowed; }
 .code-edit.edited { border-color: var(--link); color: var(--link); }

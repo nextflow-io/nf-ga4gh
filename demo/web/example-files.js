@@ -47,6 +47,15 @@ export const onSee = (fn) => {
   for (const el of seers) el.hidden = false;
 };
 
+// The examples that this browser can't run have no such button (main.js says which, once it
+// knows). The Examples menu and tab still have them, greyed out.
+let off = [];
+const pairs = [];
+export const turnOff = (files) => {
+  off = files;
+  for (const [file, pair] of pairs) pair.hidden = off.includes(file);
+};
+
 // A row of buttons, one for each example: its name runs it, and the page beside
 // the name opens its code. `run` is given the example.
 export function pills(box, list, run) {
@@ -74,6 +83,8 @@ export function pills(box, list, run) {
     const pair = document.createElement("span");
     pair.className = "pill-pair";
     pair.append(pill, see);
+    pair.hidden = off.includes(file);
+    pairs.push([file, pair]);
     box.append(pair);
   }
 }

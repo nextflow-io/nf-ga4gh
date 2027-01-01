@@ -2,7 +2,7 @@
 import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
 import { EXAMPLES, HOME, remember, takesFor } from "./examples.js";
-import { connect, connected, firstText, look, nameOf, onMoved, onSee, pills, put, resolve, shortPath, whereIs, write } from "./example-files.js";
+import { connect, connected, firstText, look, nameOf, onMoved, onSee, pills, put, resolve, shortPath, turnOff, whereIs, write } from "./example-files.js";
 import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
@@ -760,6 +760,7 @@ function setUpExamples() {
     };
     return b;
   };
+  const runners = new Map(); // file -> its Run buttons
   const editors = new Map(), unsaved = new Set();
   let saving = Promise.resolve(), soon;
   const save = () => (saving = saving.then(async () => {
@@ -840,6 +841,7 @@ function setUpExamples() {
       soon = setTimeout(save, 500);
     });
     editors.set(file, code);
+    runners.set(file, runs);
     const back = Object.assign(document.createElement("button"), { type: "button", textContent: "Put it back" });
     back.onclick = () => {
       unsaved.add(file);
@@ -867,6 +869,13 @@ function setUpExamples() {
     files.append(item);
   }
   return {
+    // for what this browser can't run: its code is still here to read
+    turnOff(names) {
+      for (const file of names) {
+        for (const b of runners.get(file)) b.disabled = true;
+        editors.get(file).box.previousElementSibling.append(Object.assign(document.createElement("p"), { className: "hint moved", textContent: `Not supported by this browser. ${WHY[file]} It runs in Chrome and Edge.` }));
+      }
+    },
     get unsaved() { return unsaved.size > 0; },
     save,
     put,
@@ -1523,6 +1532,10 @@ async function main() {
 
   machineIs(info.cpus, info.memoryMiB); // the debug window says what a failed start asked for
   proxied = await workerIsAnswered(); // before the machine: its network goes by this
+  if (!proxied) {
+    turnOff(NEEDS_WORKER);
+    examples.turnOff(NEEDS_WORKER);
+  }
   if (!proxied && navigator.serviceWorker?.controller) {
     console.info("The service worker does not answer for the page's workers: the machine asks GitHub itself, and tcga.nf is not offered");
   }
