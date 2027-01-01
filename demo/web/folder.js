@@ -9,12 +9,16 @@ import { inAnotherSite } from "./embed.js";
 const hasPicker = () => typeof globalThis.showDirectoryPicker === "function";
 export const canOpenFolder = () => hasPicker() && !inAnotherSite(); // browsers refuse it there
 
+// What everyone should know before they open one: `rm` in the terminal is the real thing.
+export const LIVE_FOLDER = "A live folder: what you change or delete in the demo is changed or deleted in your real folder too. Nothing is uploaded.";
+const BOTH_WAYS = "What you change or delete in the demo is then changed or deleted there too.";
+
 // Where it does work, for the browsers where it doesn't: those have picked.js. Every
 // browser on an iPhone or an iPad is Safari underneath, Chrome and Edge included, so
 // this says "on a computer", which "Chrome and Edge" alone did not.
 export const whereFolderWorks = hasPicker() && inAnotherSite()
-  ? "To share a whole folder, which the machine can also save to, open the demo in its own tab."
-  : `To share a whole folder, which the machine can also save to, open this page in <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome or Edge on a computer, or Chrome on Android</a>.`;
+  ? `To work in a real folder on your device, open the demo in its own tab. ${BOTH_WAYS}`
+  : `To work in a real folder on your device, open this page in <a href="https://caniuse.com/native-filesystem-api" target="_blank" rel="noopener">Chrome or Edge on a computer, or Chrome on Android</a>. ${BOTH_WAYS}`;
 
 // The browser's errors, as the guest's
 const CODES = {

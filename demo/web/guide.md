@@ -9,7 +9,7 @@
 
 See [more examples](#tab/examples), some with real data, or [which TES server fits you](matrix/).
 
-**Try your own files**, from the Examples button. Everything stays in your browser, and your files are never uploaded. **Add files** works in any browser, on a phone too, and gives the demo a copy to read. **Open a folder** lets workflows read and save in a folder on your computer, in [Chrome and Edge](https://caniuse.com/native-filesystem-api).
+**Try your own files**, from the Examples button. Everything stays in your browser, and your files are never uploaded. **Add files** works in any browser, on a phone too, and gives the demo a copy to read. **Open a folder** works in a real folder on your computer, in [Chrome and Edge](https://caniuse.com/native-filesystem-api): what you change or delete in the demo is changed or deleted there too.
 
 > [!TIP]
 > **This page is a demo.** For real work, run Nextflow with the plugin installed on your own machine or cluster, against a TES server you can reach.
