@@ -275,7 +275,16 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 }
 #toast[hidden], #toast:not(.loading) progress { display: none; }
 #toast p { position: relative; margin: 0; }
-#toast.loading { width: 21rem; font-variant-numeric: tabular-nums; }
+#toast:is(.loading, .steady) { width: 21rem; font-variant-numeric: tabular-nums; }
+/* messages that follow each other, with a mark for how it goes */
+#toast b { line-height: 0; } /* or its line is a pixel taller than one without it */
+#toast .icon { display: none; }
+#toast.steady { display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: .45rem; }
+#toast.steady[hidden] { display: none; }
+#toast.steady .icon { display: block; stroke-width: 3; }
+#toast.steady[data-mark="going"] .icon { border: 2px solid; border-right-color: transparent; border-radius: 50%; animation: turn 1s linear infinite; }
+#toast.steady[data-mark="going"] use { display: none; }
+@media (prefers-reduced-motion: reduce) { #toast.steady[data-mark="going"] .icon { animation: none; } }
 #toast progress { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; -webkit-appearance: none; appearance: none; background: var(--unfilled); }
 #toast { --unfilled: color-mix(in srgb, var(--accent) 45%, #fff); }
 #toast progress::-webkit-progress-bar { background: var(--unfilled); }
@@ -735,6 +744,7 @@ dialog details p { margin: .4rem 0; }
 .diagram-player.idle .handle, .diagram-player.idle .diagram-play, .diagram-player.idle .diagram-again { visibility: hidden; }
 .chapters.many span, .chapters.most { display: none; }
 @container (max-width: 460px) { .chapters.crowded { display: none; } }
+@container (max-width: 400px) { .chapters.tight button:not([aria-current]) span { visibility: hidden; } } /* their names would run into each other */
 :is(#diagram, #live, #export) .drawn { position: relative; overflow: hidden; } /* labels that are hidden can be past its edges */
 :is(#diagram, #live, #export) .moving .top { opacity: 0; } /* its outlines are put in place when the boxes are */
 :is(#diagram, #live, #export) svg.piece { position: absolute; left: 0; top: 0; width: var(--piece); height: var(--piece); overflow: visible; pointer-events: none; will-change: transform, opacity; }
@@ -850,8 +860,6 @@ dialog details p { margin: .4rem 0; }
   .menu-head .grabber { display: flex; }
   html, body { overscroll-behavior: none; }
   .not-phone, #splitter, .pane-head, #panel { display: none; }
-  #runs { transition: opacity .15s; }
-  :root:has(#stats[open]) #runs { opacity: 0; } /* the bubble would cut through it */
   /* the three sit higher here, to clear the commands under them, and the bug hangs off
      the window, so the views bar (3.25rem) is between it and the terminal's floor */
   /* --commands-h: the row under the terminal, from the rule below: its buttons and the
@@ -1034,15 +1042,26 @@ dialog details p { margin: .4rem 0; }
 .runner-bar { height: 4px; margin: .35rem 0 .2rem; border-radius: 2px; background: var(--bar-hover); overflow: hidden; }
 .runner-bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); transition: width .3s linear; }
 .runner-bar.over i { background: color-mix(in srgb, var(--accent) 45%, transparent); }
-.runner-done li { display: flex; }
-.runner-again {
+.runner-done li { min-width: 0; }
+.runner-done > li + li { padding-top: .25rem; border-top: 1px solid color-mix(in srgb, var(--bar-line) 60%, transparent); }
+.runner-line { display: flex; align-items: center; gap: .25rem; }
+.runner-sent {
   flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; min-width: 0;
   padding: .25rem .4rem; border: 1px solid transparent; border-radius: var(--radius); background: transparent;
-  color: var(--bar-muted); font: inherit; text-align: left; cursor: pointer;
+  color: var(--bar-fg); font: inherit; text-align: left;
 }
-.runner-again:hover { border-color: var(--bar-line); color: var(--bar-fg); background: var(--bar-hover); }
-.runner-again .command { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.runner-again small { flex: none; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.runner-sent .command { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runner-sent small { flex: none; color: var(--bar-muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+/* the tasks that a command has sent, each of which opens in the server's dashboard */
+.runner-tasks { margin: 0 0 .2rem; padding: 0; list-style: none; }
+.runner-tasks button {
+  display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 2rem; padding: .15rem .4rem;
+  border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--bar-fg); font: inherit; font-size: .8rem; text-align: left;
+}
+.runner-tasks b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.runner-tasks code { flex: 1; color: var(--bar-muted); font-size: .72rem; }
+.runner-tasks .task-state { flex: none; font-size: .7rem; }
+:is(button.runner-sent, .runner-tasks button):hover { border-color: var(--bar-line); background: var(--bar-hover); }
 
 /* how long an example usually takes, under what it does */
 .menu-item .takes:not([hidden]) { display: block; margin-top: .1rem; color: color-mix(in srgb, var(--muted) 85%, transparent); font-size: .72rem; }
@@ -1086,3 +1105,6 @@ dialog details p { margin: .4rem 0; }
 /* nothing has run: the line sits in the middle of the panel, as the other views say it */
 .runner-panel > .hint.middle { padding: 1.1rem .6rem 1.3rem; text-align: center; text-wrap: balance; }
 .runner-panel > .hint.middle b { margin-bottom: .2rem; font-size: 1.05rem; }
+.can-edit { margin: .1rem 0 .7rem; font-size: .85rem; }
+.can-edit b { color: var(--fg); }
+.code-edit.edited { border-color: var(--link); color: var(--link); }

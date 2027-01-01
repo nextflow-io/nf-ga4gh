@@ -206,8 +206,8 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folde
       side.append(again);
       onMoved(() => (again.disabled = !whereIs(file)));
     }
-    const see = Object.assign(make("button", "see-code"), { type: "button", title: "Show the code" });
-    see.innerHTML = `${icon("file-text")}<span>View</span>`;
+    const see = Object.assign(make("button", "see-code"), { type: "button", title: "See the code, and edit it" });
+    see.innerHTML = `${icon("pencil")}<span>Edit</span>`;
     see.onclick = () => {
       open(false);
       code(file);

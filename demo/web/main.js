@@ -661,6 +661,7 @@ function setUpFontSize(fit) {
 let runCommand = null; // set once the terminal takes commands
 let pending = null;
 const isRun = (command) => command.startsWith("nextflow run ");
+let showTask = () => {}; // opens a task where the server shows it, once the machine has started
 let queue; // the runner in the terminal's corner (queue.js), set up with the page
 let proxied = false; // whether sw.js answers for the kernel's workers (workerIsAnswered)
 let compliance; // setUpCompliance()
@@ -809,6 +810,9 @@ function setUpExamples() {
       count.className = "count";
       count.textContent = String(EXAMPLES.filter((e) => e.group === group).length);
       fold.querySelector("summary").append(count);
+      if (!files) { // over the first of them, for them all
+        fold.append(Object.assign(document.createElement("p"), { className: "hint can-edit", innerHTML: "<b>You can edit every example.</b> Change the code, then press Run. Reload the page to start over." }));
+      }
       files = document.createElement("ul");
       files.className = "file-list";
       fold.append(files);
@@ -959,11 +963,17 @@ function land(el) {
   card.classList.add("landed");
 }
 
-function toast(text, seconds = 6) {
+// `mark` is for messages that follow each other, as one is done: "going", "done" or "failed".
+// They all have one width, so that the pill keeps its shape as they change.
+function toast(text, seconds = 6, mark = "") {
   const el = $("toast");
   const from = !el.hidden && el.getBoundingClientRect();
   el.classList.remove("loading");
-  $("toast-text").children[0].textContent = text;
+  el.classList.toggle("steady", Boolean(mark));
+  if (mark) el.dataset.mark = mark;
+  else delete el.dataset.mark;
+  $("toast-text").children[0].replaceChildren(...[text].flat());
+  $("toast-mark").setAttribute("href", `icons.svg#${mark === "failed" ? "x" : "check"}`);
   $("toast-text").children[1].textContent = "";
   showToast();
   // from one message's width to the next one's, without breaking the line on the way: one
@@ -981,7 +991,7 @@ function toast(text, seconds = 6) {
 // from the server in the VM. The worker starts while the machine downloads; the frame
 // opens once the machine is running (startDashboard). Without a service worker, as in the
 // browsers inside some apps, dashboard.js does it. The list of tasks (task-list.js) is for
-// every server.
+// a server without one.
 let machineStarted;
 const machine = new Promise((resolve) => (machineStarted = resolve));
 
@@ -1093,10 +1103,8 @@ async function setUpDashboard(worker) {
   return true;
 }
 
-// What the TES tasks tab shows: the server's dashboard, the list, or the compliance
-// tests (compliance.js). The page remembers which of the first two.
-const TASKS_AS = ["dashboard", "list", "compliance"];
-const rememberedAs = () => (localStorage.getItem("tasksAs") === "list" ? "list" : "dashboard");
+// What the TES tasks tab shows: the server's dashboard, or the compliance tests
+// (compliance.js). A list of the tasks takes the place of a dashboard that isn't there.
 function showTasksAs(as) {
   const at = { dashboard: "dashboard-box", list: "tasks-list", compliance: "compliance" };
   for (const button of $("tasks-as").children) button.setAttribute("aria-pressed", String(button.dataset.as === as));
@@ -1107,17 +1115,16 @@ function showTasksAs(as) {
 }
 function setUpTasksAs() {
   for (const button of $("tasks-as").children) button.onclick = () => {
-    const { as } = button.dataset;
-    if (as !== "compliance") localStorage.setItem("tasksAs", as);
     unlink("tasks");
-    showTasksAs(as);
+    showTasksAs(button.dataset.as);
   };
-  showTasksAs(linked("tasks", TASKS_AS) ?? rememberedAs());
+  showTasksAs(linked("tasks", ["compliance"]) ?? "dashboard");
 }
 
 // Returns the dashboard's frame, or null where there is only the list.
 function startDashboard(has = Boolean(tes.dashboard)) {
   $("tasks-as").querySelector("[data-as=dashboard]").hidden = !has;
+  $("tasks-as").querySelector("[data-as=list]").hidden = has;
   if (!has && root.dataset.tasksAs === "dashboard") showTasksAs("list");
   return has ? $("dashboard") : null;
 }
@@ -1128,7 +1135,7 @@ function setup() {
   const width = root.style.getPropertyValue("--panel") && !phone.matches ? Math.round(100 * $("tasks").getBoundingClientRect().width / innerWidth) : null;
   return {
     tab: set($("tasks").dataset.view, TABS[0]),
-    tasks: root.dataset.tasksAs === "compliance" ? "compliance" : tes.dashboard && root.dataset.tasksAs === "list" ? "list" : null,
+    tasks: root.dataset.tasksAs === "compliance" ? "compliance" : null,
     panel: root.dataset.panel === "hidden" ? "hidden" : width || null,
     theme: set(root.dataset.theme, "dark"),
     font: set(term.options.fontSize, FONT.default),
@@ -1278,7 +1285,7 @@ async function main() {
   };
   // The runner's circle sits in the terminal's corner, with what runs, waits and has run
   examples.folders(folders, picked); // the Examples tab's own entries for files of theirs
-  queue = setUpQueue({ box: document.querySelector(".term-box"), run });
+  queue = setUpQueue({ box: document.querySelector(".term-box"), run, show: (id) => showTask(id) });
   setUpMenu($("menu"), $("menu-open"), {
     run, code: examples.show, codeGroup: examples.showGroup, folders, picked, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
@@ -1729,9 +1736,9 @@ async function main() {
   let dashboard = startDashboard();
   const direct = await dashboardReady ? null : setUpDirectDashboard($("dashboard"), vm, tes.endpoint);
   let opened = false;
-  const openDashboard = () => {
-    if (!direct) opened ? dashboard.contentWindow?.location.reload() : (dashboard.src = "tasks"); // beside this page, in the worker's scope
-    else direct().catch((err) => {
+  const openDashboard = (path) => {
+    if (!direct) path ? (dashboard.src = path) : opened ? dashboard.contentWindow?.location.reload() : (dashboard.src = "tasks"); // beside this page, in the worker's scope
+    else direct(path).catch((err) => {
       console.warn("No dashboard:", err);
       dashboard = startDashboard(false);
     });
@@ -1759,12 +1766,26 @@ async function main() {
   };
   document.addEventListener("viewchange", showDashboard);
   showDashboard();
+  // A task, or all of them, from the queue's panel
+  showTask = (id) => {
+    unlink("tasks");
+    if (dashboard) {
+      openDashboard(id ? `tasks/${encodeURIComponent(id)}` : "tasks");
+      $("dashboard-wait").hidden = true;
+      seen = current;
+      reloaded = Date.now();
+    }
+    showTasksAs(dashboard ? "dashboard" : "list");
+    openView("tes");
+    if (!dashboard && id) showTasks.open(id);
+  };
   const poll = async () => {
     try {
       const res = await vm.fetch(`${tes.endpoint}/v1/tasks?view=BASIC`);
       if (res.ok) {
         const tasks = (await res.json()).tasks ?? [];
         showTasks(tasks);
+        queue.tasks(tasks);
         current = tasks.map((t) => `${t.id}:${t.state}`).join();
         const badge = $("tes-badge");
         badge.textContent = tasks.length;

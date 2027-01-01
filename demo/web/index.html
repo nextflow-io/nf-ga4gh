@@ -203,6 +203,7 @@
       <div id="toast" class="loading opening">
         <progress id="progress" max="1" value="0" aria-label="Loading the machine"></progress>
         <p id="toast-text" role="status"><span>Getting ready…</span> <span aria-hidden="true"></span></p>
+        <svg class="icon" aria-hidden="true"><use id="toast-mark" href="icons.svg#check"/></svg>
       </div>
     </section>
 
@@ -231,7 +232,8 @@
       <div id="tes-view" class="view" role="tabpanel" aria-labelledby="tab-tes">
         <div id="tasks-as" class="choice" role="group" aria-label="What to show of the TES server">
           <button type="button" data-as="dashboard" aria-pressed="true">Dashboard</button>
-          <button type="button" data-as="list" aria-pressed="false">Task list</button>
+          <!-- for a server with no dashboard, in its place -->
+          <button type="button" data-as="list" aria-pressed="false" hidden>Tasks</button>
           <button type="button" data-as="compliance" aria-pressed="false">Compliance</button>
         </div>
         <div id="dashboard-box">
