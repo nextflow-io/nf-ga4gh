@@ -4,10 +4,12 @@
 
 - [Run hello.nf](<run:nextflow run hello.nf> "player-play") Two tasks, over the GA4GH TES API
 - [Run drs.nf](<run:nextflow run drs.nf> "database") Reads and publishes GA4GH DRS objects
+- [Run with Sprocket](<run:sprocket run hello.wdl --target hello> "settings") The two tasks of hello.nf, as a WDL workflow
+- [Run with Python](<run:python3 py-tes.py> "brand-python") One task, sent with the py-tes library
 
 See [more examples](#tab/examples), some with real data, or [which TES server fits you](matrix/).
 
-Your own files can go in too, from the menu. **Add files** gives the machine a read-only copy of the files you pick, in any browser, on a phone too. **Open a folder** hands it a live folder from your computer, which a workflow then reads and writes where it sits; that requires the [File System API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API) ([Chrome and Edge](https://caniuse.com/native-filesystem-api)). Nothing is uploaded, and nothing leaves the tab.
+**Try your own files**, from the Examples button. Everything stays in your browser, and your files are never uploaded. **Add files** works in any browser, on a phone too, and gives the demo a copy to read. **Open a folder** lets workflows read and save in a folder on your computer, in [Chrome and Edge](https://caniuse.com/native-filesystem-api).
 
 > [!TIP]
 > **This page is a demo.** For real work, run Nextflow with the plugin installed on your own machine or cluster, against a TES server you can reach.
