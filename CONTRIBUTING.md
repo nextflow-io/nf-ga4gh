@@ -51,43 +51,42 @@ To publish a new plugin version:
 
 2. Bump the [version file](./VERSION) on a `release-<version>` branch and open a PR titled `release: <version>` (e.g. `release: 1.6.2`). Squash-merge it once CI passes.
 
-3. Check out the release commit and run the tests (the build needs Java 21):
-
-    ```bash
-    git checkout main && git pull
-    cat VERSION
-    ./gradlew test
-    ```
-
-4. Set the plugin's provider to the one the Nextflow registry has on file for you, as the plugin's current owner. The registry rejects a release whose provider doesn't match. Set it once per machine in `~/.gradle/gradle.properties` (outside the repository), for example:
-
-    ```properties
-    pluginProvider=Oregon Health & Science University (Ellrott Lab)
-    ```
-
-    Or pass it to a single build with `./gradlew releasePlugin -PpluginProvider='...'`, or in CI with the `ORG_GRADLE_PROJECT_pluginProvider` environment variable. Without it, the provider is `nextflow`.
-
-5. Build and publish the plugin with your [registry access token](https://docs.seqera.io/nextflow/plugins/plugin-registry):
-
-    ```bash
-    export NPR_API_KEY=<your registry token>
-    make release
-    ```
-
-    The README becomes the plugin's description in the registry, which rejects the release with `INVALID_DESCRIPTION` unless it has the sections `Summary`, `Get Started`, `Examples` and `License`.
-
-    If it reports `BUILD FAILED`, check the [registry page](https://registry.nextflow.io/plugins/nf-ga4gh) before retrying: the upload may have gone through. A retry that fails with `409 DUPLICATE_PLUGIN` means the version is already published.
-
-6. Make a [GitHub release](https://github.com/nextflow-io/nf-ga4gh/releases) titled `Version <version>`, with a new tag `<version>` on `main` (e.g. `1.6.2`), and close the release's [milestone](https://github.com/nextflow-io/nf-ga4gh/milestones). With the GitHub CLI:
+3. Make a [GitHub release](https://github.com/nextflow-io/nf-ga4gh/releases) titled `Version <version>`, with a new tag `<version>` on `main` (e.g. `1.6.2`). With the GitHub CLI:
 
     ```bash
     gh release create <version> --target main --title "Version <version>" --notes-file <notes.md>
     ```
 
-7. Check that the new version installs:
+    This starts the [`Publish a release`](.github/workflows/release.yml) workflow, which tests the plugin, publishes it to the [Nextflow registry](https://registry.nextflow.io/plugins/nf-ga4gh), and builds the demo again. Pre-releases aren't published until they become full releases.
+
+4. Approve the run, if the `nextflow-registry` environment asks for it. If a job fails, fix the cause and re-run the failed jobs. A version that is already in the registry is left as it is.
+
+    The README becomes the plugin's description in the registry, which rejects the release with `INVALID_DESCRIPTION` unless it has the sections `Summary`, `Get Started`, `Examples` and `License`. Changing it, or anything else, after the tag was made needs a new version.
+
+5. Check that the new version installs, and close the release's [milestone](https://github.com/nextflow-io/nf-ga4gh/milestones):
 
     ```bash
     nextflow plugin install nf-ga4gh@<version>
     ```
+
+### Setting up the workflow
+
+The workflow needs the secret `NPR_API_KEY`, a [registry access token](https://docs.seqera.io/nextflow/plugins/plugin-registry) of the plugin's current owner. Keep it in the `nextflow-registry` [environment](https://github.com/nextflow-io/nf-ga4gh/settings/environments), with required reviewers and only tags allowed to deploy, which takes a repository admin. A repository secret works too, but then any workflow in the repository can read it.
+
+The plugin's provider in `release.yml` has to be the one that the registry has on file for the owner, so change both when the owner changes.
+
+### Publishing by hand
+
+If the workflow can't be used, check out the release's tag and publish it from there (the build needs Java 21):
+
+```bash
+git fetch --tags && git checkout <version>
+export NPR_API_KEY=<registry token>
+./gradlew releasePlugin -PpluginProvider='Oregon Health & Science University (Ellrott Lab)'
+```
+
+An `npr.apiKey` in `~/.gradle/gradle.properties` takes precedence over `NPR_API_KEY`. If it reports `BUILD FAILED`, check the registry page before retrying: the upload may have gone through. A retry that fails with `409 DUPLICATE_PLUGIN` means the version is already published.
+
+### Ownership
 
 See the [Nextflow documentation](https://docs.seqera.io/nextflow/plugins/plugin-registry) to learn how to authenticate with the Nextflow registry. Currently, only one person at a time can "own" the plugin and publish new versions.
