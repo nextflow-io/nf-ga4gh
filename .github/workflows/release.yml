@@ -1,0 +1,149 @@
+name: Publish a release
+# Publishes the plugin to the Nextflow registry when its GitHub release is made, or a
+# pre-release becomes a full one (pre-releases aren't published). Then it builds the demo
+# again, which offers the plugin's releases as the registry has them (demo/plugins.mjs).
+#
+# It needs the secret NPR_API_KEY, a registry token of the plugin's owner. The
+# environment can hold it, and ask for approval before anything is published.
+#
+# If a step fails, fix its cause and re-run the failed jobs: a version that is already in
+# the registry is left as it is.
+on:
+  release:
+    types: [released]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The tag is the version, and is on main
+        run: |
+          version="$(cat VERSION)"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::The release's tag is '$GITHUB_REF_NAME', but VERSION says '$version'"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tag '$GITHUB_REF_NAME' isn't on main"
+            exit 1
+          fi
+
+      - name: The README has the sections that the registry requires
+        run: |
+          for section in Summary 'Get Started' Examples License; do
+            if ! grep -qx "## $section" README.md; then
+              echo "::error file=README.md::The registry requires a section '## $section'"
+              exit 1
+            fi
+          done
+
+      - name: Setup Java 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # ratchet:actions/setup-java@v5
+        with:
+          java-version: 21
+          distribution: temurin
+
+      - name: Unit tests
+        run: make test
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+
+  publish:
+    name: Publish to the Nextflow registry
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    environment:
+      name: nextflow-registry
+      url: https://registry.nextflow.io/plugins/nf-ga4gh
+    env:
+      # as the registry has it on file for the plugin's owner (CONTRIBUTING.md)
+      ORG_GRADLE_PROJECT_pluginProvider: Oregon Health & Science University (Ellrott Lab)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # No build cache: what is published is built from the tag alone
+      - name: Setup Java 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # ratchet:actions/setup-java@v5
+        with:
+          java-version: 21
+          distribution: temurin
+
+      - name: Build the plugin
+        run: make assemble
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+
+      - name: Publish it
+        run: |
+          if [ -z "$NPR_API_KEY" ]; then
+            echo "::error::The secret NPR_API_KEY isn't set"
+            exit 1
+          fi
+          ./gradlew releasePluginIfNotExists
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+          NPR_API_KEY: ${{ secrets.NPR_API_KEY }}
+
+      # So that anyone can tell that the published plugin is the one built here
+      - name: Compare it with what the registry has
+        run: |
+          zip="$(ls build/distributions/nf-ga4gh-"$GITHUB_REF_NAME".zip)"
+          built="$(sha512sum "$zip" | cut -d' ' -f1)"
+          for i in $(seq 1 10); do
+            published="$(curl -fsS https://registry.nextflow.io/api/v1/plugins/nf-ga4gh |
+              jq -r --arg v "$GITHUB_REF_NAME" '.plugin.releases[] | select(.version == $v) | .sha512sum' || true)"
+            [ -n "$published" ] && break
+            sleep 6
+          done
+          if [ -z "$published" ]; then
+            echo "::error::The registry doesn't list $GITHUB_REF_NAME"
+            exit 1
+          fi
+          if [ "$published" != "$built" ]; then
+            echo "::warning::The registry has another build of $GITHUB_REF_NAME, published before this run"
+          fi
+          {
+            echo "nf-ga4gh $GITHUB_REF_NAME, built from $GITHUB_SHA"
+            echo
+            echo "| | SHA-512 |"
+            echo "|---|---|"
+            echo "| Built here | \`$built\` |"
+            echo "| In the registry | \`$published\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  demo:
+    name: Build the demo again
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # to start demo.yml
+    steps:
+      # on main, as GitHub Pages is published from there alone
+      - name: Start the demo's workflow
+        run: gh workflow run demo.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
