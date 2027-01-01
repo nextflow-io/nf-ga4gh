@@ -28,6 +28,7 @@ import java.nio.file.Path
 
 import groovy.transform.CompileStatic
 import groovy.util.logging.Slf4j
+import nextflow.exception.NodeTerminationException
 import nextflow.exception.ProcessUnrecoverableException
 import nextflow.ga4gh.tes.client.ApiException
 import nextflow.executor.BashWrapperBuilder
@@ -59,9 +60,9 @@ class TesTaskHandler extends TaskHandler {
 
     static final private String WORK_DIR = '/work'
 
-    final List<TesState> COMPLETE_STATUSES = [TesState.COMPLETE, TesState.EXECUTOR_ERROR, TesState.SYSTEM_ERROR, TesState.CANCELED]
+    final List<TesState> COMPLETE_STATUSES = [TesState.COMPLETE, TesState.EXECUTOR_ERROR, TesState.SYSTEM_ERROR, TesState.CANCELED, TesState.PREEMPTED]
 
-    final List<TesState> STARTED_STATUSES = [TesState.INITIALIZING, TesState.RUNNING, TesState.PAUSED] + COMPLETE_STATUSES
+    final List<TesState> STARTED_STATUSES = [TesState.INITIALIZING, TesState.RUNNING, TesState.PAUSED, TesState.CANCELING] + COMPLETE_STATUSES
 
     private TesExecutor executor
 
@@ -132,7 +133,15 @@ class TesTaskHandler extends TaskHandler {
         if( response.state in COMPLETE_STATUSES ) {
             // finalize the task
             log.trace "[TES] Task completed > $task.name"
-            task.exitStatus = readExitStatus()
+            if( response.state == TesState.PREEMPTED ) {
+                // not a failure of the script: Nextflow always retries a task with
+                // this error, whatever its error strategy, as for evicted K8s pods
+                log.warn "[TES] Task [id: $requestId, name: $task.name] was preempted by the TES server"
+                task.error = new NodeTerminationException("TES task $requestId was preempted")
+            }
+            else {
+                task.exitStatus = readExitStatus()
+            }
             task.stdout = outputFile
             task.stderr = errorFile
             status = COMPLETED
