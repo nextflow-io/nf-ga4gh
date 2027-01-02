@@ -14,6 +14,7 @@ const button = (name, title) => Object.assign(document.createElement("button"), 
 const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 const SPIN = [..."\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f"];
 const ROUND = 2 * Math.PI * 17; // the ring's circumference, for r="17"
+const phone = matchMedia("(max-width: 760px)"); // as in style.css
 const MOST_DONE = 12; // commands kept in the history
 const MOST_TASKS = 6; // of one command: the dashboard has the rest
 const spent = (ms) => (ms < 60_000 ? `${Math.floor(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}s`);
@@ -125,7 +126,7 @@ export function setUpQueue({ box, run = () => {}, show = () => {} }) {
 
   function drawTasks(list, ids) {
     const open2 = (id) => () => {
-      open(false);
+      if (phone.matches) open(false); // one view at a time there: elsewhere the task is beside it
       show(id);
     };
     const rows = ids.slice(0, MOST_TASKS).map((id) => {
@@ -241,7 +242,7 @@ export function setUpQueue({ box, run = () => {}, show = () => {} }) {
     ring.focus();
   };
   document.addEventListener("click", (e) => {
-    if (!panel.hidden && e.target.isConnected && !widget.contains(e.target)) open(false);
+    if (!panel.hidden && e.isTrusted && e.target.isConnected && !widget.contains(e.target)) open(false);
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !panel.hidden) {
@@ -269,6 +270,15 @@ export function setUpQueue({ box, run = () => {}, show = () => {} }) {
         drawWaiting();
       }
       return line;
+    },
+    // Takes a line out, if it is waiting. Returns whether it was.
+    drop(line) {
+      const i = waiting.indexOf(line);
+      if (i < 0) return false;
+      waiting.splice(i, 1);
+      tell();
+      drawWaiting();
+      return true;
     },
     get size() { return waiting.length; },
     // A command is running, for `takes` seconds if its usual time is known

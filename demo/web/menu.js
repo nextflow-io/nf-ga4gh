@@ -2,8 +2,7 @@
 // worth typing. What is running and waiting is the runner's, in the terminal's corner.
 import { EXAMPLES, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
-import { LIVE_FOLDER, whereFolderWorks } from "./folder.js";
-import { offerFiles } from "./picked.js";
+import { uploadBox } from "./picked.js";
 
 // Dragging `handle` downwards moves `box` with the finger, and far enough lets `go` close it.
 // Only where the panel is a sheet: a window with a pointer has the x, and no grabber
@@ -37,10 +36,11 @@ function pullsDown(box, handle, go) {
 const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 
-// `run` runs a command, `code` shows an example's code, `folders` opens and closes a
-// folder from the visitor's computer, `picked` has the files they add, and `away` names
-// the examples this browser cannot run, which is known only once the machine has started (main.js).
-export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folders, picked, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
+// `run` runs a command, `code` shows an example's code, `picked` has the files
+// that the visitor uploads, `results` those that their runs have made (results.js), and
+// `away` names the examples this browser cannot run, which is known only once the machine
+// has started (main.js).
+export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, picked, results, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
   const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes, tab) => {
     menu.hidden = !yes;
@@ -127,52 +127,8 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folde
   const workflows = addTab("workflows", "Workflows");
   const shell = addTab("commands", "Commands");
 
-  if (folders) {
-    workflows.append(make("h3", "", "Your files"));
-    const entry = () => {
-      const item = make("div", "menu-item"), pick = make("button", "menu-run"), title = make("b"), about = make("small", "what");
-      const words = make("span");
-      words.append(title, about);
-      pick.type = "button";
-      item.append(pick);
-      workflows.append(item);
-      const draw = (name) => {
-        pick.innerHTML = icon(name);
-        pick.append(words);
-      };
-      return { item, pick, title, about, draw };
-    };
-    if (folders.can) {
-      const { pick, title, about, draw } = entry();
-      pick.onclick = async () => {
-        open(false);
-        try {
-          await (folders.at ? folders.close() : folders.open());
-        } catch (err) {
-          console.error(err);
-        }
-      };
-      folders.watch(() => {
-        draw(folders.at ? "x" : "folder");
-        title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
-        about.textContent = folders.at ? "The machine stops reading and writing it." : LIVE_FOLDER;
-        pick.title = folders.at ? `Unmount ${folders.at}` : "Pick a folder for the machine to read, change and delete files in";
-      });
-    }
-    const files = entry(), side = make("span", "menu-side"), folder = make("button"), clear = make("button");
-    files.draw("file-plus");
-    side.append(folder, clear);
-    files.item.append(side);
-    offerFiles(picked, { ...files, folder, clear }, () => open(false));
-    if (!folders.can) { // so that it is plain what this browser is missing
-      const note = make("p", "menu-note"); // under the entry, not beside it
-      note.innerHTML = whereFolderWorks;
-      workflows.append(note);
-    }
-  }
-  // The first group is what the panel is for, so it needs no heading of its own —
-  // unless the visitor's own files are above it, whose heading its examples would fall under.
-  let group = folders ? undefined : EXAMPLES[0]?.group;
+  if (picked) workflows.append(make("h3", "", "Your files"), uploadBox(picked, () => open(false)), results.list("menu"));
+  let group = picked ? undefined : EXAMPLES[0]?.group;
   for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
     if (name !== group) {
       // the heading, and a way to read every workflow under it
@@ -263,8 +219,9 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, folde
   });
   // a tap anywhere else, or another view, puts it away
   // A row the panel itself took out is gone from the page by the time this runs, so it
-  // is not in the panel any more: that is not a click outside it.
+  // is not in the panel any more: that is not a click outside it. Nor is one of the page's
+  // own, which is how it changes tabs.
   document.addEventListener("click", (e) =>
-    !menu.hidden && e.target.isConnected && !menu.contains(e.target) && !button.contains(e.target) && open(false));
-  document.addEventListener("viewchange", () => open(false));
+    !menu.hidden && e.isTrusted && e.target.isConnected && !menu.contains(e.target) && !button.contains(e.target) && open(false));
+  document.addEventListener("viewchange", () => !menu.stays && open(false)); // main.js sets it, for a link in here
 }

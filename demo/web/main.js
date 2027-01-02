@@ -7,8 +7,8 @@ import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
-import { LIVE_FOLDER, askForFolder, canOpenFolder, folderFs, placeFor, whereFolderWorks } from "./folder.js";
-import { FilesFs, PLACE, askForFiles, filesFs, offerFiles } from "./picked.js";
+import { setUpResults } from "./results.js";
+import { FilesFs, PLACE, askForFiles, filesFs, uploadBox } from "./picked.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
 import { setUpLive } from "./live.js";
@@ -444,9 +444,9 @@ function setUpPanel() {
 
 // The terminal's text size: 15 px to start with (14 on phones), 8 to 28 with the buttons
 // (or ?font=N in a link, see share.js); the page remembers it.
-// The panel's views: the TES tasks, the DRS objects drs-lite serves, the
-// diagram of the last run, and the examples.
-const TABS = ["tes", "drs", "live", "examples"];
+// The panel's views: the TES tasks, the DRS objects drs-lite serves, the files
+// with the examples, and the diagram of the last run.
+const TABS = ["tes", "drs", "examples", "live"];
 function setUpPanelTabs() {
   const tabs = TABS.map((view) => $(`tab-${view}`));
   const select = (tab, focus = false, keep = true) => {
@@ -673,7 +673,7 @@ function run(command) {
   // some browsers in apps have no service worker, which these need (sw.js)
   const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
   const { gone } = resolve(command);
-  if (gone) return toast(`${gone} has been removed from the machine. The Examples tab can put it back.`);
+  if (gone) return toast(`${gone} has been removed from the machine. The Files tab can put it back.`);
   if (needs && !proxied) return toast(`${needs} is not supported by this browser. ${WHY[needs]} It runs in Chrome and Edge.`, 6);
   // on phones, a workflow that is run from the Diagram tab is followed there
   if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
@@ -743,7 +743,7 @@ function setUpAbout() {
   return () => (shown ? drawDiagram() : open());
 }
 
-// The Examples tab. Like the guide's, its commands wait for the machine if they must.
+// The Files tab. Like the guide's, its commands wait for the machine if they must.
 // The code can be edited: a change is saved in the machine as it is made, and before a
 // command runs. What is changed in the terminal shows here.
 function setUpExamples() {
@@ -798,11 +798,8 @@ function setUpExamples() {
     $("examples-list").append(group);
     return fold;
   };
-  // Their own files, above the ones that come with the demo (folder.js, picked.js)
+  // Their own files, above the ones that come with the demo (picked.js)
   const yours = section("Your files", "");
-  const picking = document.createElement("div");
-  picking.className = "file-pick";
-  yours.append(picking);
   for (const { file, about, group, client, project, run: main, then } of EXAMPLES) {
     if (group !== last) {
       last = group;
@@ -879,56 +876,11 @@ function setUpExamples() {
     get unsaved() { return unsaved.size > 0; },
     save,
     put,
-    // the entries for their own files, once main.js has the machine to mount them in
-    folders(folders, picked) {
-      const mark = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
-      const entry = () => {
-        const pick = Object.assign(document.createElement("button"), { type: "button", className: "file-open" });
-        const words = document.createElement("span"), title = document.createElement("b"), about = document.createElement("small");
-        words.append(title, about);
-        const draw = (name) => {
-          pick.innerHTML = mark(name);
-          pick.append(words);
-        };
-        return { pick, title, about, draw };
-      };
-      if (folders.can) {
-        const { pick, title, about, draw } = entry();
-        pick.onclick = async () => {
-          try {
-            await (folders.at ? folders.close() : folders.open());
-          } catch (err) {
-            console.error(err);
-          }
-        };
-        folders.watch(() => {
-          draw(folders.at ? "x" : "folder");
-          title.textContent = folders.at ? `Close ${folders.name}` : "Open a folder\u2026";
-          about.textContent = folders.at
-            ? "The machine stops reading and writing it."
-            : LIVE_FOLDER;
-        });
-        picking.append(pick);
-      }
-      const files = entry(), row = document.createElement("div");
-      const folder = document.createElement("button"), clear = document.createElement("button");
-      row.className = "file-row";
-      files.draw("file-plus");
-      row.append(files.pick, folder, clear);
-      picking.append(row);
-      offerFiles(picked, { ...files, folder, clear });
-      if (!folders.can) { // so what this browser lacks is plain
-        const note = document.createElement("p");
-        note.className = "hint file-note";
-        note.innerHTML = whereFolderWorks;
-        picking.append(note);
-      }
+    // their own files and results, once main.js has them
+    files(picked, results) {
+      yours.append(uploadBox(picked), results.list());
       const where = yours.querySelector(".drs-where");
-      const places = () => {
-        where.textContent = [folders.at?.replace(HOME, "~"), picked.fs.count && `~/${picked.name}`].filter(Boolean).map((at) => `${at}/`).join(", ");
-      };
-      folders.watch(places);
-      picked.watch(places);
+      picked.watch(() => { where.textContent = picked.fs.count ? `~/${picked.name}/` : ""; });
     },
     connect(exec) {
       connect(exec);
@@ -952,7 +904,7 @@ function setUpExamples() {
   };
 }
 
-// Takes the Examples tab to a card or to a group's heading. What it lands on says so
+// Takes the Files tab to a card or to a group's heading. What it lands on says so
 // for a moment: the list is long, and a jump alone leaves you hunting.
 function land(el) {
   if (!el) return;
@@ -1122,14 +1074,14 @@ async function setUpDashboard(worker) {
 // (compliance.js). A list of the tasks takes the place of a dashboard that isn't there.
 function showTasksAs(as) {
   const at = { dashboard: "dashboard-box", list: "tasks-list", compliance: "compliance" };
-  for (const button of $("tasks-as").children) button.setAttribute("aria-pressed", String(button.dataset.as === as));
+  for (const button of $("tasks-as").querySelectorAll("[data-as]")) button.setAttribute("aria-pressed", String(button.dataset.as === as));
   for (const [name, id] of Object.entries(at)) $(id).hidden = name !== as;
   $("tes-credit").hidden = as === "compliance"; // it is of the test runner
   root.dataset.tasksAs = as;
   document.dispatchEvent(new Event("viewchange"));
 }
 function setUpTasksAs() {
-  for (const button of $("tasks-as").children) button.onclick = () => {
+  for (const button of $("tasks-as").querySelectorAll("[data-as]")) button.onclick = () => {
     unlink("tasks");
     showTasksAs(button.dataset.as);
   };
@@ -1142,6 +1094,41 @@ function startDashboard(has = Boolean(tes.dashboard)) {
   $("tasks-as").querySelector("[data-as=list]").hidden = has;
   if (!has && root.dataset.tasksAs === "dashboard") showTasksAs("list");
   return has ? $("dashboard") : null;
+}
+
+// The way back from a task to where its link was: the view, as far down as it was, and the
+// menu or the queue's panel, where they close with it. It is there until another view is.
+const VIEWS = { terminal: "the terminal", drs: "DRS objects", live: "the diagram", examples: "Files", compliance: "Compliance" };
+let goBack = null;
+function placeNow(from) {
+  const hidden = root.dataset.panel === "hidden" && !phone.matches, tab = $("tasks").dataset.view;
+  const view = phone.matches ? root.dataset.view : tab, tests = view === "tes" && root.dataset.tasksAs === "compliance";
+  if (hidden || (view === "tes" && !tests)) return null; // it covers nothing
+  const box = $(`${view}-view`), down = box?.scrollTop ?? 0, menuDown = $("menu").scrollTop;
+  const words = phone.matches && from === "menu" ? "the menu" : VIEWS[tests ? "compliance" : view];
+  return { words, go() {
+    const open = from && (phone.matches || !(from === "menu" ? $("menu") : document.querySelector(".runner-panel")).hidden);
+    if (tests) showTasksAs("compliance");
+    else showView(view);
+    if (box) box.scrollTop = down;
+    if (!open) return;
+    setTimeout(() => { // after this tap, which is outside of them and would close them
+      if (from === "queue") queue.open(true);
+      if (from === "menu") $("menu").openAt(), $("menu").scrollTop = menuDown;
+    });
+  } };
+}
+function offerBack(place) {
+  goBack = place;
+  const button = $("go-back");
+  button.hidden = !place;
+  if (place) button.lastElementChild.textContent = `Back to ${place.words}`;
+}
+function setUpBack() {
+  $("go-back").onclick = () => goBack?.go();
+  document.addEventListener("viewchange", () => {
+    if (goBack && (!shown("tes") || root.dataset.tasksAs === "compliance")) offerBack(null);
+  });
 }
 
 // The setup that a link has (share.js), as far as it is not what a first visit has.
@@ -1190,7 +1177,14 @@ async function main() {
   setUpPanelTabs();
   setUpViews();
   setUpTasksAs();
-  compliance = setUpCompliance($("compliance-results"), run, (test) => `https://github.com/ga4gh/openapi-test-runner/blob/${testsRef}/tests/${test}.yml`);
+  setUpBack();
+  compliance = setUpCompliance($("compliance-results"), run, (test) => `https://github.com/ga4gh/openapi-test-runner/blob/${testsRef}/tests/${test}.yml`, () => {
+    if (pending === COMPLIANCE) pending = null; // the machine hasn't started
+    else if (queue.drop(COMPLIANCE)) { /* they were waiting for the terminal */ }
+    else if (running?.startsWith(COMPLIANCE)) pty?.write("\x03"); // Ctrl-C
+    else machine?.("pkill", ["-INT", "-f", "[c]ompliance_suite.cli"]).catch(console.debug); // started out of the page's sight
+    document.dispatchEvent(new Event("viewchange")); // look again
+  });
   const live = setUpLive($("live-view"), run, () => shown("live") && !covered() && !document.hidden, (count, running) => {
     for (const badge of [$("live-count"), $("live-badge")]) {
       badge.textContent = count;
@@ -1211,47 +1205,14 @@ async function main() {
     $("run-hello").disabled = !whereIs("hello.nf");
     $("run-hello").querySelector(".label").textContent = `Run ${nameOf("hello.nf")}`;
   });
-  const drsChanged = setUpDrs({ box: $("drs-sources"), hint: $("drs-hint") }, run);
+  const results = setUpResults((words) => toast(words, 4), (id, from) => showTask(id, from)); // the files that their runs make
+  const drsChanged = setUpDrs({ box: $("drs-sources"), hint: $("drs-hint") }, run, results);
   const openStats = setUpStats($("stats"), () => live.last);
   let machine = null; // a way to run a command in it, once it is up
-  let host = null; // the machine itself, for mounting a folder
+  let host = null; // the machine itself, for mounting their files
 
-  // A folder on their computer, mounted in the machine (folder.js). Nothing leaves the tab.
-  const folders = {
-    can: canOpenFolder(),
-    at: null, // where it is in the machine, while one is open
-    name: "",
-    watchers: new Set(),
-    watch(fn) {
-      folders.watchers.add(fn);
-      fn();
-    },
-    tell: () => folders.watchers.forEach((fn) => fn()),
-    ready: () => Boolean(host && machine),
-    async open() {
-      const handle = await askForFolder();
-      if (!handle || !folders.ready()) return null;
-      if (folders.at) await folders.close();
-      const place = placeFor(handle, HOME);
-      await machine("mkdir", ["-p", place]);
-      await host.mount(place, folderFs(handle));
-      folders.at = place;
-      folders.name = handle.name;
-      folders.tell();
-      run(`ls -l ${place.replace(HOME, "~")}`);
-      return place;
-    },
-    async close() {
-      const mount = folders.at && host?.mounts.get(folders.at);
-      folders.at = null;
-      folders.name = "";
-      folders.tell();
-      await mount?.unmount().catch(console.warn);
-    },
-  };
-  // The files they pick, for the browsers that cannot open a folder, and beside it in the
-  // others (picked.js). Mounted once, when there are some: what is added or removed later
-  // shows in the same place.
+  // The files they upload (picked.js). Mounted once, when there are some: what is added or
+  // removed later shows in the same place.
   const picked = {
     fs: new FilesFs(),
     name: PLACE, // in the home folder
@@ -1271,14 +1232,14 @@ async function main() {
       await picked.show();
     },
     async show() {
-      picked.waiting = !folders.ready();
+      picked.waiting = !(host && machine);
       if (picked.waiting) return toast("Your files will be in the machine once it has started.");
       try {
         await (picked.mounted ??= picked.mount());
       } catch (err) {
         console.error(err);
         picked.mounted = null;
-        return toast("The machine could not take the files. Try to add them again.");
+        return toast("The machine could not take the files. Try to upload them again.");
       }
       picked.tell();
       run(`ls -l ~/${picked.name}`);
@@ -1299,10 +1260,10 @@ async function main() {
     },
   };
   // The runner's circle sits in the terminal's corner, with what runs, waits and has run
-  examples.folders(folders, picked); // the Examples tab's own entries for files of theirs
-  queue = setUpQueue({ box: document.querySelector(".term-box"), run, show: (id) => showTask(id) });
+  examples.files(picked, results);
+  queue = setUpQueue({ box: document.querySelector(".term-box"), run, show: (id) => showTask(id, "queue") });
   setUpMenu($("menu"), $("menu-open"), {
-    run, code: examples.show, codeGroup: examples.showGroup, folders, picked, say: (words) => toast(words, 2),
+    run, code: examples.show, codeGroup: examples.showGroup, picked, results, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
     why: (file) => ({ words: WHY[file], sources: SOURCES }),
     commands: () => {
@@ -1487,7 +1448,7 @@ async function main() {
     spinning = setInterval(() => queue.tick(performance.now() - spinFrom), 90);
   }
   const busy = () => { // is a command running?
-    if (atPrompt && running && spinning) remember(running, (performance.now() - spinFrom) / 1000);
+    if (atPrompt && running && spinning && !(running.startsWith(COMPLIANCE) && compliance.wasCut())) remember(running, (performance.now() - spinFrom) / 1000);
     root.toggleAttribute("data-busy", !atPrompt);
     spin(!atPrompt);
     if (atPrompt) clearNote();
@@ -1738,6 +1699,8 @@ async function main() {
   host = vm;
   pluginReady(vm.exec.bind(vm));
   await examples.connect(vm.exec.bind(vm));
+  results.connect(vm.exec.bind(vm), async () => (await (await vm.fetch(`${tes.endpoint}/v1/tasks?view=FULL`)).json()).tasks ?? []);
+  await results.look().catch(console.warn); // what there is before anything runs
   runCommand = type;
   if (pending) type(pending);
   if (picked.waiting) picked.show();
@@ -1820,8 +1783,11 @@ async function main() {
   };
   document.addEventListener("viewchange", showDashboard);
   showDashboard();
-  // A task, or all of them, from the queue's panel
-  showTask = (id) => {
+  // A task, or all of them, from a link on a view, or in the queue's panel or the menu
+  // (`from`), which stay open where there is room for them beside it
+  showTask = (id, from) => {
+    const back = placeNow(from);
+    $("menu").stays = !phone.matches;
     unlink("tasks");
     if (dashboard) {
       openDashboard(id ? `tasks/${encodeURIComponent(id)}` : "tasks");
@@ -1831,6 +1797,8 @@ async function main() {
     showTasksAs(dashboard ? "dashboard" : "list");
     openView("tes");
     if (!dashboard && id) showTasks.open(id);
+    $("menu").stays = false;
+    offerBack(back);
   };
   const poll = async () => {
     try {
@@ -1921,6 +1889,22 @@ async function main() {
   };
   setInterval(readExamples, 1000);
   readExamples();
+
+  // The files that runs have made, when a command has ended
+  let listed = null, listing = false;
+  const listResults = async () => {
+    if (listing || document.hidden || root.hasAttribute("data-busy") || listed === prompts) return;
+    listing = true;
+    try {
+      const now = prompts;
+      await results.look();
+      listed = now;
+    } catch (err) {
+      console.debug("results:", err); // busy; try again on the next tick
+    }
+    listing = false;
+  };
+  setInterval(listResults, 1000);
 
   // The compliance tests, while they are looked at: every second while a command
   // runs, else when they come into view or a command has ended

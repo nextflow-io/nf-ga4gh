@@ -545,7 +545,7 @@ function setUpSave(box, make) {
     };
   }
 }
-async function save(file) {
+export async function save(file) {
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });

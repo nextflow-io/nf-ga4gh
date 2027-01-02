@@ -14,7 +14,7 @@
 // a browser you already have, set CHROMIUM to it, and PLAYWRIGHT to a playwright-core
 // of your own if this folder's packages are not installed.
 import { spawn } from "node:child_process";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,7 +53,7 @@ await mkdir(shots, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ["--no-sandbox"] });
 const { defaultBrowserType, ...phone } = devices["iPhone 13"];
 const errors = [];
-const walk = async (size, options, tabs, folders = true) => {
+const walk = async (size, options, tabs, computer = true) => {
   // the copy buttons need the clipboard, which a browser gives a person on a click
   // and a browser run by a machine only when it is asked for
   const page = await (await browser.newContext({ ...options, permissions: ["clipboard-read", "clipboard-write"] })).newPage();
@@ -70,8 +70,6 @@ const walk = async (size, options, tabs, folders = true) => {
     };
     requestAnimationFrame(look);
   });
-  // the phone is an iPhone, which cannot open a folder, though the browser playing it can
-  if (!folders) await page.addInitScript(() => { delete Window.prototype.showDirectoryPicker; delete window.showDirectoryPicker; });
   await page.goto(base);
   await page.waitForFunction(() => document.querySelector("#loading")?.hidden, null, { timeout: 180000 });
   await page.waitForTimeout(1500);
@@ -211,9 +209,8 @@ const walk = async (size, options, tabs, folders = true) => {
 
   // Their own files: picked in the panel, read in the machine, and not written
   await press("#menu-open", "Examples, for files");
-  ok(await page.locator("#menu").getByText("Open a folder\u2026").count() === (folders ? 1 : 0), `${size}: a folder is offered only where one can be opened`);
-  const beside = async () => (await page.locator("#menu .menu-item:has-text('Add files') .menu-side button:visible").allInnerTexts()).join(", ");
-  ok(await beside() === (folders ? "Copy a folder\u2026" : ""), `${size}: a folder is copied only on a computer, and nothing is there to remove yet`, await beside());
+  const offers = (await page.locator("#menu .upload button:visible").allInnerTexts()).join(", ");
+  ok(offers === (computer ? "Upload files, Upload a folder" : "Upload files"), `${size}: a folder is taken only on a computer, and nothing is there to remove yet`, offers);
   const add = async (where, files, what) => {
     try {
       const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 6000 }), page.locator(where).click({ timeout: 6000 })]);
@@ -232,11 +229,11 @@ const walk = async (size, options, tabs, folders = true) => {
     await page.evaluate(() => document.activeElement?.blur()); // a phone's tabs make room for its keyboard
   };
   const reads = (text) => ({ name: "image.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
-  await add('#menu .menu-run:has-text("Add files")', [reads("picked first\n")], "Add files, in the panel");
+  await add('#menu .upload button:has-text("Upload files")', [reads("picked first\n")], "Upload files, in the panel");
   await says("image.txt", "the file is in the machine");
   await page.waitForTimeout(1000); // for the prompt
-  await press(tabs.find(([what]) => what === "examples")[1], "the Examples tab, for files");
-  await add('#examples-view .file-open:has-text("Add more files")', [reads("and this second\n")], "Add more files, in the Examples tab");
+  await press(tabs.find(([what]) => what === "examples")[1], "the Files tab, for files");
+  await add('#examples-view .upload button:has-text("Upload files")', [reads("and this second\n")], "Upload more files, in the Files tab");
   await says("image-2.txt", "a second file of the same name is beside the first");
   await page.waitForTimeout(1000);
   await type("clear; cat ~/files/*.txt; touch ~/files/new");
@@ -256,6 +253,13 @@ const walk = async (size, options, tabs, folders = true) => {
     await shut();
   }
 
+  // Of the DRS servers, only the machine's is open at first, and the page remembers what was opened
+  await press(tabs.find(([what]) => what === "drs")[1], "the DRS objects tab, for its servers");
+  const openServers = () => page.evaluate(() => [...document.querySelectorAll(".drs-source")].filter((el) => el.open).map((el) => el.dataset.host).join(", "));
+  ok(await openServers() === "localhost:5000", `${size}: only drs-lite is open at first`, await openServers());
+  await press('.drs-source[data-host="data.midrc.org"] summary', "MIDRC's objects");
+  ok(await page.evaluate(() => localStorage.getItem("drsOpen")) === '{"data.midrc.org":true}', `${size}: and what is opened is remembered`);
+
   // The compliance tests are listed before they run, and say what they send
   await press(tabs.find(([what]) => what === "tes")[1], "the TES tasks tab, for compliance");
   await press("#tasks-as [data-as=compliance]", "Compliance");
@@ -265,12 +269,64 @@ const walk = async (size, options, tabs, folders = true) => {
     .then(async () => ok(/"INVALID"/.test(await test.innerText()) && /expects\s+400 Bad Request/.test(await test.innerText()), `${size}: a compliance test says what it sends`),
       (err) => ok(false, `${size}: a compliance test says what it sends`, err.message.split("\n")[0]));
   await page.screenshot({ path: join(shots, `${size}-${n++}-compliance.png`) });
+  // and they can be paused, between two of them, and stopped
+  const title = page.locator(".compliance-title"), does = (what) => `.compliance-buttons button:visible:has-text("${what}")`;
+  const reaches = (words, what) => title.filter({ hasText: words }).waitFor({ timeout: 40000 })
+    .then(() => ok(true, `${size}: ${what}`), async () => ok(false, `${size}: ${what}`, await title.innerText()));
+  // the walk over the views' buttons may have started them already
+  if (await page.locator(does("Run")).count()) await press(does("Run"), "Run the compliance tests");
+  await reaches(/[1-9]\d* of \d+ tests finished/, "the compliance tests run");
+  await press(does("Pause"), "Pause");
+  await reaches(/^Paused: /, "they pause once a test is over");
+  const held = await title.innerText();
+  await page.waitForTimeout(3000);
+  ok(await title.innerText() === held, `${size}: and no other starts`, held);
+  await press(does("Resume"), "Resume");
+  await reaches(/^(?!Paused)\d+ of \d+ tests finished/, "they go on");
+  await press(does("Stop"), "Stop");
+  await reaches("Stopped before the end", "and stop");
+
+  // What runs have made can be downloaded, one by one or all together
+  await page.waitForFunction(() => !document.documentElement.hasAttribute("data-busy"), null, { timeout: 15000 }).catch(() => {});
+  if (size !== "desk") await press("#views button >> nth=0", "the terminal, to make some results");
+  await type("mkdir -p ~/made; echo one > ~/made/one.txt; echo two > ~/made/two.txt");
+  await press(tabs.find(([what]) => what === "examples")[1], "the Files tab, for results");
+  const made = page.locator("#examples-view .results");
+  await made.locator("li").nth(1).waitFor({ timeout: 15000 }).catch(() => {});
+  const names = (await made.locator("li code").allInnerTexts()).join(", ");
+  ok(names === "~/made/one.txt, ~/made/two.txt", `${size}: the results are what is new, and no example or upload`, names);
+  const saves = async (button, what, right) => {
+    try {
+      const [download] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), button.click({ timeout: 6000 })]);
+      const bytes = await readFile(await download.path());
+      ok(right(bytes, download.suggestedFilename()), `${size}: ${what}`, `${download.suggestedFilename()}, ${bytes.length} bytes`);
+    } catch (err) {
+      ok(false, `${size}: ${what}`, err.message.split("\n")[0]);
+    }
+  };
+  await saves(made.getByTitle("Download one.txt"), "a result downloads", (bytes, name) => name === "one.txt" && String(bytes) === "one\n");
+  await saves(made.getByText("Download all"), "all of them download as a zip", (bytes, name) => name.endsWith(".zip") && bytes.subarray(0, 2).equals(Buffer.from("PK")) && bytes.includes("made/one.txt") && bytes.includes("made/two.txt"));
+  await press(tabs.find(([what]) => what === "drs")[1], "the DRS objects tab, for a download");
+  await saves(page.locator("#drs-view").getByTitle("Download sequences.fa"), "a DRS object downloads", (bytes) => bytes[0] === 62); // a FASTA file starts with >
 
   // A run that asks for no DRS object counts its own steps, from 1
   await press(tabs.find(([what]) => what === "diagram")[1], "the Diagram tab, for its steps");
   const steps = async () => (await page.locator("#live-view .chapters b").allInnerTexts()).join("");
   await page.waitForFunction(() => document.querySelectorAll("#live-view .chapters b").length > 3, null, { timeout: 15000 }).catch(() => {});
   ok(await steps() === "1234", `${size}: the diagram of hello.nf has steps 1 to 4`, await steps());
+
+  // Each result says which task made it, and there is a way back from that task
+  if (size !== "desk") await press("#views button >> nth=0", "the terminal, for a result of a task");
+  await type("nextflow run pipeline.nf");
+  await press(tabs.find(([what]) => what === "examples")[1], "the Files tab, for who made it");
+  const maker = made.locator(".maker:visible");
+  await maker.first().waitFor({ timeout: 40000 }).catch(() => {});
+  const told = (await maker.allInnerTexts()).join("; ");
+  ok(told === "Made by REPORT from kept.fq.gz", `${size}: a result says which task made it, and files made by hand say nothing`, told);
+  await press("#examples-view .maker button", "the task that made it");
+  ok(await page.locator("#dashboard-box").isVisible(), `${size}: which opens the task`);
+  await press("#go-back", "Back");
+  ok(await made.isVisible() && !await page.locator("#go-back").isVisible(), `${size}: and Back is where the link was`);
 
   const links = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => ({
     name: (a.textContent || a.getAttribute("aria-label") || "").trim().slice(0, 30), href: a.href, target: a.target, rel: a.rel,

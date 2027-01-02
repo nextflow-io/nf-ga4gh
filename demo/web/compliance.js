@@ -10,12 +10,14 @@ import { tes } from "./tes.js";
 export const COMPLIANCE = "sh compliance.sh";
 
 const REPORT = "/home/user/compliance-report.json", LOG = "/tmp/compliance.log";
+const PAUSED = "/home/user/.compliance-paused"; // while it is there, compliance.sh starts no other test
 // What it reads of the machine: whether the tests are running, what each is for, what the
 // log says of them, and the report, unless it is the one that was read last
 const reading = (known) => `cd /opt/compliance/tests || exit 1
 pgrep -f '[c]ompliance_suite.cli' > /dev/null && echo running
+[ -e ${PAUSED} ] && echo paused
 echo @@; grep -H '^description:' *.yml
-echo @@; grep -E 'Provided server|Initiating Test-|Compliance Test-' ${LOG} 2> /dev/null | sed 's/\x1b\[[0-9;]*m//g'
+echo @@; grep -E 'Provided server|Initiating Test-|Compliance Test-|Skipping Test-|^Waited ' ${LOG} 2> /dev/null | sed 's/\x1b\[[0-9;]*m//g'
 echo @@; stat -c %Y ${LOG} 2> /dev/null || echo 0
 echo @@; at=$(stat -c %Y ${REPORT} 2> /dev/null || echo 0); echo $at
 echo @@; [ $at = 0 ] || [ $at = ${known} ] || cat ${REPORT}`;
@@ -89,18 +91,20 @@ function parse(out) {
   const state = {}; // by the test's name: running, PASS, FAIL or SKIP
   for (const [, name] of log.matchAll(/Initiating Test-\d+ for (\S+)/g)) state[nameOf(name)] = "running";
   for (const [, name, how] of log.matchAll(/Compliance Test-\d+ for (\S+) (successful|failed)/g)) state[nameOf(name)] = how === "failed" ? "FAIL" : "PASS";
+  for (const [, name] of log.matchAll(/Skipping Test-\d+ for (\S+)/g)) state[nameOf(name)] = "SKIP";
+  const waits = Object.fromEntries([...log.matchAll(/^Waited (\d+) s before (\S+)/gm)].map(([, secs, name]) => [nameOf(name), Number(secs)]));
   const [, server] = /Provided server: (\S+)/.exec(log) ?? [];
-  return { running: running.includes("running"), tests, state, server, logAt: Number(logAt), reportAt: Number(reportAt), report: report?.trim() };
+  return { running: running.includes("running"), paused: running.includes("paused"), waits, tests, state, server, logAt: Number(logAt), reportAt: Number(reportAt), report: report?.trim() };
 }
 
 // The report's tests, with their checks. A test's end is written as its start, so how
-// long it took is until the next one starts.
-function results({ phases }) {
+// long it took is until the next one starts, without the time that they were paused.
+function results({ phases }, waits) {
   return phases.map((phase, i) => ({
     name: nameOf(phase.phase_name),
     about: TITLES[nameOf(phase.phase_name)] ?? phase.phase_description,
     status: phase.tests.length ? phase.status : "SKIP",
-    seconds: phases[i + 1] ? (Date.parse(phases[i + 1].start_time) - Date.parse(phase.start_time)) / 1000 : 0,
+    seconds: phases[i + 1] ? (Date.parse(phases[i + 1].start_time) - Date.parse(phase.start_time)) / 1000 - (waits[nameOf(phases[i + 1].phase_name)] ?? 0) : 0,
     done: phase.tests,
   }));
 }
@@ -165,19 +169,46 @@ const tested = (server) => (server && server.replace(/\/$/, "") !== tes.endpoint
 
 // `run` starts the tests in the terminal, and `source` is where a test's file is on the
 // web. Returns `asked`, for when something else started them, and `look`, which reads the
-// machine again: `exec` runs a command there.
-export function setUpCompliance(box, run, source) {
+// machine again: `exec` runs a command there. `stop` ends the tests, or takes them out of
+// the queue if they haven't started.
+export function setUpCompliance(box, run, source, stop) {
   const title = make("b", "compliance-title"), note = make("p", "hint"), bar = make("progress");
   const again = make("button", "primary", icon("player-play"), make("span")), save = make("button", "", icon("download"), "Report");
+  const hold = make("button"), end = make("button", "", icon("player-stop"), make("span"));
   const list = make("div", "compliance-tests");
   title.setAttribute("role", "status");
   bar.setAttribute("aria-label", "Tests finished");
-  again.type = save.type = "button";
+  again.type = save.type = hold.type = end.type = "button";
   save.title = "Download the report (JSON)";
-  box.append(make("div", "compliance-head", title, make("div", "compliance-buttons", again, save), note), bar, list);
+  box.append(make("div", "compliance-head", title, make("div", "compliance-buttons", again, hold, end, save), note), bar, list);
 
   let report = null, text = "", at = 0, waiting = false, idle = 0, known = [], read = null, steps = null;
+  let unwanted = 0; // until when a run that shows up is one that was cancelled as it was being typed
+  let cut = false; // the run was paused or stopped, so how long it took says little
   again.onclick = () => run(COMPLIANCE);
+  // Between two tests: one that is under way is finished first (compliance.sh)
+  hold.onclick = async () => {
+    const pause = hold.dataset.does === "pause";
+    cut = true;
+    hold.disabled = true;
+    try {
+      await exec(pause ? `touch ${PAUSED}` : `rm -f ${PAUSED}`);
+    } catch (err) {
+      console.debug("compliance:", err); // busy: the button can be pressed again
+    }
+    hold.disabled = false;
+    again.ownerDocument.dispatchEvent(new Event("viewchange")); // look again now
+  };
+  end.onclick = () => {
+    const started = !waiting;
+    cut ||= started;
+    waiting = false;
+    unwanted = Date.now() + 5000;
+    end.disabled = true;
+    if (!started) ready(plain());
+    stop();
+    exec?.(`rm -f ${PAUSED}`).catch((err) => console.debug("compliance:", err)); // compliance.sh does too, as it starts
+  };
   save.onclick = () => {
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     Object.assign(document.createElement("a"), { href: url, download: "compliance-report.json" }).click();
@@ -254,12 +285,23 @@ export function setUpCompliance(box, run, source) {
     }
   };
 
-  const show = ({ said, more = "", server, tests, busy = false, whole = false, looks = "" }) => {
+  const show = ({ said, more = "", server, tests, busy = false, paused = false, whole = false, looks = "" }) => {
     box.dataset.ran = tests.length ? "yes" : "no"; // nothing yet: the head sits in the middle
     title.replaceChildren(...(looks ? [mark(looks)] : []), said);
     note.textContent = [tested(server), more].filter(Boolean).join(" · ");
-    again.disabled = busy;
-    again.lastChild.textContent = busy ? "Running" : whole || tests.some((t) => t.status) ? "Run again" : "Run";
+    again.hidden = busy;
+    hold.hidden = !busy || waiting;
+    end.hidden = !busy;
+    end.disabled = false;
+    end.lastChild.textContent = waiting ? "Cancel" : "Stop";
+    end.title = waiting ? "Don't run the tests" : "Stop the tests. Those that have finished keep their results";
+    if (hold.dataset.does !== (paused ? "resume" : "pause")) {
+      hold.dataset.does = paused ? "resume" : "pause";
+      hold.className = paused ? "primary" : "";
+      hold.replaceChildren(icon(paused ? "player-play" : "player-pause"), paused ? "Resume" : "Pause");
+      hold.title = paused ? "Go on with the next test" : "Pause once the test that is running has finished";
+    }
+    again.lastChild.textContent = whole || tests.some((t) => t.status) ? "Run again" : "Run";
     save.hidden = !whole;
     bar.hidden = !busy;
     bar.max = tests.length || 1;
@@ -274,8 +316,15 @@ export function setUpCompliance(box, run, source) {
   ready([]);
 
   return {
+    // whether the run that has just ended was paused or stopped on the way; asked once
+    wasCut() {
+      const was = cut;
+      cut = false;
+      return was;
+    },
     asked() {
       waiting = true;
+      unwanted = 0;
       idle = 0;
       show({ said: "Starting the tests…", more: "They start once the terminal is free.", tests: plain(), busy: true });
     },
@@ -290,19 +339,25 @@ export function setUpCompliance(box, run, source) {
       if (!at) report = null; // deleted
       // the log is a test ahead of the report until the last one is over
       const over = now.tests.length > 0 && now.tests.every(({ name }) => now.state[name] && now.state[name] !== "running");
+      if (now.running && Date.now() < unwanted) return stop();
       if (now.running) waiting = false;
       else if (waiting && (terminalBusy || idle++ < 3)) return;
       waiting = false;
       if (now.running) {
         const tests = now.tests.map((t) => ({ ...t, status: now.state[t.name] })), done = tests.filter((t) => t.status && t.status !== "running").length;
         const failed = tests.filter((t) => t.status === "FAIL").length;
-        show({ said: !Object.keys(now.state).length ? "Starting the tests…" : `${done} of ${plural(tests.length, "test")} finished${failed ? `, ${failed} failed` : ""}`, server: now.server, tests, busy: true });
+        const far = `${done} of ${plural(tests.length, "test")} finished${failed ? `, ${failed} failed` : ""}`;
+        const still = tests.some((t) => t.status === "running"); // what a pause waits for
+        show({
+          said: now.paused && !still ? `Paused: ${far}` : !Object.keys(now.state).length ? "Starting the tests…" : far,
+          more: now.paused && still ? "Pausing after this test…" : "", paused: now.paused, server: now.server, tests, busy: true,
+        });
       } else if (now.logAt && !over && now.logAt > at) {
         show({ said: "Stopped before the end", more: "The tests did not all run.", tests: now.tests.map((t) => ({ ...t, status: now.state[t.name] === "running" ? "stopped" : now.state[t.name] })) });
       } else if (report) {
-        const tests = results(report), passed = tests.filter((t) => t.status === "PASS").length, skipped = tests.filter((t) => t.status === "SKIP").length;
+        const tests = results(report, now.waits), passed = tests.filter((t) => t.status === "PASS").length, skipped = tests.filter((t) => t.status === "SKIP").length;
         const { summary, phases } = report, count = summary.passed + summary.failed, all = passed === tests.length - skipped;
-        const seconds = (Date.parse(phases.at(-1).end_time) - Date.parse(phases[0].start_time)) / 1000;
+        const seconds = (Date.parse(phases.at(-1).end_time) - Date.parse(phases[0].start_time)) / 1000 - Object.values(now.waits).reduce((sum, secs) => sum + secs, 0);
         show({
           said: all ? `All ${plural(passed, "test")} passed` : `${passed} of ${plural(tests.length - skipped, "test")} passed`, looks: all ? "PASS" : "FAIL", whole: true, tests,
           more: [summary.failed ? `${summary.passed} of ${count} checks passed` : plural(count, "check"), `${seconds}\u00a0s`].join(" · "), server: report.platform_name,

@@ -1,5 +1,5 @@
 // The examples of examples.js as they are in the machine: where each file is now, and
-// what it says. The Examples tab, the menu of examples, the Diagram and TES tasks
+// what it says. The Files tab, the menu of examples, the Diagram and TES tasks
 // tabs and the guide's links all ask here, so a file that is moved, renamed, removed or
 // changed, in the terminal or on the page, is so everywhere.
 import { EXAMPLES, HOME, putExamples } from "./examples.js";
@@ -9,7 +9,7 @@ const quote = (path) => (/^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replace
 const base = (path) => path.split("/").pop();
 const files = new Map(EXAMPLES.map(({ file }) => [file, { file, path: `${HOME}/${file}`, id: "", text: undefined }]));
 const first = new Map(EXAMPLES.map(({ file }) => [file, fileText(`examples/${file}`)])); // the page's
-for (const code of first.values()) code.catch(() => {}); // the Examples tab says so
+for (const code of first.values()) code.catch(() => {}); // the Files tab says so
 const changed = new Set();
 const tell = () => { for (const f of changed) f(); };
 
@@ -38,7 +38,7 @@ export function resolve(command, folder = HOME) {
   return { line, gone };
 }
 
-// main.js wires this up, as it owns the Examples tab: it opens the tab at a file.
+// main.js wires this up, as it owns the Files tab: it opens the tab at a file.
 // The buttons are made before that happens, so they wait, hidden, until it does.
 let seeCode = null;
 const seers = [];
@@ -48,7 +48,7 @@ export const onSee = (fn) => {
 };
 
 // The examples that this browser can't run have no such button (main.js says which, once it
-// knows). The Examples menu and tab still have them, greyed out.
+// knows). The Examples menu and the Files tab still have them, greyed out.
 let off = [];
 const pairs = [];
 export const turnOff = (files) => {
@@ -77,7 +77,7 @@ export function pills(box, list, run) {
       const path = whereIs(file);
       pill.lastChild.textContent = nameOf(file);
       pill.disabled = !path;
-      pill.title = path ? `${about} ${shortPath(path)}` : `${file} has been removed. The Examples tab can put it back.`;
+      pill.title = path ? `${about} ${shortPath(path)}` : `${file} has been removed. The Files tab can put it back.`;
       see.title = see.ariaLabel = `Show the code of ${nameOf(file)}`;
     });
     const pair = document.createElement("span");

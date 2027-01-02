@@ -184,11 +184,9 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .menu-run small { font-size: .78rem; line-height: 1.35; color: color-mix(in srgb, var(--bar-fg) 72%, transparent); }
 /* an entry that cannot be used here */
 .menu-run:disabled { opacity: .5; cursor: default; }
-.menu-note { margin: 0 0 .3rem; padding: 0 .3rem .2rem 2.1rem; font-size: .78rem; line-height: 1.35; color: color-mix(in srgb, var(--bar-fg) 72%, transparent); }
-.menu-note a { color: inherit; }
 .menu-side { flex: none; display: flex; align-items: center; gap: .3rem; }
 .menu-side button { font-size: .75rem; padding: .25rem .55rem; }
-.menu-side button[hidden], .file-row button[hidden] { display: none; }
+.menu-side button[hidden] { display: none; }
 #menu .menu-side .icon-button { border-color: transparent; padding: .4rem; }
 .menu-side .icon-button .icon { width: 1.1rem; height: 1.1rem; }
 #about-runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.75rem; list-style: none; margin: .6rem 0 0; padding: 0; font-size: .85rem; line-height: 1.45; color: var(--muted); border-bottom: 1px solid var(--line); }
@@ -342,6 +340,9 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .choice button:hover { color: var(--fg); }
 .choice button[aria-pressed="true"] { color: var(--link); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
 .choice button[hidden] { display: none; }
+#tasks-as { flex-wrap: wrap; }
+#go-back { display: inline-flex; align-items: center; gap: .3rem; margin-right: .3rem; border-color: var(--line); color: var(--fg); }
+#go-back[hidden] { display: none; }
 
 /* The compliance tests (compliance.js) */
 #compliance { flex: 1; min-height: 0; padding: .7rem .9rem .9rem; overflow: auto; }
@@ -452,6 +453,8 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 .drs-source > summary { list-style: none; }
 .drs-source > summary::-webkit-details-marker { display: none; }
 .drs-source > summary::before { content: ""; flex: none; width: .4rem; height: .4rem; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+.drs-source:not([open]) { margin-bottom: .6rem; }
+.drs-source:not([open]) > summary { margin-bottom: 0; }
 .drs-source[open] > summary::before { transform: rotate(45deg); }
 .drs-source > summary b { font-size: .95rem; }
 .drs-where { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; color: var(--muted); }
@@ -506,7 +509,7 @@ td:first-child { font-family: ui-monospace, monospace; font-size: .8rem; }
 @media (hover: hover) { .flow-save button:not(:disabled):hover { background: var(--line); } }
 .diagram.flow-figure { width: 100%; max-width: 46rem; margin: .4rem auto 0; }
 /* the portrait version is tall: as wide as lets its timeline show too */
-@container flow (max-width: 519px) { .diagram.flow-figure { max-width: clamp(17rem, (100cqh - 8.5rem) * 384 / 506, 28rem); } }
+@container flow (max-width: 519px) { #live { max-width: clamp(17rem, (100cqh - 8.5rem) * 384 / 506, 28rem); margin-inline: auto; } } /* the timeline keeps the view's width */
 .flow-events { list-style: none; max-width: 46rem; width: 100%; margin: .75rem auto 0; padding: 0; font-size: .82rem; }
 .flow-events:empty { margin: 0; } /* or it pushes what a run hasn't filled in off centre */
 .flow-events li { display: grid; grid-template-columns: 3.2rem 1.25rem minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .1rem .35rem; border-radius: 4px; }
@@ -553,6 +556,8 @@ dialog .hint { font-size: .85rem; }
   #about .dialog-close .icon-button { background: var(--bg); }
 }
 .dialog-close .icon-button { border-color: transparent; }
+#about .hint + ul:not([id]) { margin: -.3rem 0 .9rem; padding-left: 1.2rem; font-size: .85rem; line-height: 1.6; color: var(--muted); } /* the guide's own lists */
+#about .hint + ul:not([id]) > li { margin: 0; }
 #about-versions { margin: .9rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; min-height: 1.5em; }
 #about-versions[hidden] { visibility: hidden; } /* its place is kept until it is known */
 /* the two ways in: large buttons that run their command */
@@ -574,7 +579,9 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .notice-title { display: flex; align-items: center; gap: .4rem; color: var(--notice); font-weight: 600; }
 .notice p { margin: 0; }
 .notice p + p { margin-top: .35rem; }
-/* the Examples tab */
+.notice ul { margin: .25rem 0 0; padding-left: 1.1rem; }
+.notice li, #examples-list .notice li { display: list-item; margin: 0; padding: .1rem 0; border: 0; list-style: disc; }
+/* the Files tab */
 #examples-view { --top-pad: .6rem; padding: var(--top-pad) .9rem .9rem; overflow: auto; }
 #examples-list { list-style: none; margin: 0; padding: 0; }
 #examples-list li { margin: 0; padding: .75rem 0; border-radius: 10px; } /* the head strip tells one card from the next */
@@ -607,19 +614,36 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .file-group > summary b { font-size: .95rem; }
 .file-group > summary .count { margin-left: auto; }
 .file-list { list-style: none; margin: 0; padding: 0; }
-/* the folder and the files of their own, in the same frame as the files that come with the demo */
-.file-pick { display: grid; gap: .4rem; padding: 0 0 .5rem; }
-.file-row { display: flex; align-items: stretch; gap: .4rem; }
-.file-row .file-open { flex: 1; min-width: 0; }
-.file-row > button:not(.file-open) { flex: none; font-size: .8rem; }
-.file-open { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .55rem .7rem;
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.file-open .icon { flex: none; width: 1.25rem; height: 1.25rem; }
-.file-open span { display: grid; gap: .1rem; min-width: 0; }
-.file-open b { font-size: .92rem; }
-.file-open small { color: var(--muted); font-size: .8rem; }
-@media (hover: hover) { .file-open:hover { border-color: var(--accent); } }
-.file-note { margin: 0; padding-left: .2rem; font-size: .8rem; }
+/* their own files (picked.js), in the Examples menu and the Files tab */
+.upload { display: grid; gap: .55rem; margin: .3rem 0 .6rem; padding: .7rem; border: 1px dashed var(--line); border-radius: var(--radius); }
+.upload-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
+.upload-buttons button[hidden] { display: none; }
+.upload p { margin: 0; font-size: .82rem; line-height: 1.4; }
+.upload .upload-has { font-weight: 600; }
+.upload .upload-has[hidden] { display: none; }
+.upload .notice { margin: 0; font-size: .82rem; }
+/* what their runs have made (results.js) */
+.results { margin: 0 0 .6rem; padding: 0 .3rem; }
+.results[hidden], .results-head button[hidden] { display: none; }
+.results-head { display: flex; align-items: center; justify-content: space-between; min-height: 2.2rem; }
+.results-head b { font-size: .9rem; }
+.results-head button { font-size: .8rem; padding: .3rem .55rem; }
+.results ul { list-style: none; margin: 0; padding: 0; }
+.results ul li, #examples-list .results li { display: flex; align-items: center; gap: .6rem; margin: 0; padding: .15rem 0; border-top: 1px solid var(--line); border-radius: 0; }
+.results li > div { flex: 1; min-width: 0; }
+.results code { overflow-wrap: anywhere; font-size: .82rem; }
+.results small { flex: none; color: var(--muted); }
+/* which task made a file */
+.maker { display: block; font-family: var(--font); margin-top: .1rem; color: var(--muted); font-size: .78rem; line-height: 1.5; overflow-wrap: anywhere; }
+.maker[hidden] { display: none; }
+.maker code { font-size: inherit; }
+.maker button, #menu .maker button { display: inline; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
+.results .hint { margin: .3rem 0 0; font-size: .8rem; }
+.results .hint span { display: block; }
+.get.icon-button { flex: none; padding: .35rem; border-color: transparent; color: var(--link); }
+#menu .get.icon-button { border-color: transparent; }
+#drs-view td:has(> .get) { width: 1%; padding-block: 0; }
+#menu .upload { margin-inline: .3rem; border-color: var(--bar-line); }
 .client { margin-left: .5rem; padding: .1rem .5rem; border-radius: 1rem; background: color-mix(in srgb, var(--accent) 14%, transparent); font: 600 .75rem system-ui, sans-serif; vertical-align: .1em; }
 .client a { color: inherit; }
 /* Performance and network */
@@ -789,16 +813,13 @@ dialog details p { margin: .4rem 0; }
 .callout i { display: inline-block; width: 1.15rem; height: 1.15rem; line-height: 1.15rem; border-radius: 50%; text-align: center; font-size: .7rem; font-weight: 700; font-style: normal; color: #fff; background: var(--step); }
 .stem { position: absolute; z-index: 1; pointer-events: none; background: var(--step); opacity: 0; }
 /* the player: a chapter for each step, in its colour, and a handle to drag */
-/* The timeline runs the diagram's full width, with the buttons on their own line
-   under it: play at the near end, play-again and the way out of the far end. */
-/* the timeline sits under the middle of the diagram: the two buttons on the right are
-   given as much room on the left, where only the play button is */
+/* The timeline has all the width that its buttons leave: play at the near end, play-again
+   at the far one, and the way out of a box beside it while there is one to leave. */
 .diagram-player { --player-gap: .4rem; margin-top: .25rem; min-height: 3.1rem; display: grid;
-  grid-template-columns: calc(2 * 1.8rem + var(--player-gap)) 1fr auto auto; column-gap: var(--player-gap); align-items: center; }
-.diagram-player > .diagram-play { justify-self: end; }
+  grid-template-columns: 1.8rem 1fr auto auto; column-gap: var(--player-gap); align-items: center; }
 .diagram-player[hidden] { visibility: hidden; }
 .diagram-player .icon-button { flex: none; width: 1.8rem; height: 1.8rem; padding: 0; justify-content: center; border-color: transparent; color: var(--muted); }
-.diagram-back[hidden] { visibility: hidden; } /* its place is kept, so the timeline stays put */
+.diagram-player .diagram-back[hidden] { display: none; }
 .timeline { position: relative; grid-area: 1 / 2; min-width: 0; }
 /* the buttons flank the bar itself, not the whole timeline: the chapters are under it.
    .55rem is the scrubber's padding over the 6px track, and 1.8rem the button's height */
@@ -817,16 +838,14 @@ dialog details p { margin: .4rem 0; }
 .scrubber:focus-visible .handle { outline: 2px solid var(--accent); outline-offset: 4px; }
 .chapters { display: flex; gap: 3px; }
 .chapters button { min-width: 0; flex-direction: column; justify-content: center; gap: .1rem; padding: .1rem 0 .15rem; border: 0; font-size: .78rem; color: var(--muted); }
-.chapters b { width: 1.25rem; height: 1.25rem; line-height: 1.25rem; border-radius: 50%; font-size: .72rem; background: color-mix(in srgb, var(--step) 22%, var(--bg)); }
+.chapters b { width: min(1.25rem, 100%); height: 1.25rem; line-height: 1.25rem; border-radius: .625rem; font-size: .72rem; background: color-mix(in srgb, var(--step) 22%, var(--bg)); }
 .chapters [aria-current] { color: inherit; font-weight: 600; }
 .chapters [aria-current] b { background: var(--step); color: #fff; }
 .announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (hover: hover) { .chapters button:hover, .diagram-player .icon-button:hover { background: var(--line); color: inherit; } }
 @media (max-width: 560px) { .diagram-player { --player-gap: .2rem; } .chapters button { font-size: .6rem; } }
 @container (max-width: 330px) { .chapters button { font-size: .58rem; } }
-/* the guide's card on a phone: the timeline takes the room beside its play button, so that
-   the steps' names stand apart; on the narrowest, only the step that plays has its name */
-@container (max-width: 400px) { #about .diagram-player { grid-template-columns: 1.8rem 1fr auto auto; } }
+/* the guide's card on the narrowest phones: only the step that plays has its name */
 @container (max-width: 310px) { #about .chapters button:not([aria-current]) span { visibility: hidden; } }
 /* the dashboard's own tab only goes with the TES view */
 #tasks:not([data-view="tes"]) #dashboard-tab, :root:not([data-tasks-as="dashboard"]) #dashboard-tab { display: none; }

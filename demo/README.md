@@ -141,7 +141,7 @@ checks it, as CI does.
 - The terminal is a real shell, with `curl`, `jq` and `tmux`. `exit` starts a new
   one. Buttons type their commands at its prompt, and wait if something is running.
 - **TES tasks** shows Funnel's own dashboard, or GA4GH's compliance tests (`web/compliance.js`):
-  what each one sends, and how it went. A TES server without a dashboard gets a plain list
+  what each one sends, and how it went. They can be paused, between two tests, and stopped. A TES server without a dashboard gets a plain list
   of its tasks instead (`web/task-list.js`). **DRS objects** shows what `drs-lite` serves.
 - **Diagram** draws the last `nextflow run`, or one of the nine before it, from
   Nextflow's log and the two servers' APIs. It can save the run as an animated SVG or
@@ -186,7 +186,6 @@ someone presses Start.
   page around the frame decides that: to have them all, it has to be cross-origin isolated
   itself (see [Browsers](#browsers)), and the demo has to come from a host that sends the
   headers, which GitHub Pages doesn't.
-- **Opening a folder** doesn't work in a frame on another site, as browsers don't allow it.
 - If the frame has a `sandbox`, it needs `allow-scripts allow-same-origin allow-popups allow-forms`.
 - If the page around it has a Content Security Policy, its `frame-src` needs
   `https://nextflow-io.github.io`.
@@ -194,31 +193,28 @@ someone presses Start.
 
 ## Your own files
 
-The Examples menu and the Examples tab offer two ways in. One is a live folder, which the
-machine can write to; the other is a read-only copy of the files that were picked.
+The Examples menu and the Files tab have a box to upload files with, in every browser,
+on phones too: `nextflow run main.nf --input ~/files/reads.fq`. On a computer a second
+button takes a whole folder. Each has its own button because a browser's picker takes
+either files or a folder, not both.
 
-**Open a folder…** is there in browsers with the File System Access
-API (Chrome, Edge; not Firefox or Safari yet). The visitor picks a folder, and the page
-mounts it in the machine at `~/<its name>`, so a workflow reads and writes their real
-files: `nextflow run ~/data/main.nf --input ~/data/reads.fq`. The bytes go straight from
-the disk to the machine in that tab, and nothing is uploaded. It works both ways: a file
-changed or deleted in the machine is changed or deleted on the disk, with no undo, and
-the page says so beside the button.
+They go to the machine in that tab, and nowhere else. `web/picked.js` serves the `File`s
+that the browser gives it at `~/files`, where a write answers "Read-only file system", so
+nothing in the demo can change or delete the visitor's own. Files can be added more than
+once: a name that is taken gets a number (`image-2.jpg`), as an iPhone may call every photo
+the same. The files are as they were when they were picked: if one changes on the disk, the
+browser may refuse to read it until it is uploaded again.
 
-`web/folder.js` serves the folder to the machine as an unkernel `Fs` over 9p. The
-handlers run on the page's thread, even though the kernel is in a worker. A file the
-guest writes is held in the page until it closes or syncs it, and then written out in
-one go, because the browser's writable files only reach the disk at close. Closing the
-folder from the menu unmounts it.
+**Results** are listed under them, each with a button to download it, or all in one zip
+(`web/results.js`). They are the files in the home folder that weren't there when the
+machine started, without the work folders and hidden files. The DRS objects tab has the same
+button beside each of `drs-lite`'s objects.
 
-**Add files…** is there in every browser, on phones too, where it is the only way:
-`nextflow run main.nf --input ~/files/reads.fq`. It is a plain file input, and
-`web/picked.js` serves the `File`s it returns at `~/files`, where a write answers
-"Read-only file system". Files can be added more than once: a name that is taken gets a
-number (`image-2.jpg`), as an iPhone may call every photo the same. On a computer,
-**Copy a folder…** brings in all the files of a folder the same way. Nothing is uploaded
-here either. The files are as they were when they were picked: if one changes on the
-disk, the browser may refuse to read it until it is added again.
+Both say which task made a file and from what, such as "Made by REPORT from kept.fq.gz",
+with a link to the task in Funnel and a Back button there. The task is the latest one with
+an output of the same name and the same bytes, so a file that was renamed or changed since
+has no such line. A reload deletes them, as it does everything
+else in the machine.
 
 ## DRS
 

@@ -31,12 +31,24 @@ const ask = async (host, path) => {
   return res.json();
 };
 
+const KEPT = "drsOpen"; // by host: whether it is open, where the visitor has said
+const kept = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEPT)) ?? {};
+  } catch {
+    return {};
+  }
+};
+
 // `run` types a command in the terminal. Every source has a section of its own, all of
-// them on the one view: the machine's server first, then the public ones, each asked for
-// its objects once its section is on the screen.
+// them on the one view: the machine's server first, open, then the public ones, closed until
+// they are wanted. Each of those is asked for its objects once its section is open and on
+// the screen. What the visitor opens and closes stays so for the next visit.
 //
 // Returns what is called with the machine's own objects, which says whether they changed.
-export function setUpDrs({ box, hint }, run) {
+// `download` makes the button that saves one of the machine's own, by its path,
+// and `maker` the line that says which task made it.
+export function setUpDrs({ box, hint }, run, { one: download, maker }) {
   const state = new Map();
   let seen = null; // the machine's objects last shown; null before the first look
 
@@ -51,24 +63,31 @@ export function setUpDrs({ box, hint }, run) {
     link.title = `drs://${host}/${object.id}: fetch it over the DRS API`;
     // the machine asks over http, and the page passes it on over https
     link.onclick = () => run(`curl -s ${host}/ga4gh/drs/v1/objects/${object.id} | jq`);
-    tr.insertCell().append(link);
+    tr.insertCell().append(link, ...(host === LOCAL ? [maker(`drs/${object.id}`)] : []));
     tr.insertCell().textContent = size(object.size ?? 0);
     const sum = object.checksums?.find((c) => c.type === "sha-256" || c.type === "sha256") ?? object.checksums?.find((c) => c.type === "md5") ?? object.checksums?.[0];
     const cell = tr.insertCell();
     cell.textContent = sum?.checksum.slice(0, 12) ?? "";
     cell.title = sum ? `${sum.type}: ${sum.checksum}` : "";
+    if (host === LOCAL) tr.insertCell().append(download(`drs/${object.id}`));
   };
   const say = (into, text) => {
     const cell = into.insertRow().insertCell();
-    cell.colSpan = 3;
+    cell.colSpan = 4;
     cell.textContent = text;
   };
 
-  // one section a source, open, with its own table and its own "Show more"
+  // one section a source, with its own table and its own "Show more"
   for (const server of SERVERS) {
     const local = server.host === LOCAL;
     const sec = make("details", "drs-source");
-    sec.open = true;
+    sec.open = kept()[server.host] ?? local;
+    sec.ontoggle = () => {
+      if (sec.open !== (kept()[server.host] ?? local)) localStorage.setItem(KEPT, JSON.stringify({ ...kept(), [server.host]: sec.open }));
+      if (!sec.open) return;
+      coming.unobserve(sec); // look at it afresh, now that it is open
+      coming.observe(sec);
+    };
     sec.dataset.host = server.host;
     const head = make("summary");
     const count = make("span", "count");
@@ -78,6 +97,7 @@ export function setUpDrs({ box, hint }, run) {
     if (!local) words.innerHTML = server.hint;
     const table = document.createElement("table");
     table.innerHTML = '<thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">Checksum</th></tr></thead><tbody></tbody>';
+    if (local) table.tHead.rows[0].append(document.createElement("td")); // over the download buttons
     const more = Object.assign(make("button", "drs-more", "Show more"), { type: "button" });
     more.hidden = true;
     more.onclick = () => {
@@ -130,11 +150,11 @@ export function setUpDrs({ box, hint }, run) {
   }
   const key = (o) => `${o.id}:${o.checksums?.[0]?.checksum}`;
 
-  // a public server is asked once its section is on the screen, and not before: the
+  // a public server is asked once its section is open on the screen, and not before: the
   // view is hidden until its tab is picked, so nothing is asked for a tab never opened
   const coming = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) {
-      if (!isIntersecting) continue;
+      if (!isIntersecting || !target.open) continue;
       coming.unobserve(target);
       const server = SERVERS.find((s) => s.host === target.dataset.host);
       if (server && server.host !== LOCAL && !state.get(server.host).objects) load(server);
