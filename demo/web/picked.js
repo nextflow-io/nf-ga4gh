@@ -1,8 +1,8 @@
-// Files the visitor picked, in the machine: what there is where the browser cannot open
-// a folder (folder.js), which is every one on an iPhone. A plain file input works
-// everywhere, and gives the page `File`s: a view of the files as they were when they were
-// picked, which cannot be written to. So this is a read-only `Fs`, at ~/files. Nothing is
-// uploaded: the bytes go from the file to the machine in this tab.
+// Files the visitor uploads to the machine. A plain file input works in every browser, and
+// gives the page `File`s: a view of the files as they were when they were picked, which
+// cannot be written to. So this is a read-only `Fs`, at ~/files, and nothing that the demo
+// does can change theirs. The bytes go from the file to the machine in this tab, and
+// nowhere else.
 import { FsError } from "./unkernel/web.mjs";
 
 export const PLACE = "files"; // in the home folder
@@ -146,29 +146,37 @@ export function saySize(bytes) {
   return `${much < 10 && unit > 1 ? much.toFixed(1) : Math.round(much)} ${name}`;
 }
 
-// The entry's words and buttons, for the panel (menu.js) and the Examples tab (main.js),
-// which each have their own elements: `pick` adds files, `folder` a folder's, and
-// `clear` takes them all out. `before` is called as one is pressed.
-export function offerFiles(picked, { pick, title, about, folder, clear }, before = () => {}) {
-  pick.title = "Pick files for the machine to read";
-  folder.textContent = "Copy a folder\u2026";
-  folder.title = "Pick a folder, and add a read-only copy of every file in it";
-  folder.hidden = !canPickFolder();
-  clear.textContent = "Remove";
-  clear.title = "Take the files out of the machine. Yours stay as they are";
-  for (const [button, act] of [[pick, () => picked.add()], [folder, () => picked.add(true)], [clear, () => picked.clear()]]) {
-    button.type = "button";
-    button.onclick = () => {
+// What the upload is, as the visitor needs to know it before they pick anything
+const NOTE = "Your files stay on your device: they go to the demo in this tab, not to a server. It gets a read-only copy, so nothing here can change or delete the originals.";
+
+// The box to upload files with, for the panel (menu.js) and the Examples tab (main.js).
+// Files and folders have a button each, as a browser's picker takes one or the other.
+// `before` is called as one is pressed.
+export function uploadBox(picked, before = () => {}) {
+  const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
+  const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
+  const box = make("div", "upload"), buttons = make("div", "upload-buttons"), has = make("p", "upload-has"), note = make("div", "notice");
+  const button = (name, words, title, act) => {
+    const el = Object.assign(make("button"), { type: "button", title, innerHTML: icon(name) });
+    el.append(words);
+    el.onclick = () => {
       before();
       act();
     };
-  }
+    buttons.append(el);
+    return el;
+  };
+  button("upload", "Upload files", "Pick one or more files", () => picked.add());
+  button("folder", "Upload a folder", "Pick a folder, with everything in it", () => picked.add(true)).hidden = !canPickFolder();
+  const clear = button("x", "Remove all", "Take the files out of the demo. Yours stay as they are", () => picked.clear());
+  note.setAttribute("role", "note");
+  note.innerHTML = `<p class="notice-title">${icon("info-circle")} Note</p>`;
+  note.append(make("p", "", NOTE));
+  box.append(buttons, has, note);
   picked.watch(() => {
     const { count } = picked.fs;
-    title.textContent = count ? "Add more files\u2026" : "Add files\u2026";
-    about.textContent = count
-      ? `${count} ${count === 1 ? "file" : "files"} (${saySize(picked.fs.size())}) in ~/${picked.name}, as a read-only copy.`
-      : "Everything stays in your browser. The demo reads a copy of your files and can\u2019t change the originals.";
-    clear.hidden = !count;
+    has.textContent = `${count} ${count === 1 ? "file" : "files"} (${saySize(picked.fs.size())}) in ~/${picked.name}`;
+    has.hidden = clear.hidden = !count;
   });
+  return box;
 }

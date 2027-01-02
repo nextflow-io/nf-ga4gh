@@ -270,6 +270,15 @@ export function setUpQueue({ box, run = () => {}, show = () => {} }) {
       }
       return line;
     },
+    // Takes a line out, if it is waiting. Returns whether it was.
+    drop(line) {
+      const i = waiting.indexOf(line);
+      if (i < 0) return false;
+      waiting.splice(i, 1);
+      tell();
+      drawWaiting();
+      return true;
+    },
     get size() { return waiting.length; },
     // A command is running, for `takes` seconds if its usual time is known
     started(line, takes) {

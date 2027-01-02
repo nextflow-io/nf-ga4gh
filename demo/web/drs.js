@@ -31,9 +31,19 @@ const ask = async (host, path) => {
   return res.json();
 };
 
+const KEPT = "drsOpen"; // by host: whether it is open, where the visitor has said
+const kept = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEPT)) ?? {};
+  } catch {
+    return {};
+  }
+};
+
 // `run` types a command in the terminal. Every source has a section of its own, all of
-// them on the one view: the machine's server first, then the public ones, each asked for
-// its objects once its section is on the screen.
+// them on the one view: the machine's server first, open, then the public ones, closed until
+// they are wanted. Each of those is asked for its objects once its section is open and on
+// the screen. What the visitor opens and closes stays so for the next visit.
 //
 // Returns what is called with the machine's own objects, which says whether they changed.
 export function setUpDrs({ box, hint }, run) {
@@ -64,11 +74,17 @@ export function setUpDrs({ box, hint }, run) {
     cell.textContent = text;
   };
 
-  // one section a source, open, with its own table and its own "Show more"
+  // one section a source, with its own table and its own "Show more"
   for (const server of SERVERS) {
     const local = server.host === LOCAL;
     const sec = make("details", "drs-source");
-    sec.open = true;
+    sec.open = kept()[server.host] ?? local;
+    sec.ontoggle = () => {
+      if (sec.open !== (kept()[server.host] ?? local)) localStorage.setItem(KEPT, JSON.stringify({ ...kept(), [server.host]: sec.open }));
+      if (!sec.open) return;
+      coming.unobserve(sec); // look at it afresh, now that it is open
+      coming.observe(sec);
+    };
     sec.dataset.host = server.host;
     const head = make("summary");
     const count = make("span", "count");
@@ -130,11 +146,11 @@ export function setUpDrs({ box, hint }, run) {
   }
   const key = (o) => `${o.id}:${o.checksums?.[0]?.checksum}`;
 
-  // a public server is asked once its section is on the screen, and not before: the
+  // a public server is asked once its section is open on the screen, and not before: the
   // view is hidden until its tab is picked, so nothing is asked for a tab never opened
   const coming = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) {
-      if (!isIntersecting) continue;
+      if (!isIntersecting || !target.open) continue;
       coming.unobserve(target);
       const server = SERVERS.find((s) => s.host === target.dataset.host);
       if (server && server.host !== LOCAL && !state.get(server.host).objects) load(server);
