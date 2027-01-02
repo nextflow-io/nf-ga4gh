@@ -52,7 +52,7 @@ export const EXAMPLES = [
   { file: "retry.nf", group: MORE, about: "A task that fails on purpose, which Nextflow sends again with more memory.",
     run: { command: "nextflow run retry.nf", prints: /worked on attempt 2, with 128 MB/ } },
   { file: "passport.nf", group: MORE, about: "Reads a protected DRS object. The server refuses, until you have a GA4GH Passport.",
-    run: { command: "nextflow run passport.nf", prints: /HTTP 401[^]*needs a GA4GH Passport/, fails: true },
+    run: { command: "nextflow run passport.nf", prints: /HTTP 401[^]*Refused, as it should be/, fails: true },
     then: { label: "Get a Passport and run", about: "The DRS server here also issues Passports. With one, the object opens.", command: "curl -s localhost:5000/passport > ~/.passport && nextflow run passport.nf", prints: /BRCA1 7 patients/ } },
   { file: "tcga.nf", group: REAL, client: "NCI's DRS server", online: true, about: "Compares the mutations of four lung tumours, from the National Cancer Institute's DRS server.",
     takes: 12, run: { command: "nextflow run tcga.nf", prints: /TCGA-55-8615 +- +G12C/ } },
