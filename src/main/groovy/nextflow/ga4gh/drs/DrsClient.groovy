@@ -192,6 +192,25 @@ class DrsClient {
     }
 
     /**
+     * Register an object, which the server gives an ID. Its bytes have to be at the
+     * URL of its access method already.
+     *
+     * {@code POST /objects/register} is in the draft of DRS 1.6, and optional there.
+     *
+     * @param server    a {@code drs://} URI with the server's host and port
+     * @param candidate the object, as a {@code DrsObjectCandidate} of the DRS API
+     * @return the ID of the new object
+     */
+    String register(URI server, Map candidate) throws IOException {
+        final url = "${metadataScheme}://${server.authority}/ga4gh/drs/v1/objects/register"
+        final response = sendJson('POST', url, [candidates: [candidate]])
+        final id = (response.objects as List<Map>)?.find()?.id as String
+        if (!id)
+            throw new IOException("DRS request to '${url}' returned no object ID")
+        return id
+    }
+
+    /**
      * Read an object or access URL: with a {@code POST} of the Passports, if there are
      * any, or else with a {@code GET}. That is also for a server without the {@code POST},
      * which can still have objects that are open to everyone.

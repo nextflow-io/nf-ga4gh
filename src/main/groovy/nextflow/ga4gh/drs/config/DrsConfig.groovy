@@ -63,4 +63,6 @@ class DrsConfig implements ConfigScope {
     Scheme used to contact the DRS metadata API: `https` or `http` (default: `https`).
     ''')
     String metadataScheme
+
+    DrsPublishConfig publish
 }

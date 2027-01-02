@@ -288,7 +288,7 @@ Every pull request runs the plugin against real GA4GH servers, not just mocks:
 | TES | [Poiesis](https://github.com/jaeaeich/poiesis) `main`@c506d9d (Kubernetes, S3 work dir) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | [Gen3 Workflow](https://github.com/uc-cdis/gen3-workflow) 2026.11 in front of Funnel (bearer token, S3 work dir; mock authentication) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | Funnel | [nf-canary](https://github.com/seqeralabs/nf-canary) end-to-end pipeline | [`build.yml`](.github/workflows/build.yml) |
-| DRS | [Syfon](https://github.com/calypr/syfon) + MinIO | `drs://` resolution, metadata and reads through presigned S3 URLs | [`drs.yml`](.github/workflows/drs.yml) |
+| DRS | [Syfon](https://github.com/calypr/syfon) + MinIO | `drs://` resolution, metadata and reads through presigned S3 URLs; registering published files and reading them back | [`drs.yml`](.github/workflows/drs.yml) |
 | DRS | [GA4GH Starter Kit DRS](https://github.com/ga4gh/ga4gh-starter-kit-drs) 0.3.2 | Controlled-access reads with GA4GH Passports from the Starter Kit's [Passport broker](https://github.com/ga4gh/ga4gh-starter-kit-passport-broker), and refusals without the right visa | [`drs.yml`](.github/workflows/drs.yml) |
 
 See [`tests/tes-conformance`](tests/tes-conformance) to run the TES suite against your own server.
@@ -372,7 +372,47 @@ A [GA4GH Passport](https://ga4gh.github.io/data-security/ga4gh-passport) is a si
 
 > [!NOTE]
 >
-> The DRS filesystem is read-only — write operations (`newOutputStream`, `delete`, `copy`, `move`, etc.) are not supported, so `drs://` URIs can't be used as `publishDir` targets or process outputs.
+> The DRS filesystem is read-only — write operations (`newOutputStream`, `delete`, `copy`, `move`, etc.) are not supported, so `drs://` URIs can't be used as `publishDir` targets or process outputs. To give published files a `drs://` URI, register them as below.
+
+### Registering published files
+
+> [!NOTE]
+>
+> This is experimental. It uses `POST /objects/register`, which is in the [draft of DRS 1.6](https://ga4gh.github.io/data-repository-service-schemas/preview/feature/issue-416-drs-upload/docs/) and optional there, so many servers don't have it. It is tested against [Syfon](https://github.com/calypr/syfon).
+
+The plugin can register each file that a pipeline publishes, with `publishDir` or a workflow output, with a DRS server. It sends the file's name, size, SHA-256 checksum and URL, not its bytes: they stay where you publish them, and the server has to be able to read them there.
+
+```groovy
+drs {
+    hosts {
+        'drs.example.org' { accessToken = '<token>' }
+    }
+
+    publish {
+        // Host name, with an optional port. Nothing is registered without it.
+        server = 'drs.example.org'
+
+        // Only these files. Default: all.
+        include = ['*.bam', '*.vcf.gz']
+
+        // Other fields of the DRS objects, sent as they are
+        fields = [description: 'RNA-seq of sample 1', controlled_access: ['/organization/my-org/project/my-project']]
+
+        // A table of the `drs://` URIs and the files they are for
+        index = 'results/drs.tsv'
+
+        // Carry on when a file can't be registered. Default: true, the run fails.
+        failOnError = false
+    }
+}
+```
+
+What to know:
+
+- Each file of a published directory is registered on its own, not as a bundle.
+- The plugin reads each file once for its checksum, which for object storage is a download.
+- DRS has access methods for `s3://`, `gs://`, `https://`, `ftp://` and local files, but not for `az://`. The URL of a local file is only of use where that path exists.
+- With `-resume`, files that are published again are registered again. Syfon gives the same file the same ID; other servers may not.
 
 ## Resources
 

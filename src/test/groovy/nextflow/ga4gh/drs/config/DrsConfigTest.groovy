@@ -46,6 +46,15 @@ class DrsConfigTest extends Specification {
         option << ['accessToken', 'username', 'password', 'metadataScheme']
     }
 
+    def 'should recognise the options of drs.publish'() {
+        when:
+        new ConfigValidator().validate(new ConfigMap([drs: [publish: [
+            server: 'drs.example.org', include: ['*.bam'], fields: [description: 'x'], index: 'drs.tsv', failOnError: false]]]))
+
+        then:
+        !capture.toString().contains('Unrecognized config option')
+    }
+
     def 'should warn about an unknown drs option'() {
         when:
         new ConfigValidator().validate(new ConfigMap([drs: [foo: 'value']]))
