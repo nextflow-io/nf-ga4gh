@@ -17,7 +17,8 @@
  *   OPTIONAL    doesn't write an optional output, nor one alternative of a
  *               brace group; neither may fail the task
  *   DIRECTORY   creates the directories of its outputs with `mkdir`, which
- *               fails if the server created them before the task ran
+ *               fails if the server created them before the task ran; one of
+ *               its outputs is a directory that isn't declared as such
  *   STORE       has a `storeDir`, so its outputs must land there, where
  *               Nextflow looks for them, and a second run would skip it
  *
@@ -29,7 +30,7 @@ process SUCCESS {
     resourceLabels nf_ga4gh_test: 'success', cost: 42
 
     output:
-    path 'greeting.txt'
+    path 'greeting.txt', type: 'file'
 
     script:
     """
@@ -114,11 +115,12 @@ process DIRECTORY {
     path 'chunks/*.txt', emit: chunks
     path 'stats/count', emit: count
     path 'results', type: 'dir', emit: results
+    path 'index', emit: index
 
     script:
     """
-    mkdir chunks stats results
-    touch chunks/a.txt chunks/b.txt stats/count results/c.txt
+    mkdir chunks stats results index
+    touch chunks/a.txt chunks/b.txt stats/count results/c.txt index/d.txt
     """
 }
 
@@ -164,6 +166,10 @@ workflow {
     DIRECTORY.out.count.view { file -> "DIRECTORY: ${file.name}" }
     DIRECTORY.out.results.view { dir ->
         assert dir.list() as List == ['c.txt']
+        "DIRECTORY: ${dir.name}"
+    }
+    DIRECTORY.out.index.view { dir ->
+        assert dir.list() as List == ['d.txt']
         "DIRECTORY: ${dir.name}"
     }
     STORE()

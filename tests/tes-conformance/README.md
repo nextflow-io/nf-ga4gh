@@ -18,13 +18,13 @@ CI runs it against four TES servers on every pull request
 
 | Task | Behaviour | Checked |
 |---|---|---|
-| `SUCCESS` | exits 0, has `resourceLabels` | `COMPLETE`; process labels and global `tes.tags` merged into the TES task's tags |
+| `SUCCESS` | exits 0, has `resourceLabels` and an output with `type: 'file'` | `COMPLETE`; process labels and global `tes.tags` merged into the TES task's tags |
 | `CONSUME` | reads `SUCCESS`'s output | outputs and inputs are staged between tasks |
 | `EXIT_CODE` | exits 42 (`errorStrategy 'ignore'`) | `EXECUTOR_ERROR`; Nextflow reports exactly 42, not a generic 1 |
 | `RETRY` | exits 7 twice, then 0 | three distinct TES tasks; Nextflow exit status and attempt number match each one |
 | `BRACE` | writes `a1.txt` to `a3.txt`, declares `*{1,2}.txt` | Nextflow collects exactly `a1.txt` and `a2.txt`, although TES doesn't support brace groups |
 | `OPTIONAL` | declares an optional output and `{x,y}.txt`, writes only `x.txt` | the missing files don't fail the task; Nextflow collects `x.txt` |
-| `DIRECTORY` | creates the directories of its outputs with `mkdir`: `chunks/*.txt`, `stats/count` and `results` (`type: 'dir'`) | the server hasn't created them before; Nextflow collects all of them |
+| `DIRECTORY` | creates the directories of its outputs with `mkdir`: `chunks/*.txt`, `stats/count`, `results` (`type: 'dir'`) and `index` (a directory without a `type`) | the server hasn't created them before; Nextflow collects all of them |
 | `STORE` | has a `storeDir` | its outputs, a file and a glob, land in the `storeDir`, where Nextflow looks for them |
 
 For every task attempt, the trace's `native_id` must be the TES task ID,
