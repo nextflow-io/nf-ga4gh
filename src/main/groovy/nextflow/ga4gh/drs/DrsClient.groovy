@@ -140,9 +140,20 @@ class DrsClient {
         }
     }
 
+    /** The names and {@code drs://} URIs of what is in a bundle, the first few of them */
+    private static String describeContents(String host, List<Map> contents) {
+        final shown = contents.take(5).collect { item ->
+            final uri = (item.drs_uri as List)?.find() ?: (item.id ? "drs://${host}/${item.id}" : null)
+            return uri ? "${item.name} (${uri})" : "${item.name}"
+        }
+        return shown.join(', ') + (contents.size() > 5 ? " and ${contents.size() - 5} more" : '')
+    }
+
     private AccessUrl resolveAccess(String baseUrl, String objectId, String host, Map drsObject) throws IOException {
 
         final accessMethods = drsObject.access_methods as List<Map>
+        if (!accessMethods && drsObject.contents)
+            throw new IOException("DRS object '${objectId}' at '${host}' is a bundle, not a file -- use one of the files in it: ${describeContents(host, drsObject.contents as List<Map>)}")
         if (!accessMethods)
             throw new IOException("DRS object '${objectId}' at '${host}' has no access_methods")
 
