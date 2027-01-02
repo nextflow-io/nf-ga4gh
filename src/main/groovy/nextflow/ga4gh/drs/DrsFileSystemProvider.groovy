@@ -397,7 +397,7 @@ class DrsFileSystemProvider extends FileSystemProvider {
         Map result = null
         for (Map.Entry entry : ((Map) hosts).entrySet()) {
             final name = entry.key as String
-            final server = parseHost(name)
+            final server = parseHost(name, 'drs.hosts')
             if (entry.value !instanceof Map)
                 throw new IllegalArgumentException("Invalid `drs.hosts` config option for '${name}' -- expected a block with `accessToken`, or `username` and `password`")
             final value = (Map) entry.value
@@ -415,8 +415,8 @@ class DrsFileSystemProvider extends FileSystemProvider {
         return result
     }
 
-    /** Parse a key of {@code drs.hosts}: a host name with an optional port */
-    private static URI parseHost(String name) {
+    /** Parse a host name with an optional port, such as a key of {@code drs.hosts} */
+    protected static URI parseHost(String name, String option) {
         URI uri = null
         try {
             uri = new URI("${SCHEME}://${name}")
@@ -424,7 +424,7 @@ class DrsFileSystemProvider extends FileSystemProvider {
         catch (URISyntaxException ignored) { }
         // Anything else, such as a URL, would never match the intended host
         if (!uri?.host || uri.userInfo != null || uri.path || uri.query != null || uri.fragment != null)
-            throw new IllegalArgumentException("Invalid host '${name.replaceAll('.*@', '...@')}' in the `drs.hosts` config option -- expected a host name with an optional port, e.g. 'drs.example.org' or 'drs.example.org:8080'")
+            throw new IllegalArgumentException("Invalid host '${name.replaceAll('.*@', '...@')}' in the `${option}` config option -- expected a host name with an optional port, e.g. 'drs.example.org' or 'drs.example.org:8080'")
         return uri
     }
 

@@ -176,6 +176,14 @@ jobs:
           GRADLE_OPTS: '-Dorg.gradle.daemon=false'
           SYFON_BIN: /usr/local/bin/syfon
 
+      # a pipeline that publishes to MinIO and registers the files, and another
+      # that reads them back by their drs:// URIs
+      - name: Set up nf-ga4gh
+        uses: ./.github/actions/setup-nf-ga4gh
+
+      - name: Register published files and read them back
+        run: tests/drs-publish/run.sh
+
       # -----------------------------------------------------------------------
       # Diagnostics and artifacts
       # -----------------------------------------------------------------------

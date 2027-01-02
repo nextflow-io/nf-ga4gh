@@ -16,6 +16,7 @@
 
 package nextflow.ga4gh.drs
 
+import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.transform.CompileStatic
 import groovy.util.logging.Slf4j
@@ -187,23 +188,55 @@ class DrsClient {
     }
 
     /**
+     * Register an object, which the server gives an ID. Its bytes have to be at the
+     * URL of its access method already.
+     *
+     * {@code POST /objects/register} is in the draft of DRS 1.6, and optional there.
+     *
+     * @param server    a {@code drs://} URI with the server's host and port
+     * @param candidate the object, as a {@code DrsObjectCandidate} of the DRS API
+     * @return the ID of the new object
+     */
+    String register(URI server, Map candidate) throws IOException {
+        final url = "${metadataScheme}://${server.authority}/ga4gh/drs/v1/objects/register"
+        final response = sendJson('POST', url, [candidates: [candidate]])
+        final id = (response.objects as List<Map>)?.find()?.id as String
+        if (!id)
+            throw new IOException("DRS request to '${url}' returned no object ID")
+        return id
+    }
+
+    /**
      * HTTP GET a JSON endpoint and return the parsed response as a Map.
      */
     protected Map getJson(String url) throws IOException {
-        log.trace "[DRS] GET $url"
+        return sendJson('GET', url)
+    }
+
+    /**
+     * Send a request, with an optional JSON body, and return the parsed response as a Map.
+     */
+    protected Map sendJson(String method, String url, Map body = null) throws IOException {
+        log.trace "[DRS] $method $url"
         final connection = new URL(url).openConnection() as HttpURLConnection
         try {
-            connection.requestMethod = 'GET'
+            connection.requestMethod = method
             connection.setRequestProperty('Accept', 'application/json')
             if (bearerToken)
                 connection.setRequestProperty('Authorization', "Bearer ${bearerToken}")
             else if (basicAuthCredentials)
                 connection.setRequestProperty('Authorization', "Basic ${basicAuthCredentials}")
 
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty('Content-Type', 'application/json')
+                connection.outputStream.withCloseable { it.write(JsonOutput.toJson(body).getBytes('UTF-8')) }
+            }
+
             final status = connection.responseCode
             if (status < 200 || status >= 300) {
-                final body = connection.errorStream?.text ?: '(no body)'
-                throw new IOException("DRS request to '${url}' failed with HTTP ${status}: ${body}")
+                final error = connection.errorStream?.text ?: '(no body)'
+                throw new IOException("DRS request to '${url}' failed with HTTP ${status}: ${error}")
             }
 
             return new JsonSlurper().parse(connection.inputStream) as Map
