@@ -37,8 +37,8 @@ const make = (tag, className = "", text = "") => Object.assign(document.createEl
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 
 // `run` runs a command, `code` shows an example's code, `picked` has the files
-// that the visitor uploads, and `away` names the examples this browser cannot run, which is known only once the machine has started (main.js).
-export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, picked, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
+// that the visitor uploads, `results` those that their runs have made (results.js), and `away` names the examples this browser cannot run, which is known only once the machine has started (main.js).
+export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, picked, results, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
   const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes, tab) => {
     menu.hidden = !yes;
@@ -125,7 +125,7 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, picke
   const workflows = addTab("workflows", "Workflows");
   const shell = addTab("commands", "Commands");
 
-  if (picked) workflows.append(make("h3", "", "Your files"), uploadBox(picked, () => open(false)));
+  if (picked) workflows.append(make("h3", "", "Your files"), uploadBox(picked, () => open(false)), results.list(true));
   let group = picked ? undefined : EXAMPLES[0]?.group;
   for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
     if (name !== group) {

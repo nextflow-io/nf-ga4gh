@@ -9,7 +9,7 @@
 
 See [more examples](#tab/examples), some with real data, or [which TES server fits you](matrix/).
 
-**Try your own files**, from the Examples button. Upload files, or a whole folder on a computer. They stay on your device, and the demo gets a read-only copy, so it can't change the originals.
+**Try your own files**, from the Examples button. Upload files, or a whole folder on a computer. They stay on your device, and the demo gets a read-only copy, so it can't change the originals. What your runs make can be downloaded from the same place.
 
 > [!TIP]
 > **This page is a demo.** For real work, run Nextflow with the plugin installed on your own machine or cluster, against a TES server you can reach.

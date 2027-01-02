@@ -615,6 +615,21 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .upload .upload-has { font-weight: 600; }
 .upload .upload-has[hidden] { display: none; }
 .upload .notice { margin: 0; font-size: .82rem; }
+/* what their runs have made (results.js) */
+.results { margin: 0 0 .6rem; padding: 0 .3rem; }
+.results[hidden], .results-head button[hidden] { display: none; }
+.results-head { display: flex; align-items: center; justify-content: space-between; min-height: 2.2rem; }
+.results-head b { font-size: .9rem; }
+.results-head button { font-size: .8rem; padding: .3rem .55rem; }
+.results ul { list-style: none; margin: 0; padding: 0; }
+.results ul li, #examples-list .results li { display: flex; align-items: center; gap: .6rem; margin: 0; padding: .15rem 0; border-top: 1px solid var(--line); border-radius: 0; }
+.results code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .82rem; }
+.results small { flex: none; color: var(--muted); }
+.results .hint { margin: .3rem 0 0; font-size: .8rem; }
+.results .hint:empty { display: none; }
+.get.icon-button { flex: none; padding: .35rem; border-color: transparent; color: var(--link); }
+#menu .get.icon-button { border-color: transparent; }
+#drs-view td:has(> .get) { width: 1%; padding-block: 0; }
 #menu .upload { margin-inline: .3rem; border-color: var(--bar-line); }
 .client { margin-left: .5rem; padding: .1rem .5rem; border-radius: 1rem; background: color-mix(in srgb, var(--accent) 14%, transparent); font: 600 .75rem system-ui, sans-serif; vertical-align: .1em; }
 .client a { color: inherit; }

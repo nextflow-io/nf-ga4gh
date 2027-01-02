@@ -46,7 +46,8 @@ const kept = () => {
 // the screen. What the visitor opens and closes stays so for the next visit.
 //
 // Returns what is called with the machine's own objects, which says whether they changed.
-export function setUpDrs({ box, hint }, run) {
+// `download` makes the button that saves one of the machine's own, by its path.
+export function setUpDrs({ box, hint }, run, download) {
   const state = new Map();
   let seen = null; // the machine's objects last shown; null before the first look
 
@@ -67,10 +68,11 @@ export function setUpDrs({ box, hint }, run) {
     const cell = tr.insertCell();
     cell.textContent = sum?.checksum.slice(0, 12) ?? "";
     cell.title = sum ? `${sum.type}: ${sum.checksum}` : "";
+    if (host === LOCAL) tr.insertCell().append(download(`drs/${object.id}`));
   };
   const say = (into, text) => {
     const cell = into.insertRow().insertCell();
-    cell.colSpan = 3;
+    cell.colSpan = 4;
     cell.textContent = text;
   };
 
@@ -94,6 +96,7 @@ export function setUpDrs({ box, hint }, run) {
     if (!local) words.innerHTML = server.hint;
     const table = document.createElement("table");
     table.innerHTML = '<thead><tr><th scope="col">Object</th><th scope="col">Size</th><th scope="col">Checksum</th></tr></thead><tbody></tbody>';
+    if (local) table.tHead.rows[0].append(document.createElement("td")); // over the download buttons
     const more = Object.assign(make("button", "drs-more", "Show more"), { type: "button" });
     more.hidden = true;
     more.onclick = () => {

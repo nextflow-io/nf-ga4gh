@@ -205,6 +205,12 @@ once: a name that is taken gets a number (`image-2.jpg`), as an iPhone may call 
 the same. The files are as they were when they were picked: if one changes on the disk, the
 browser may refuse to read it until it is uploaded again.
 
+**Results** are listed under them, each with a button to download it, or all in one zip
+(`web/results.js`). They are the files in the home folder that weren't there when the
+machine started, without the work folders and hidden files. The DRS objects tab has the same
+button beside each of `drs-lite`'s objects. A reload deletes them, as it does everything
+else in the machine.
+
 ## DRS
 
 `drs-lite` serves each file under `/home/user/drs` as a DRS 1.4 object, at

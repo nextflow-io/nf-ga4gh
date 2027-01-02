@@ -14,7 +14,7 @@
 // a browser you already have, set CHROMIUM to it, and PLAYWRIGHT to a playwright-core
 // of your own if this folder's packages are not installed.
 import { spawn } from "node:child_process";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -285,6 +285,29 @@ const walk = async (size, options, tabs, computer = true) => {
   await reaches(/^(?!Paused)\d+ of \d+ tests finished/, "they go on");
   await press(does("Stop"), "Stop");
   await reaches("Stopped before the end", "and stop");
+
+  // What runs have made can be downloaded, one by one or all together
+  await page.waitForFunction(() => !document.documentElement.hasAttribute("data-busy"), null, { timeout: 15000 }).catch(() => {});
+  if (size !== "desk") await press("#views button >> nth=0", "the terminal, to make some results");
+  await type("mkdir -p ~/made; echo one > ~/made/one.txt; echo two > ~/made/two.txt");
+  await press(tabs.find(([what]) => what === "examples")[1], "the Examples tab, for results");
+  const made = page.locator("#examples-view .results");
+  await made.locator("li").nth(1).waitFor({ timeout: 15000 }).catch(() => {});
+  const names = (await made.locator("li code").allInnerTexts()).join(", ");
+  ok(names === "~/made/one.txt, ~/made/two.txt", `${size}: the results are what is new, and no example or upload`, names);
+  const saves = async (button, what, right) => {
+    try {
+      const [download] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), button.click({ timeout: 6000 })]);
+      const bytes = await readFile(await download.path());
+      ok(right(bytes, download.suggestedFilename()), `${size}: ${what}`, `${download.suggestedFilename()}, ${bytes.length} bytes`);
+    } catch (err) {
+      ok(false, `${size}: ${what}`, err.message.split("\n")[0]);
+    }
+  };
+  await saves(made.getByTitle("Download one.txt"), "a result downloads", (bytes, name) => name === "one.txt" && String(bytes) === "one\n");
+  await saves(made.getByText("Download all"), "all of them download as a zip", (bytes, name) => name.endsWith(".zip") && bytes.subarray(0, 2).equals(Buffer.from("PK")) && bytes.includes("made/one.txt") && bytes.includes("made/two.txt"));
+  await press(tabs.find(([what]) => what === "drs")[1], "the DRS objects tab, for a download");
+  await saves(page.locator("#drs-view").getByTitle("Download sequences.fa"), "a DRS object downloads", (bytes) => bytes[0] === 62); // a FASTA file starts with >
 
   // A run that asks for no DRS object counts its own steps, from 1
   await press(tabs.find(([what]) => what === "diagram")[1], "the Diagram tab, for its steps");

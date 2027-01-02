@@ -7,6 +7,7 @@ import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
 import { NEEDS_WORKER, SOURCES, WHY, hostRoutes } from "./hosts.js";
 import { setUpMenu } from "./menu.js";
+import { setUpResults } from "./results.js";
 import { FilesFs, PLACE, askForFiles, filesFs, uploadBox } from "./picked.js";
 import { busy, setUpTasks } from "./task-list.js";
 import { tes } from "./tes.js";
@@ -875,9 +876,9 @@ function setUpExamples() {
     get unsaved() { return unsaved.size > 0; },
     save,
     put,
-    // the box for their own files, once main.js has the machine to put them in
-    upload(picked) {
-      yours.append(uploadBox(picked));
+    // their own files and results, once main.js has them
+    files(picked, results) {
+      yours.append(uploadBox(picked), results.list());
       const where = yours.querySelector(".drs-where");
       picked.watch(() => { where.textContent = picked.fs.count ? `~/${picked.name}/` : ""; });
     },
@@ -1168,7 +1169,8 @@ async function main() {
     $("run-hello").disabled = !whereIs("hello.nf");
     $("run-hello").querySelector(".label").textContent = `Run ${nameOf("hello.nf")}`;
   });
-  const drsChanged = setUpDrs({ box: $("drs-sources"), hint: $("drs-hint") }, run);
+  const results = setUpResults((words) => toast(words, 4)); // the files that their runs make
+  const drsChanged = setUpDrs({ box: $("drs-sources"), hint: $("drs-hint") }, run, results.one);
   const openStats = setUpStats($("stats"), () => live.last);
   let machine = null; // a way to run a command in it, once it is up
   let host = null; // the machine itself, for mounting their files
@@ -1222,10 +1224,10 @@ async function main() {
     },
   };
   // The runner's circle sits in the terminal's corner, with what runs, waits and has run
-  examples.upload(picked);
+  examples.files(picked, results);
   queue = setUpQueue({ box: document.querySelector(".term-box"), run, show: (id) => showTask(id) });
   setUpMenu($("menu"), $("menu-open"), {
-    run, code: examples.show, codeGroup: examples.showGroup, picked, say: (words) => toast(words, 2),
+    run, code: examples.show, codeGroup: examples.showGroup, picked, results, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
     why: (file) => ({ words: WHY[file], sources: SOURCES }),
     commands: () => {
@@ -1661,6 +1663,8 @@ async function main() {
   host = vm;
   pluginReady(vm.exec.bind(vm));
   await examples.connect(vm.exec.bind(vm));
+  results.connect(vm.exec.bind(vm));
+  await results.look().catch(console.warn); // what there is before anything runs
   runCommand = type;
   if (pending) type(pending);
   if (picked.waiting) picked.show();
@@ -1844,6 +1848,22 @@ async function main() {
   };
   setInterval(readExamples, 1000);
   readExamples();
+
+  // The files that runs have made, when a command has ended
+  let listed = null, listing = false;
+  const listResults = async () => {
+    if (listing || document.hidden || root.hasAttribute("data-busy") || listed === prompts) return;
+    listing = true;
+    try {
+      const now = prompts;
+      await results.look();
+      listed = now;
+    } catch (err) {
+      console.debug("results:", err); // busy; try again on the next tick
+    }
+    listing = false;
+  };
+  setInterval(listResults, 1000);
 
   // The compliance tests, while they are looked at: every second while a command
   // runs, else when they come into view or a command has ended
