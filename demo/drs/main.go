@@ -9,7 +9,8 @@
 //	GET  /data/{id}                                 the bytes
 //
 // Files written under the directory (a publishDir, say) are objects at once.
-// There is no authentication: the server is for a machine of one user.
+// Those under controlled/ need a GA4GH Passport (passport.go). The rest need nothing:
+// the server is for a machine of one user.
 package main
 
 import (
@@ -43,9 +44,10 @@ type accessURL struct {
 }
 
 type accessMethod struct {
-	Type      string     `json:"type"`
-	AccessID  string     `json:"access_id,omitempty"`
-	AccessURL *accessURL `json:"access_url,omitempty"`
+	Type           string         `json:"type"`
+	AccessID       string         `json:"access_id,omitempty"`
+	AccessURL      *accessURL     `json:"access_url,omitempty"`
+	Authorizations map[string]any `json:"authorizations,omitempty"`
 }
 
 type drsObject struct {
@@ -63,6 +65,8 @@ type drsObject struct {
 type server struct {
 	root string // absolute
 	host string // host:port in drs:// and http:// URLs
+
+	passports *passports
 
 	mu   sync.Mutex
 	sums map[string]cached // path -> sha-256, while size and mtime stay the same
@@ -87,18 +91,36 @@ func main() {
 	if err := os.MkdirAll(abs, 0o755); err != nil {
 		log.Fatal(err)
 	}
-	s := &server{root: abs, host: *host, sums: map[string]cached{}}
-	if s.host == "" {
-		s.host = *addr
+	if *host == "" {
+		*host = *addr
 	}
+	s, err := newServer(abs, *host)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("drs-lite: serving %s at drs://%s/", abs, s.host)
+	log.Fatal(http.ListenAndServe(*addr, s.routes()))
+}
 
+func newServer(root, host string) (*server, error) {
+	p, err := newPassports("http://" + host)
+	if err != nil {
+		return nil, err
+	}
+	return &server{root: root, host: host, passports: p, sums: map[string]cached{}}, nil
+}
+
+func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ga4gh/drs/v1/service-info", s.serviceInfo)
 	mux.HandleFunc("GET /ga4gh/drs/v1/objects", s.list)
 	mux.HandleFunc("GET /ga4gh/drs/v1/objects/{id...}", s.object)
+	mux.HandleFunc("POST /ga4gh/drs/v1/objects/{id...}", s.object)
+	mux.HandleFunc("OPTIONS /ga4gh/drs/v1/objects/{id...}", s.options)
 	mux.HandleFunc("GET /data/{id...}", s.data)
-	log.Printf("drs-lite: serving %s at drs://%s/", abs, s.host)
-	log.Fatal(http.ListenAndServe(*addr, mux))
+	mux.HandleFunc("GET /passport", s.passports.handleIssue)
+	mux.HandleFunc("GET /.well-known/jwks.json", s.passports.handleKeys)
+	return mux
 }
 
 // file maps an object id to its file, refusing anything outside the root.
@@ -148,21 +170,25 @@ func (s *server) describe(id, p string, info os.FileInfo) (drsObject, error) {
 	}
 	// Linux keeps no creation time that Go can read portably: use the mtime.
 	t := info.ModTime().UTC().Format(time.RFC3339)
+	methods := []accessMethod{
+		// Two hops: the client asks /access/https for the URL.
+		{Type: "https", AccessID: "https"},
+		// One hop, for a client on the same file system.
+		{Type: "file", AccessURL: &accessURL{URL: "file://" + p}},
+	}
+	if isControlled(id) { // only through /access/https, which asks for the Passport too
+		methods = []accessMethod{{Type: "https", AccessID: "https", Authorizations: s.passports.authorizations(id)}}
+	}
 	return drsObject{
-		ID:          id,
-		Name:        path.Base(id),
-		SelfURI:     "drs://" + s.host + "/" + id,
-		Size:        info.Size(),
-		CreatedTime: t,
-		UpdatedTime: t,
-		MimeType:    mime.TypeByExtension(path.Ext(id)),
-		Checksums:   []checksum{{sum, "sha-256"}},
-		AccessMethods: []accessMethod{
-			// Two hops: the client asks /access/https for the URL.
-			{Type: "https", AccessID: "https"},
-			// One hop, for a client on the same file system.
-			{Type: "file", AccessURL: &accessURL{URL: "file://" + p}},
-		},
+		ID:            id,
+		Name:          path.Base(id),
+		SelfURI:       "drs://" + s.host + "/" + id,
+		Size:          info.Size(),
+		CreatedTime:   t,
+		UpdatedTime:   t,
+		MimeType:      mime.TypeByExtension(path.Ext(id)),
+		Checksums:     []checksum{{sum, "sha-256"}},
+		AccessMethods: methods,
 	}, nil
 }
 
@@ -191,6 +217,23 @@ func (s *server) object(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no object "+id)
 		return
 	}
+	query := ""
+	if isControlled(id) {
+		var body struct {
+			Passports []string `json:"passports"`
+		}
+		if r.Method == http.MethodPost {
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
+				writeError(w, http.StatusBadRequest, "the request's body is not JSON")
+				return
+			}
+		}
+		if status, reason := s.passports.admit(body.Passports); status != http.StatusOK {
+			writeError(w, status, reason)
+			return
+		}
+		query = s.passports.signURL(id)
+	}
 	switch access {
 	case "":
 		obj, err := s.describe(id, p, info)
@@ -200,9 +243,21 @@ func (s *server) object(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, obj)
 	case "https":
-		writeJSON(w, http.StatusOK, accessURL{URL: "http://" + s.host + "/data/" + id})
+		writeJSON(w, http.StatusOK, accessURL{URL: "http://" + s.host + "/data/" + id + query})
 	default:
 		writeError(w, http.StatusNotFound, "no access method "+access+" for "+id)
+	}
+}
+
+// options says what an object needs, if it needs anything.
+func (s *server) options(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if _, _, err := s.file(id); err != nil {
+		writeError(w, http.StatusNotFound, "no object "+id)
+	} else if isControlled(id) {
+		writeJSON(w, http.StatusOK, s.passports.authorizations(id))
+	} else {
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
@@ -238,6 +293,10 @@ func (s *server) data(w http.ResponseWriter, r *http.Request) {
 	p, _, err := s.file(r.PathValue("id"))
 	if err != nil {
 		writeError(w, http.StatusNotFound, "no object "+r.PathValue("id"))
+		return
+	}
+	if id := r.PathValue("id"); isControlled(id) && !s.passports.allowsURL(id, r) {
+		writeError(w, http.StatusForbidden, "this URL is not valid, or no longer: ask for the object's again")
 		return
 	}
 	http.ServeFile(w, r, p)

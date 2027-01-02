@@ -653,6 +653,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 /* which task made a file, and from what */
 .maker { font-family: var(--font); color: var(--muted); font-size: .8rem; line-height: 1.5; overflow-wrap: anywhere; }
 .maker[hidden] { display: none; }
+.drs-locked { display: block; font-family: var(--font); color: var(--muted); font-size: .8rem; line-height: 1.5; }
 .maker code { font-size: .95em; }
 .maker .task-link, #menu .maker .task-link { display: inline; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: .15em; }
 .made, .step { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .45rem; }

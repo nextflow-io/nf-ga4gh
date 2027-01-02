@@ -117,6 +117,11 @@ jobs:
             demo/assets/compliance
           key: demo-tools-${{ hashFiles('demo/fetch-assets.sh', 'demo/drs/**', 'demo/compliance/requirements.txt') }}
 
+      - name: Test drs-lite, the demo's DRS server
+        if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
+        working-directory: demo/drs
+        run: go vet . && go test .
+
       - name: Gather Nextflow, the plugin and Funnel
         if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
         run: ./fetch-assets.sh

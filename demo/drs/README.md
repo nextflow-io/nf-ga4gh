@@ -2,11 +2,11 @@
 
 A small [GA4GH DRS](https://ga4gh.github.io/data-repository-service-schemas/) 1.4 server, written for the in-browser demo. Every regular file under a directory is a DRS object, and its ID is its path under that directory: `files/inputs/sequences.fa` is `drs://localhost:5000/inputs/sequences.fa`.
 
-It's one Go file (`main.go`) using only the standard library, so it's also handy for trying `drs://` inputs with nf-ga4gh on your own machine.
+It's two Go files using only the standard library, so it's also handy for trying `drs://` inputs with nf-ga4gh on your own machine.
 
 > [!WARNING]
 >
-> drs-lite is for demos and local testing only. It has no authentication, serves every file under its directory to anyone who can reach it, and hasn't been checked against the DRS conformance tests. Keep it on `localhost`.
+> drs-lite is for demos and local testing only. It serves every file under its directory to anyone who can reach it, except those in `controlled/`, for which it gives a Passport to anyone who asks. It hasn't been checked against the DRS conformance tests. Keep it on `localhost`.
 
 ## Run it
 
@@ -50,10 +50,32 @@ curl -s localhost:5000/data/inputs/sequences.fa
 | `GET /ga4gh/drs/v1/objects` | Every object. Not part of DRS 1.4: the demo page's **DRS objects** tab uses it |
 | `GET /data/{id}` | The bytes (with HTTP range requests) |
 
+| `GET /passport` | A GA4GH Passport, valid for an hour. With `?visa=none`, one without the visa for `controlled/` |
+| `OPTIONS /ga4gh/drs/v1/objects/{id}` | For an object that needs a Passport, whose Passports it takes |
+| `POST /ga4gh/drs/v1/objects/{id}` and `…/access/https` | The same as with `GET`, for a body of `{"passports": ["…"]}` |
+| `GET /.well-known/jwks.json` | The public key of its Passports |
+
 The two access methods:
 
 - `https`, resolved through `/access/https`. Despite its type, the URL it returns is plain `http://`: the server has no TLS.
 - `file`, a `file://` URL for a client on the same machine. nf-ga4gh reads `https` first.
+
+## Controlled access
+
+An object under `controlled/` needs a [GA4GH Passport](https://ga4gh.github.io/data-security/ga4gh-passport), a signed token with *visas* that say what its holder may use. drs-lite issues Passports as well as checking them (`passport.go`):
+
+```bash
+id=localhost:5000/ga4gh/drs/v1/objects/controlled/variants.tsv
+curl -s $id   # 401: this object needs a GA4GH Passport
+passport=$(curl -s localhost:5000/passport)
+curl -s -H 'Content-Type: application/json' -d "{\"passports\": [\"$passport\"]}" $id
+```
+
+- The object has only the `https` access method, and the URL that it leads to works for 5 minutes.
+- A Passport that is expired, changed or from another issuer gets a 401, and one without the visa a 403.
+- It makes a new key each time it starts, so older Passports stop working then.
+
+What isn't real is who gets one: anyone who asks. A real broker has people sign in, and a data access committee decides on each visa.
 
 Errors use DRS's error object, for example `{"msg": "no object x", "status_code": 404}`.
 

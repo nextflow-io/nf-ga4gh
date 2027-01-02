@@ -63,13 +63,14 @@ export function setUpDrs({ box, hint }, run, { one: download, maker }) {
     link.title = `drs://${host}/${object.id}: fetch it over the DRS API`;
     // the machine asks over http, and the page passes it on over https
     link.onclick = () => run(`curl -s ${host}/ga4gh/drs/v1/objects/${object.id} | jq`);
-    tr.insertCell().append(link, ...(host === LOCAL ? [maker(`drs/${object.id}`)] : []));
+    const locked = host === LOCAL && object.access_methods?.some((m) => m.authorizations?.supported_types?.includes("PassportAuth"));
+    tr.insertCell().append(link, ...(locked ? [make("span", "drs-locked", "Needs a GA4GH Passport: see passport.nf")] : host === LOCAL ? [maker(`drs/${object.id}`)] : []));
     tr.insertCell().textContent = size(object.size ?? 0);
     const sum = object.checksums?.find((c) => c.type === "sha-256" || c.type === "sha256") ?? object.checksums?.find((c) => c.type === "md5") ?? object.checksums?.[0];
     const cell = tr.insertCell();
     cell.textContent = sum?.checksum.slice(0, 12) ?? "";
     cell.title = sum ? `${sum.type}: ${sum.checksum}` : "";
-    if (host === LOCAL) tr.insertCell().append(download(`drs/${object.id}`));
+    if (host === LOCAL) tr.insertCell().append(...(locked ? [] : [download(`drs/${object.id}`)]));
   };
   const say = (into, text) => {
     const cell = into.insertRow().insertCell();
