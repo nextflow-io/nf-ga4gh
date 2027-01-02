@@ -86,6 +86,10 @@ class TrsPull {
         }
         if( !checksums )
             throw new AbortOperationException("The registry has no Nextflow files for ${version.id} ${version.name}")
+        // as DDBJ's registry does, whose files have names such as modules_local_gtf2bed.nf
+        final url = checksums.keySet().find { it.contains('://') }
+        if( url )
+            throw new AbortOperationException("The registry lists the files of ${version.id} ${version.name} by URL, without their place in the workflow, so they can't be put together: $url")
 
         // next to where it goes, so that the folder only appears once all is well
         final parent = dir.toAbsolutePath().parent
@@ -95,7 +99,7 @@ class TrsPull {
             final files = unzip(open("${version.filesUrl}?format=zip", 'application/zip'), part)
             final missing = needed - files
             if( missing )
-                throw new AbortOperationException("The registry's download lacks files that it lists: ${missing.join(', ')}")
+                throw new AbortOperationException("The registry's download lacks files that it lists: ${missing.take(5).join(', ')}${missing.size() > 5 ? " and ${missing.size() - 5} more" : ''}")
             final checked = files.count { check(part, it, checksums[it]) } as int
             // TRS doesn't say which files are programs, which Nextflow needs to know of those in bin/
             for( final file : files ) {

@@ -376,6 +376,7 @@ This is a first version. What to know:
 
 - A registry only has the files that it takes for part of the workflow, and a copy without the others may not run. Dockstore's copy of nf-core/fetchngs 1.13.0, for example, lacks config files of its modules, so Nextflow stops with an error. Run such a workflow from its Git repository.
 - `nextflow run` itself doesn't take a `trs://` URI, because Nextflow looks for the pipeline before it loads the plugins in its config. See [#142](https://github.com/nextflow-io/nf-ga4gh/issues/142).
+- It works with Dockstore. [DDBJ's registry](https://ddbj.github.io/workflow-registry-browser/) lists files without their folders, so its workflows can't be downloaded this way. WorkflowHub was offline when this was written.
 - Only public workflows: the command sends no token.
 
 ## Resources

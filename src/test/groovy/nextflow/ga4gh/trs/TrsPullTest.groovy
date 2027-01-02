@@ -123,6 +123,8 @@ class TrsPullTest extends Specification {
         [listed('main.nf', 'a')]        | ['nextflow.config': 'b']                | 'lacks files that it lists: main.nf'
         [listed('main.nf', 'a')]        | ['main.nf': 'a', '../../outside': 'b']  | 'outside of its folder'
         []                              | [:]                                     | 'no Nextflow files'
+        [listed('https://a.b/x.nf', 'a')] | [:]                                   | "by URL, without their place in the workflow"
+        (1..7).collect { listed("${it}.nf".toString(), 'a') } | [:]               | 'lists: 1.nf, 2.nf, 3.nf, 4.nf, 5.nf and 2 more'
     }
 
     def 'should not touch a folder that exists'() {
