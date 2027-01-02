@@ -4,7 +4,7 @@
  
 This plugin implements the support for GA4GH APIs for Nextflow.
 
-It currently supports the [Task Execution Service (TES) API](https://github.com/ga4gh/task-execution-schemas) and the [Data Repository Service (DRS) API](https://github.com/ga4gh/data-repository-service-schemas).
+It currently supports the [Task Execution Service (TES) API](https://github.com/ga4gh/task-execution-schemas) and the [Data Repository Service (DRS) API](https://github.com/ga4gh/data-repository-service-schemas). It can also download workflows from a [Tool Registry Service (TRS)](#trs-tool-registry-service).
 
 The [Task Execution Schema](https://github.com/ga4gh/task-execution-schemas) (TES) project by the [GA4GH](https://www.ga4gh.org) standardization initiative is an effort to define a standardized schema and API for describing batch execution tasks in a portable manner.
 
@@ -358,6 +358,25 @@ drs {
 > [!NOTE]
 >
 > The DRS filesystem is read-only — write operations (`newOutputStream`, `delete`, `copy`, `move`, etc.) are not supported, so `drs://` URIs can't be used as `publishDir` targets or process outputs.
+
+## TRS (Tool Registry Service)
+
+The [Tool Registry Service](https://ga4gh.github.io/tool-registry-service-schemas/) is the API of workflow registries such as [Dockstore](https://dockstore.org) and [WorkflowHub](https://workflowhub.eu). This command downloads the files of a workflow version from one, and checks them against the registry's checksums:
+
+```bash
+nextflow plugin install nf-ga4gh
+nextflow plugin nf-ga4gh:trs-pull 'trs://dockstore.org/#workflow/github.com/nf-core/fetchngs/1.13.0' fetchngs
+```
+
+If the workflow's ID names a Git repository, as Dockstore's do, it then says how to run the workflow from there.
+
+The address is `trs://<server>/<id>/<version>`. Put it in quotes, as the ID can have a `#`. The URL of the version in the registry's API (`https://<server>/.../tools/<id>/versions/<version>`) works too, for a registry whose API isn't at `/ga4gh/trs/v2`. Without a folder name, the files go to one named after the workflow.
+
+This is a first version. What to know:
+
+- A registry only has the files that it takes for part of the workflow, and a copy without the others may not run. Dockstore's copy of nf-core/fetchngs 1.13.0, for example, lacks config files of its modules, so Nextflow stops with an error. Run such a workflow from its Git repository.
+- `nextflow run` itself doesn't take a `trs://` URI, because Nextflow looks for the pipeline before it loads the plugins in its config. See [#142](https://github.com/nextflow-io/nf-ga4gh/issues/142).
+- Only public workflows: the command sends no token.
 
 ## Resources
 
