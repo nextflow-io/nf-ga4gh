@@ -16,7 +16,12 @@
 
 package nextflow.ga4gh.drs
 
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration
+import groovy.json.JsonOutput
 import spock.lang.Specification
+
+import static com.github.tomakehurst.wiremock.client.WireMock.*
 
 /**
  * Unit tests for {@link DrsClient}.
@@ -194,5 +199,91 @@ class DrsClientTest extends Specification {
 
         then:
         result.url == 'https://storage.example.org/obj1'
+    }
+
+    // -------------------------------------------------------------------------
+    // Passports
+    // -------------------------------------------------------------------------
+
+    /** A Passport with an expiry time, in seconds from now */
+    static String passport(long seconds) {
+        final part = { Map json -> Base64.urlEncoder.withoutPadding().encodeToString(JsonOutput.toJson(json).bytes) }
+        return [part([alg: 'RS256']), part([iss: 'https://example.org', exp: System.currentTimeMillis().intdiv(1000) + seconds]), 'signature'].join('.')
+    }
+
+    def 'should send Passports in the body of both requests, and read their answers'() {
+        given:
+        def server = new WireMockServer(WireMockConfiguration.options().dynamicPort())
+        server.start()
+        server.stubFor(post('/ga4gh/drs/v1/objects/abc').willReturn(okJson('{"size": 3, "access_methods": [{"type": "https", "access_id": "x"}]}')))
+        server.stubFor(post('/ga4gh/drs/v1/objects/abc/access/x').willReturn(okJson('{"url": "https://example.org/signed"}')))
+        def client = new DrsClient('token', 'http', null, null, ['p1', 'p2'])
+        def uri = new URI("drs://localhost:${server.port()}/abc")
+
+        expect:
+        client.resolve(uri).url == 'https://example.org/signed'
+        client.stat(uri).size == 3
+        and:
+        server.findAll(getRequestedFor(anyUrl())).empty
+        server.findAll(postRequestedFor(anyUrl())).every {
+            it.bodyAsString == '{"passports":["p1","p2"]}' && it.getHeader('Authorization') == 'Bearer token'
+        }
+
+        cleanup:
+        server.stop()
+    }
+
+    def 'should read an object without Passports from a server that does not take them'() {
+        given:
+        def server = new WireMockServer(WireMockConfiguration.options().dynamicPort())
+        server.start()
+        server.stubFor(post(anyUrl()).willReturn(status(STATUS)))
+        server.stubFor(get(anyUrl()).willReturn(okJson('{"size": 3}')))
+
+        expect:
+        new DrsClient(null, 'http', null, null, ['p']).stat(new URI("drs://localhost:${server.port()}/abc")).size == 3
+
+        cleanup:
+        server.stop()
+
+        where:
+        STATUS << [405, 501]
+    }
+
+    def 'should say that a refused Passport has expired, without showing it'() {
+        given:
+        def server = new WireMockServer(WireMockConfiguration.options().dynamicPort())
+        server.start()
+        server.stubFor(post(anyUrl()).willReturn(status(STATUS)))
+        def passports = EXPIRY.collect { passport(it) }
+
+        when:
+        new DrsClient(null, 'http', null, null, passports).stat(new URI("drs://localhost:${server.port()}/abc"))
+
+        then:
+        def e = thrown(IOException)
+        e.message.contains("HTTP $STATUS")
+        e.message.contains('expired') == EXPIRED
+        !passports.any { e.message.contains(it) }
+        and: 'it does not try again without it'
+        server.findAll(getRequestedFor(anyUrl())).empty
+
+        cleanup:
+        server.stop()
+
+        where:
+        STATUS | EXPIRY      | EXPIRED
+        401    | [-60]       | true
+        403    | [-60, 3600] | true
+        403    | [3600]      | false
+        500    | [-60]       | false
+    }
+
+    def 'should not take what is not a token for an expired one'() {
+        expect:
+        !DrsClient.isExpired(VALUE)
+
+        where:
+        VALUE << ['', 'abc', 'a.b.c', 'e30.e30.x']
     }
 }

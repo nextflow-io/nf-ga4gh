@@ -73,7 +73,7 @@ class DrsFileSystemProvider extends FileSystemProvider {
 
     static final String SCHEME = 'drs'
 
-    private static final List<String> HOST_OPTIONS = ['accessToken', 'username', 'password']
+    private static final List<String> HOST_OPTIONS = ['accessToken', 'username', 'password', 'passport']
 
     private final Map<URI, FileSystem> fileSystemMap = new LinkedHashMap<>(20)
 
@@ -354,6 +354,9 @@ class DrsFileSystemProvider extends FileSystemProvider {
      * {@code drs.metadataScheme = 'http'} in {@code nextflow.config} to target
      * a plain-HTTP DRS server (e.g. a local instance during development).
      *
+     * A host in {@code drs.hosts} can have GA4GH Passports too, which are sent as
+     * well as a token or password. There is no global option for them.
+     *
      * Falls back gracefully when no Nextflow session is active (e.g. in tests).
      */
     protected DrsClient newDrsClient(URI drsUri) {
@@ -371,7 +374,13 @@ class DrsFileSystemProvider extends FileSystemProvider {
         else if (hasGlobalCredentials) {
             warnIfSharedCredentials(hostAndPort(drsUri))
         }
-        return new DrsClient(credentials?.get('accessToken') as String, metadataScheme, credentials?.get('username') as String, credentials?.get('password') as String)
+        return new DrsClient(credentials?.get('accessToken') as String, metadataScheme, credentials?.get('username') as String, credentials?.get('password') as String,
+            hosts ? passports(credentials?.get('passport')) : null)
+    }
+
+    /** One Passport or a list of them. Only {@code drs.hosts} has them, so that no other host is sent one. */
+    private static List<String> passports(Object value) {
+        return (value instanceof Collection ? (Collection) value : [value]).findAll().collect { it.toString().trim() }
     }
 
     private static Map drsConfig() {
@@ -399,7 +408,7 @@ class DrsFileSystemProvider extends FileSystemProvider {
             final name = entry.key as String
             final server = parseHost(name)
             if (entry.value !instanceof Map)
-                throw new IllegalArgumentException("Invalid `drs.hosts` config option for '${name}' -- expected a block with `accessToken`, or `username` and `password`")
+                throw new IllegalArgumentException("Invalid `drs.hosts` config option for '${name}' -- expected a block with `accessToken`, `passport`, or `username` and `password`")
             final value = (Map) entry.value
             for (Object option : value.keySet()) {
                 if (option.toString() !in HOST_OPTIONS)
