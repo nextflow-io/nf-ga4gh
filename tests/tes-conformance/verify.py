@@ -11,6 +11,9 @@ For every task in the Nextflow trace file this checks:
                          *last* executor log of the *last* task log (the
                          authoritative one per the TES spec) agrees with the
                          exit code Nextflow reported
+  * outputs           -- as TES 1.1 has them: with wildcards in an output's
+                         `path`, its `url` is a directory and `path_prefix`
+                         is set; without, its `url` is that of the file
   * tags              -- global `tes.tags` merged with process `resourceLabels`
 
 Usage: verify.py <trace.tsv> <tes-endpoint>
@@ -53,6 +56,20 @@ def last_exit_code(task):
     logs = task.get("logs") or []
     exec_logs = (logs[-1].get("logs") or []) if logs else []
     return exec_logs[-1].get("exit_code") if exec_logs else None
+
+
+def output_problem(output):
+    """What an output has wrong, by the TES 1.1 spec of `path` and `url`, or None."""
+    path, url, prefix = output["path"], output["url"], output.get("path_prefix")
+    name = path.rsplit("/", 1)[-1]
+    if any(c in path for c in "*?["):
+        if not prefix or not path.startswith(prefix):
+            return f"{path} has the path_prefix {prefix!r}"
+        if url.rstrip("/").endswith("/" + name):
+            return f"{path} has a file as its url: {url}"
+    elif not url.endswith("/" + name):
+        return f"{path} doesn't have the file as its url: {url}"
+    return None
 
 
 def main():
@@ -114,6 +131,8 @@ def main():
                   f"{label}: last executor log exit_code {server_exit} == Nextflow exit {exit_code}")
             if len(task.get("logs") or []) > 1:
                 print(f"  [INFO] {label}: server reports {len(task['logs'])} task logs (server-side retries)")
+            problems = [p for p in map(output_problem, task.get("outputs") or []) if p]
+            check(not problems, f"{label}: outputs are as TES has them" + "".join(f"; {p}" for p in problems))
             for key, value in expected_tags.get(tag, {}).items():
                 got = (task.get("tags") or {}).get(key)
                 check(got == value, f"{label}: TES tag {key}={got!r} == {value!r}")
