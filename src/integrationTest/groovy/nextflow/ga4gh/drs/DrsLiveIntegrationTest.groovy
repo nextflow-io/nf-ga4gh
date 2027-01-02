@@ -103,6 +103,18 @@ class DrsLiveIntegrationTest extends Specification {
         content == file.text
     }
 
+    // Syfon takes the POST that Passports need, but doesn't check them
+    def 'should read an object with a POST of a Passport'() {
+        given:
+        final file = File.createTempFile('nf-ga4gh-drs-itest-passport', '.txt')
+        file.text = 'read with a Passport\n'
+        final did = uploadFile(file)
+        final client = new DrsClient(null, drsScheme, username, password, ['not.a.passport'])
+
+        expect:
+        new URL(client.resolve(new URI("drs://${drsHost}/${did}")).url).text == file.text
+    }
+
     def 'should report correct size via readAttributes without downloading'() {
         given:
         final file = File.createTempFile('nf-ga4gh-drs-itest-stat', '.txt')

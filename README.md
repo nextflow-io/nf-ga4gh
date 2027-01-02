@@ -333,6 +333,11 @@ drs {
             username = '<username>'
             password = '<password>'
         }
+
+        // GA4GH Passport, or a list of them, for controlled-access data.
+        'drs.example.net' {
+            passport = secrets.GA4GH_PASSPORT
+        }
     }
 
     // Scheme used to contact the DRS metadata API. Defaults to 'https';
@@ -354,6 +359,15 @@ drs {
 > [!WARNING]
 >
 > Credentials set directly in the `drs` scope are sent to every host that a `drs://` URI names, including URIs in a samplesheet you got from someone else. Nextflow warns when they go to more than one host. Set `drs.hosts` instead if you don't control every `drs://` URI in your inputs: once it is set, a host it doesn't list gets no credentials, not even those set directly in the `drs` scope.
+
+### Passports
+
+A [GA4GH Passport](https://ga4gh.github.io/data-security/ga4gh-passport) is a signed token that says which controlled-access data its holder may use. Set `passport` for a host in `drs.hosts` to read such data. This is new, and hasn't been tested against a server that checks Passports: please report how it goes in [#141](https://github.com/nextflow-io/nf-ga4gh/issues/141).
+
+- Keep it out of your config with a [secret](https://docs.seqera.io/nextflow/secrets): `nextflow secrets set GA4GH_PASSPORT <passport>`.
+- The plugin sends it in the body of `POST /objects/{id}` and `POST /objects/{id}/access/{access_id}`, as DRS has it, with the host's token or password if it has those too. If the server doesn't take the `POST` (status 405 or 501), it reads the object without the Passport.
+- It is only sent to that host. There is no `drs.passport` for all hosts.
+- The plugin doesn't renew a Passport. If a server refuses one that has expired, the error says so.
 
 > [!NOTE]
 >

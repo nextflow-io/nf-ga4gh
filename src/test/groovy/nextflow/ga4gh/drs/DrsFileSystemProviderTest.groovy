@@ -392,6 +392,22 @@ class DrsFileSystemProviderTest extends Specification {
         authorizationSentTo(wireMock, provider, "localhost:${port}") == [null]
     }
 
+    def 'should send a Passport only to the host in drs.hosts that has it'() {
+        given:
+        def provider = providerWithConfig(passport: 'for-all', hosts: ['localhost': [passport: PASSPORT], '127.0.0.1': [accessToken: 'x']])
+
+        expect:
+        provider.newDrsClient(new URI('drs://localhost/obj')).@passports == EXPECTED
+        !provider.newDrsClient(new URI('drs://127.0.0.1/obj')).@passports
+        !provider.newDrsClient(new URI('drs://other.example.org/obj')).@passports
+        !providerWithConfig(passport: 'for-all').newDrsClient(new URI('drs://localhost/obj')).@passports
+
+        where:
+        PASSPORT     | EXPECTED
+        'one\n'      | ['one']
+        ['one', 'b'] | ['one', 'b']
+    }
+
     def 'should prefer the bearer token of a host over its basic auth'() {
         given:
         def provider = providerWithConfig(hosts: ['localhost': [accessToken: 'token-one', username: 'me', password: 'pass']])
