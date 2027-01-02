@@ -10,3 +10,9 @@ out
 
 # TES conformance test output
 /results
+
+# Python
+__pycache__
+
+# Logs of a run of tests/drs-public
+/tests/drs-public/*.log

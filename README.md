@@ -294,6 +294,8 @@ Every pull request runs the plugin against real GA4GH servers, not just mocks:
 
 See [`tests/tes-conformance`](tests/tes-conformance) to run the TES suite against your own server.
 
+To check a TES or DRS server without Nextflow or the plugin, use [`conformance/`](conformance): one Python file, with nothing to install.
+
 ## TES Server
 
 You can deploy a local [Funnel](https://ohsu-comp-bio.github.io/funnel) server using the following commands:

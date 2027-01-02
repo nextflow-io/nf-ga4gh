@@ -23,6 +23,12 @@ on:
   pull_request:
     types: [opened, reopened, synchronize]
   workflow_dispatch:
+  # compatibility.yml also runs conformance/ against each of these servers
+  workflow_call:
+    inputs:
+      compatibility:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -69,6 +75,14 @@ jobs:
 
       - name: Run TES conformance tests
         run: tests/tes-conformance/run.sh http://localhost:8000
+
+      # What it finds is about the server, not the plugin, so it fails nothing here
+      - name: Check the server itself
+        if: inputs.compatibility && !cancelled()
+        run: |
+          mkdir -p results
+          python3 conformance/ga4gh_conformance.py tes http://localhost:8000 --name 'Funnel v0.12.3' \
+            --storage "file://$PWD/results/storage" --json results/compatibility-tes-funnel.json || [ $? = 1 ]
 
       - name: Upload results
         if: always()
@@ -149,6 +163,14 @@ jobs:
 
       - name: Run TES conformance tests
         run: tests/tes-conformance/run.sh http://localhost:8080/ga4gh/tes -c tests/tes-conformance/s3.config
+
+      # What it finds is about the server, not the plugin, so it fails nothing here
+      - name: Check the server itself
+        if: inputs.compatibility && !cancelled()
+        run: |
+          mkdir -p results
+          python3 conformance/ga4gh_conformance.py tes http://localhost:8080/ga4gh/tes --name 'TESK v0.5.0' \
+            --storage "s3://$S3_BUCKET" --json results/compatibility-tes-tesk.json || [ $? = 1 ]
 
       - name: Cluster state on failure
         if: failure()
@@ -257,6 +279,14 @@ jobs:
       - name: Run TES conformance tests
         run: tests/tes-conformance/run.sh http://localhost:8000/ga4gh/tes -c tests/tes-conformance/s3.config
 
+      # What it finds is about the server, not the plugin, so it fails nothing here
+      - name: Check the server itself
+        if: inputs.compatibility && !cancelled()
+        run: |
+          mkdir -p results
+          python3 conformance/ga4gh_conformance.py tes http://localhost:8000/ga4gh/tes --name 'Poiesis main@c506d9d' \
+            --storage "s3://$S3_BUCKET" --json results/compatibility-tes-poiesis.json || [ $? = 1 ]
+
       - name: Cluster state on failure
         if: failure()
         run: |
@@ -348,6 +378,16 @@ jobs:
           S3_ENDPOINT: http://localhost:8080/s3
           AWS_ACCESS_KEY_ID: test-token
           AWS_SECRET_ACCESS_KEY: N/A
+
+      # What it finds is about the server, not the plugin, so it fails nothing here
+      - name: Check the server itself
+        if: inputs.compatibility && !cancelled()
+        run: |
+          mkdir -p results
+          python3 conformance/ga4gh_conformance.py tes http://localhost:8080/ga4gh/tes --name 'Gen3 Workflow 2026.11, with Funnel' \
+            --storage "s3://$S3_BUCKET" --json results/compatibility-tes-gen3-workflow.json || [ $? = 1 ]
+        env:
+          GA4GH_TOKEN: test-token
 
       - name: Server logs
         if: always()
