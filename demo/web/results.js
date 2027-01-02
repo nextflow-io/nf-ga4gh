@@ -5,7 +5,9 @@
 //
 // Each says which task made it. Nothing records where a workflow published a file from, so
 // it is looked for: a task's output of the same name, with the same bytes, that was there
-// before the file was. One with no such task says nothing.
+// before the file was. One with no such task says nothing. Each of that task's inputs is
+// followed in the same way, by its path, to the task that wrote it: a tree, which ends at
+// files that no task made. Nextflow's log has where those were copied from.
 import { HOME } from "./examples.js";
 import { saySize } from "./picked.js";
 import { save } from "./live.js";
@@ -23,7 +25,12 @@ sys.stdout.buffer.write(out.getvalue())`;
 
 const SAME = 'while [ $# -gt 0 ]; do cmp -s "$2" "$3" && echo "$1"; shift 3; done; true'; // which pairs are
 const TRIES = 3; // tasks to compare a file with: a workflow run again makes the same ones again
-const INPUTS = 3; // that it names
+const INPUTS = 3; // of a task, that it names
+const DEEP = 8; // tasks in a row, that the tree has
+const LOOK = 2000; // bytes of a file that a look at it shows
+const PEEK = `case "$1" in *.gz) gzip -dc < "$1" ;; *) cat < "$1" ;; esac 2> /dev/null | head -c ${LOOK}; [ -r "$1" ]`;
+const SOURCES = "cat ~/.nextflow.log* ~/*/.nextflow.log* 2> /dev/null | grep 'oreign file' | cut -c1-700; true";
+const SOURCE = /(?:Copying foreign file|found for foreign file) (\S+) (?:to work dir:|at) (\/.*)/;
 const base = (path) => path.split("/").pop();
 const local = (url = "") => url.replace(/^file:\/\//, "");
 
@@ -35,6 +42,8 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.sv
 export function setUpResults(say, open) {
   const watchers = new Set();
   const makers = new Map(); // by path: { id, size, task }, the task that made it, or null
+  const unfolded = new Set(); // paths whose tree is open
+  let writers = new Map(), sources = new Map(); // by path in the machine: the task that wrote a file, and where it was copied from
   let exec = null, tasks = null, atStart = null, files = [], ready = null; // ready: a file that waits for another tap
 
   const bytes = async (command, args) => {
@@ -63,7 +72,7 @@ export function setUpResults(say, open) {
   const one = (path) => {
     const name = path.split("/").pop(), button = Object.assign(make("button", "icon-button get"), { type: "button", title: `Download ${name}`, innerHTML: icon("download") });
     button.setAttribute("aria-label", button.title);
-    button.onclick = () => give(button, null, name, () => bytes("cat", ["--", path]));
+    button.onclick = () => give(button, path, name, () => bytes("cat", ["--", path]));
     return button;
   };
 
@@ -76,6 +85,8 @@ export function setUpResults(say, open) {
       const log = task.logs?.at(-1), ended = Date.parse(log?.end_time ?? "");
       return (log?.outputs ?? []).map((f) => ({ task, ended, at: local(f.url), name: base(local(f.url)), size: Number(f.size_bytes) }));
     }).sort((a, b) => b.ended - a.ended);
+    writers = new Map(outputs.map((o) => [o.at, o.task]));
+    sources = new Map((await exec("sh", ["-c", SOURCES])).stdout.split("\n").map((line) => SOURCE.exec(line)).filter(Boolean).map(([, from, to]) => [to, from]));
     const pairs = fresh.flatMap((file, i) => {
       const until = (Number(file.id.split(" ")[1]) + 1) * 1000; // its time is in whole seconds
       return outputs.filter((o) => o.name === base(file.path) && o.size === file.size && o.ended < until).slice(0, TRIES).map((o) => ({ ...o, i, file }));
@@ -84,23 +95,101 @@ export function setUpResults(say, open) {
     for (const { id, size, path } of fresh) makers.set(path, { id, size, task: null });
     for (const n of stdout.split("\n").filter(Boolean).reverse()) makers.get(pairs[n].file.path).task = pairs[n].task; // the latest is set last
   };
-  // "Made by REPORT from kept.fq.gz", where REPORT opens the task
+  const inputsOf = (task) => (task.inputs ?? []).filter((f) => f.path && !base(f.path).startsWith("."));
+  const taskLink = (task, from) => {
+    const link = Object.assign(make("button", "task-link", task.name || "a task"), { type: "button", title: `Open ${task.name || "the task"} in ${tes.name}: ${task.id}` });
+    link.onclick = () => open(task.id, from);
+    return link;
+  };
+  const taskId = (task) => Object.assign(make("code", "task-id", task.id.slice(0, 8)), { title: task.id });
+  // A file of the tree: its name shows how it starts, as what is in it says more than a
+  // copy of it, which is there too
+  const fileRow = (at, name) => {
+    const row = make("div", "step");
+    row.innerHTML = icon("file");
+    if (!at.startsWith("/")) { // it isn't in the machine
+      row.append(make("code", "", name));
+      return [row];
+    }
+    const look = Object.assign(make("button", "peek", name), { type: "button", title: `See how ${name} starts` }), box = make("div", "peeked"), text = make("pre");
+    look.setAttribute("aria-expanded", "false");
+    box.hidden = true;
+    look.onclick = async () => {
+      box.hidden = !box.hidden;
+      look.setAttribute("aria-expanded", String(!box.hidden));
+      if (box.hidden) return;
+      box.replaceChildren(text);
+      text.textContent = "…";
+      try {
+        const start = await bytes("sh", ["-c", PEEK, "sh", at]), words = new TextDecoder().decode(start);
+        text.textContent = !start.length ? "It is empty." : start.includes(0) ? "It isn't text." : `${words.trimEnd()}${start.length === LOOK ? "\n…" : ""}`;
+        box.append(one(at));
+      } catch (err) {
+        console.debug("a look at a file:", err);
+        text.textContent = "It could not be read. It may have been deleted.";
+      }
+    };
+    row.append(look);
+    return [row, box];
+  };
+  // What went into a task, as a list: each file, the task that made it, what went into
+  // that, and so on. A task that is in the tree already isn't followed again.
+  const tree = (task, from, seen = new Set()) => {
+    const files = inputsOf(task), inside = make("ul");
+    if (!files.length || seen.has(task.id) || seen.size >= DEEP) return null;
+    seen.add(task.id);
+    for (const f of files.slice(0, INPUTS)) {
+      const at = local(f.url), li = make("li"), source = sources.get(at), writer = writers.get(at);
+      li.append(...fileRow(at, base(f.path)));
+      if (source) li.append(make("small", "source", source));
+      if (writer) {
+        const list = make("ul"), item = make("li"), line = make("div", "step"), before = tree(writer, from, seen);
+        line.append(taskLink(writer, from), taskId(writer));
+        item.append(line, ...(before ? [before] : []));
+        list.append(item);
+        li.append(list);
+      }
+      inside.append(li);
+    }
+    if (files.length > INPUTS) inside.append(make("li", "", `and ${files.length - INPUTS} more`));
+    return inside;
+  };
+  // "Made by REPORT", where REPORT opens the task. In a list of results the words before it
+  // unfold the tree; on the DRS tab, where there is less room, its inputs are named after it.
   const fillMaker = (line) => {
-    const task = makers.get(line.dataset.path)?.task;
+    const { path, from, tree: tall } = line.dataset, task = makers.get(path)?.task;
     line.hidden = !task;
     if (!task) return line.replaceChildren();
-    const link = Object.assign(make("button", "", task.name || "a task"), { type: "button", title: `Open ${task.name || "the task"} in ${tes.name}: ${task.id}` });
-    link.onclick = () => open(task.id, line.dataset.from);
-    line.replaceChildren("Made by ", link);
-    const names = (task.inputs ?? []).map((f) => base(f.path ?? "")).filter((name) => name && !name.startsWith("."));
+    if (tall) {
+      const fold = Object.assign(make("button", "fold"), { type: "button", title: "Show how it was made, step by step", innerHTML: icon("chevron-right") });
+      const head = make("div", "made"), steps = tree(task, from);
+      if (!steps) { // nothing went into it
+        head.append("Made by", taskLink(task, from), taskId(task));
+        return line.replaceChildren(head);
+      }
+      fold.append("Made by");
+      head.append(fold, taskLink(task, from), taskId(task));
+      const draw = () => {
+        steps.hidden = !unfolded.has(path);
+        fold.setAttribute("aria-expanded", String(!steps.hidden));
+      };
+      fold.onclick = () => {
+        if (!unfolded.delete(path)) unfolded.add(path);
+        draw();
+      };
+      draw();
+      return line.replaceChildren(head, steps);
+    }
+    line.replaceChildren("Made by ", taskLink(task, from));
+    const names = inputsOf(task).map((f) => base(f.path));
     names.slice(0, INPUTS).forEach((name, i) => line.append(i ? ", " : " from ", make("code", "", name)));
     if (names.length > INPUTS) line.append(` and ${names.length - INPUTS} more`);
   };
   // The line for the file at `path`, which fills itself in once it is known. `from` is
   // where it is, if that isn't a view of the page.
-  const maker = (path, from = "") => {
-    const line = make("small", "maker");
-    Object.assign(line.dataset, { path, from });
+  const maker = (path, from = "", tall = false) => {
+    const line = make("div", "maker");
+    Object.assign(line.dataset, { path, from, tree: tall ? "yes" : "" });
     fillMaker(line);
     return line;
   };
@@ -130,26 +219,27 @@ export function setUpResults(say, open) {
     // A list of them, for the panel (menu.js) and the Files tab (main.js). With
     // `from`, which says where it is, there is nothing to see while there are none.
     list(from = "") {
-      const box = make("div", "results"), head = make("div", "results-head"), rows = make("ul"), more = make("p", "hint");
+      const box = make("div", "results"), head = make("div", "results-head"), rows = make("ul"), more = make("p", "hint"), warning = make("div", "notice warning");
       const all = Object.assign(make("button"), { type: "button", title: "Download every result, in one zip file", innerHTML: icon("download") });
       all.append("Download all");
       all.onclick = () => give(all, "all", "nf-ga4gh-results.zip", () => bytes("python3", ["-c", ZIP, ...files.map(({ path }) => `./${path}`)]));
-      head.append(make("b", "", "Results"), all);
-      box.append(head, rows, more);
+      head.append(make("h3", "", "Results"), all);
+      warning.setAttribute("role", "note");
+      warning.innerHTML = `<p class="notice-title">${icon("alert-triangle")} Warning</p><p>Reloading the page deletes these files. Download any that you want to keep.</p>`;
+      box.append(head, rows, more, warning);
       const draw = () => {
         box.hidden = Boolean(from) && !files.length;
         all.hidden = files.length < 2;
         rows.replaceChildren(...files.slice(0, ROWS).map(({ path, size }) => {
-          const row = make("li"), what = make("div");
-          what.append(make("code", "", `~/${path}`), maker(path, from));
-          row.append(what, make("small", "", saySize(size)), one(path));
+          const row = make("li"), line = make("div", "result-line");
+          line.append(make("code", "", `~/${path}`), make("small", "", saySize(size)), one(path));
+          row.append(line, maker(path, from, true));
           return row;
         }));
         const rest = files.length - ROWS;
-        more.replaceChildren(...[
-          !files.length ? "The files that your runs make appear here, to download." : rest > 0 && `And ${rest} more, in Download all.`,
-          "Reloading the page deletes them.",
-        ].filter(Boolean).map((words) => make("span", "", words)));
+        more.textContent = !files.length ? "Files that your runs make appear here, to download." : rest > 0 ? `And ${rest} more, in Download all.` : "";
+        more.hidden = !more.textContent;
+        warning.hidden = !files.length;
       };
       watchers.add(draw);
       draw();
