@@ -52,7 +52,7 @@ jobs:
 
       # The machine takes 5 to 8 minutes to build, so it is kept, and built
       # again only when something it is made of has changed: the plugin, or
-      # anything in demo/ but the page, the examples and the docs. (A file that is
+      # anything in demo/ but the page, its tests, the examples and the docs. (A file that is
       # missing from the exceptions costs a build; one too many leaves the site
       # with an old machine.)
       - name: Look for the machine from an earlier build
@@ -68,7 +68,7 @@ jobs:
             demo/out/root.erofs
           key: >-
             demo-machine-${{ hashFiles('src/main/**', 'gradle/**', '*.gradle', 'VERSION', '.github/workflows/demo.yml',
-            'demo/**', '!demo/**/*.md', '!demo/web/**', '!demo/architecture.*', '!demo/site.mjs', '!demo/serve.mjs', '!demo/preview.mjs', '!demo/plugins.mjs', '!demo/run.mjs', '!demo/examples/**', '!demo/reuse.sh') }}
+            'demo/**', '!demo/**/*.md', '!demo/web/**', '!demo/architecture.*', '!demo/site.mjs', '!demo/serve.mjs', '!demo/preview.mjs', '!demo/plugins.mjs', '!demo/run.mjs', '!demo/clicks.mjs', '!demo/guide.mjs', '!demo/pictures.mjs', '!demo/examples/**', '!demo/reuse.sh') }}
 
       # main can't read a pull request's cache. What the pull request built is also
       # an artifact, by the same name, so a merge that changes nothing takes that.
