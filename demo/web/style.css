@@ -581,7 +581,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .notice p + p { margin-top: .35rem; }
 .notice ul { margin: .25rem 0 0; padding-left: 1.1rem; }
 .notice li, #examples-list .notice li { display: list-item; margin: 0; padding: .1rem 0; border: 0; list-style: disc; }
-/* the Examples tab */
+/* the Files tab */
 #examples-view { --top-pad: .6rem; padding: var(--top-pad) .9rem .9rem; overflow: auto; }
 #examples-list { list-style: none; margin: 0; padding: 0; }
 #examples-list li { margin: 0; padding: .75rem 0; border-radius: 10px; } /* the head strip tells one card from the next */
@@ -614,7 +614,7 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .file-group > summary b { font-size: .95rem; }
 .file-group > summary .count { margin-left: auto; }
 .file-list { list-style: none; margin: 0; padding: 0; }
-/* their own files (picked.js), in the Examples menu and the Examples tab */
+/* their own files (picked.js), in the Examples menu and the Files tab */
 .upload { display: grid; gap: .55rem; margin: .3rem 0 .6rem; padding: .7rem; border: 1px dashed var(--line); border-radius: var(--radius); }
 .upload-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
 .upload-buttons button[hidden] { display: none; }

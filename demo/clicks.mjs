@@ -232,8 +232,8 @@ const walk = async (size, options, tabs, computer = true) => {
   await add('#menu .upload button:has-text("Upload files")', [reads("picked first\n")], "Upload files, in the panel");
   await says("image.txt", "the file is in the machine");
   await page.waitForTimeout(1000); // for the prompt
-  await press(tabs.find(([what]) => what === "examples")[1], "the Examples tab, for files");
-  await add('#examples-view .upload button:has-text("Upload files")', [reads("and this second\n")], "Upload more files, in the Examples tab");
+  await press(tabs.find(([what]) => what === "examples")[1], "the Files tab, for files");
+  await add('#examples-view .upload button:has-text("Upload files")', [reads("and this second\n")], "Upload more files, in the Files tab");
   await says("image-2.txt", "a second file of the same name is beside the first");
   await page.waitForTimeout(1000);
   await type("clear; cat ~/files/*.txt; touch ~/files/new");
@@ -290,7 +290,7 @@ const walk = async (size, options, tabs, computer = true) => {
   await page.waitForFunction(() => !document.documentElement.hasAttribute("data-busy"), null, { timeout: 15000 }).catch(() => {});
   if (size !== "desk") await press("#views button >> nth=0", "the terminal, to make some results");
   await type("mkdir -p ~/made; echo one > ~/made/one.txt; echo two > ~/made/two.txt");
-  await press(tabs.find(([what]) => what === "examples")[1], "the Examples tab, for results");
+  await press(tabs.find(([what]) => what === "examples")[1], "the Files tab, for results");
   const made = page.locator("#examples-view .results");
   await made.locator("li").nth(1).waitFor({ timeout: 15000 }).catch(() => {});
   const names = (await made.locator("li code").allInnerTexts()).join(", ");
@@ -318,7 +318,7 @@ const walk = async (size, options, tabs, computer = true) => {
   // Each result says which task made it, and there is a way back from that task
   if (size !== "desk") await press("#views button >> nth=0", "the terminal, for a result of a task");
   await type("nextflow run pipeline.nf");
-  await press(tabs.find(([what]) => what === "examples")[1], "the Examples tab, for who made it");
+  await press(tabs.find(([what]) => what === "examples")[1], "the Files tab, for who made it");
   const maker = made.locator(".maker:visible");
   await maker.first().waitFor({ timeout: 40000 }).catch(() => {});
   const told = (await maker.allInnerTexts()).join("; ");

@@ -444,9 +444,9 @@ function setUpPanel() {
 
 // The terminal's text size: 15 px to start with (14 on phones), 8 to 28 with the buttons
 // (or ?font=N in a link, see share.js); the page remembers it.
-// The panel's views: the TES tasks, the DRS objects drs-lite serves, the
-// diagram of the last run, and the examples.
-const TABS = ["tes", "drs", "live", "examples"];
+// The panel's views: the TES tasks, the DRS objects drs-lite serves, the files
+// with the examples, and the diagram of the last run.
+const TABS = ["tes", "drs", "examples", "live"];
 function setUpPanelTabs() {
   const tabs = TABS.map((view) => $(`tab-${view}`));
   const select = (tab, focus = false, keep = true) => {
@@ -673,7 +673,7 @@ function run(command) {
   // some browsers in apps have no service worker, which these need (sw.js)
   const needs = command.match(/\b(tcga|genome)\.nf\b/)?.[0];
   const { gone } = resolve(command);
-  if (gone) return toast(`${gone} has been removed from the machine. The Examples tab can put it back.`);
+  if (gone) return toast(`${gone} has been removed from the machine. The Files tab can put it back.`);
   if (needs && !proxied) return toast(`${needs} is not supported by this browser. ${WHY[needs]} It runs in Chrome and Edge.`, 6);
   // on phones, a workflow that is run from the Diagram tab is followed there
   if (command === COMPLIANCE) { // and so are the compliance tests, in their own view
@@ -743,7 +743,7 @@ function setUpAbout() {
   return () => (shown ? drawDiagram() : open());
 }
 
-// The Examples tab. Like the guide's, its commands wait for the machine if they must.
+// The Files tab. Like the guide's, its commands wait for the machine if they must.
 // The code can be edited: a change is saved in the machine as it is made, and before a
 // command runs. What is changed in the terminal shows here.
 function setUpExamples() {
@@ -904,7 +904,7 @@ function setUpExamples() {
   };
 }
 
-// Takes the Examples tab to a card or to a group's heading. What it lands on says so
+// Takes the Files tab to a card or to a group's heading. What it lands on says so
 // for a moment: the list is long, and a jump alone leaves you hunting.
 function land(el) {
   if (!el) return;
@@ -1098,7 +1098,7 @@ function startDashboard(has = Boolean(tes.dashboard)) {
 
 // The way back from a task to where its link was: the view, as far down as it was, and the
 // menu or the queue's panel, where they close with it. It is there until another view is.
-const VIEWS = { terminal: "the terminal", drs: "DRS objects", live: "the diagram", examples: "Examples", compliance: "Compliance" };
+const VIEWS = { terminal: "the terminal", drs: "DRS objects", live: "the diagram", examples: "Files", compliance: "Compliance" };
 let goBack = null;
 function placeNow(from) {
   const hidden = root.dataset.panel === "hidden" && !phone.matches, tab = $("tasks").dataset.view;

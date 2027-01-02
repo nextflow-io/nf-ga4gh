@@ -193,7 +193,7 @@ someone presses Start.
 
 ## Your own files
 
-The Examples menu and the Examples tab have a box to upload files with, in every browser,
+The Examples menu and the Files tab have a box to upload files with, in every browser,
 on phones too: `nextflow run main.nf --input ~/files/reads.fq`. On a computer a second
 button takes a whole folder. Each has its own button because a browser's picker takes
 either files or a folder, not both.

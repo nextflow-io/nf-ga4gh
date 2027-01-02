@@ -153,7 +153,7 @@ const NOTES = [
   "Nothing here can change or delete the originals.",
 ];
 
-// The box to upload files with, for the panel (menu.js) and the Examples tab (main.js).
+// The box to upload files with, for the panel (menu.js) and the Files tab (main.js).
 // Files and folders have a button each, as a browser's picker takes one or the other.
 // `before` is called as one is pressed.
 export function uploadBox(picked, before = () => {}) {

@@ -216,9 +216,9 @@
           <button id="tab-tes" class="pane-tab" type="button" role="tab" aria-selected="true" aria-controls="tes-view">TES tasks</button>
           <button id="tab-drs" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="drs-view">
             DRS objects <span id="drs-count" class="count" hidden></span></button>
+          <button id="tab-examples" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="examples-view">Files</button>
           <button id="tab-live" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="live-view">
             Diagram <span id="live-count" class="count" hidden></span></button>
-          <button id="tab-examples" class="pane-tab" type="button" role="tab" aria-selected="false" aria-controls="examples-view">Examples</button>
         </div>
         <div class="pane-actions">
           <a id="dashboard-tab" class="icon-button" href="tasks" target="_blank" rel="noopener" hidden
@@ -264,7 +264,7 @@
         <div id="drs-sources"></div>
       </div>
       <div id="live-view" class="view" role="tabpanel" aria-labelledby="tab-live" hidden></div>
-      <!-- the examples in the machine's home folder, from examples.js -->
+      <!-- the Files tab: their own files, their results and the examples. Links call it "examples" -->
       <div id="examples-view" class="view" role="tabpanel" aria-labelledby="tab-examples" hidden>
         <ul id="examples-list"></ul>
       </div>
@@ -280,11 +280,11 @@
       <button type="button" data-view="drs">
         <svg class="icon" aria-hidden="true"><use href="icons.svg#database"/></svg><span>DRS objects</span>
         <span id="drs-badge" class="count" hidden></span></button>
+      <button type="button" data-view="examples">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#folder"/></svg><span>Files</span></button>
       <button type="button" data-view="live">
         <svg class="icon" aria-hidden="true"><use href="icons.svg#sitemap"/></svg><span>Diagram</span>
         <span id="live-badge" class="count" hidden></span></button>
-      <button type="button" data-view="examples">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#apps"/></svg><span>Examples</span></button>
     </nav>
   </main>
 

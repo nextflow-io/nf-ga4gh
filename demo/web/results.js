@@ -127,7 +127,7 @@ export function setUpResults(say, open) {
       for (const line of document.querySelectorAll(".maker")) fillMaker(line);
       for (const draw of watchers) draw();
     },
-    // A list of them, for the panel (menu.js) and the Examples tab (main.js). With
+    // A list of them, for the panel (menu.js) and the Files tab (main.js). With
     // `from`, which says where it is, there is nothing to see while there are none.
     list(from = "") {
       const box = make("div", "results"), head = make("div", "results-head"), rows = make("ul"), more = make("p", "hint");

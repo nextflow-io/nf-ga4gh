@@ -1,4 +1,4 @@
-// The examples, for the page's Examples tab (setUpExamples in main.js) and for
+// The examples, for the page's Files tab (setUpExamples in main.js) and for
 // `node run.mjs --examples`, which runs every command here and looks for what it `prints`.
 // `online`: it reads from a public site, so run.mjs leaves it out.
 const NEXTFLOW = "Example files", REAL = "Real data, from public sites", CLIENTS = "The same server, other TES clients", MORE = "More with Nextflow", SERVER = "Test the server";
