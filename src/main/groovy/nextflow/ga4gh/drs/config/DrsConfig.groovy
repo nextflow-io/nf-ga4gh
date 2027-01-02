@@ -54,7 +54,7 @@ class DrsConfig implements ConfigScope {
     // dots, so it can't match host names to a `@PlaceholderName` scope
     @ConfigOption
     @Description('''
-    Credentials for each DRS host, sent only to that host: a block named after the host, with an optional port, that sets `accessToken`, or `username` and `password`. When set, other hosts get no credentials.
+    Credentials for each DRS host, sent only to that host: a block named after the host, with an optional port, that sets `accessToken`, `passport`, or `username` and `password`. When set, other hosts get no credentials.
     ''')
     Map<String, Map> hosts
 
