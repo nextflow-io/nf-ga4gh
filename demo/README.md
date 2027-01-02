@@ -208,7 +208,12 @@ browser may refuse to read it until it is uploaded again.
 **Results** are listed under them, each with a button to download it, or all in one zip
 (`web/results.js`). They are the files in the home folder that weren't there when the
 machine started, without the work folders and hidden files. The DRS objects tab has the same
-button beside each of `drs-lite`'s objects. A reload deletes them, as it does everything
+button beside each of `drs-lite`'s objects.
+
+Both say which task made a file and from what, such as "Made by REPORT from kept.fq.gz",
+with a link to the task in Funnel and a Back button there. The task is the latest one with
+an output of the same name and the same bytes, so a file that was renamed or changed since
+has no such line. A reload deletes them, as it does everything
 else in the machine.
 
 ## DRS

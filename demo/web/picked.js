@@ -147,7 +147,11 @@ export function saySize(bytes) {
 }
 
 // What the upload is, as the visitor needs to know it before they pick anything
-const NOTE = "Your files stay on your device: they go to the demo in this tab, not to a server. It gets a read-only copy, so nothing here can change or delete the originals.";
+const NOTES = [
+  "Your files stay on your device. They aren't sent to a server.",
+  "The demo in this tab gets a read-only copy.",
+  "Nothing here can change or delete the originals.",
+];
 
 // The box to upload files with, for the panel (menu.js) and the Examples tab (main.js).
 // Files and folders have a button each, as a browser's picker takes one or the other.
@@ -171,7 +175,9 @@ export function uploadBox(picked, before = () => {}) {
   const clear = button("x", "Remove all", "Take the files out of the demo. Yours stay as they are", () => picked.clear());
   note.setAttribute("role", "note");
   note.innerHTML = `<p class="notice-title">${icon("info-circle")} Note</p>`;
-  note.append(make("p", "", NOTE));
+  const notes = make("ul");
+  notes.append(...NOTES.map((words) => make("li", "", words)));
+  note.append(notes);
   box.append(buttons, has, note);
   picked.watch(() => {
     const { count } = picked.fs;

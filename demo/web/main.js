@@ -1074,14 +1074,14 @@ async function setUpDashboard(worker) {
 // (compliance.js). A list of the tasks takes the place of a dashboard that isn't there.
 function showTasksAs(as) {
   const at = { dashboard: "dashboard-box", list: "tasks-list", compliance: "compliance" };
-  for (const button of $("tasks-as").children) button.setAttribute("aria-pressed", String(button.dataset.as === as));
+  for (const button of $("tasks-as").querySelectorAll("[data-as]")) button.setAttribute("aria-pressed", String(button.dataset.as === as));
   for (const [name, id] of Object.entries(at)) $(id).hidden = name !== as;
   $("tes-credit").hidden = as === "compliance"; // it is of the test runner
   root.dataset.tasksAs = as;
   document.dispatchEvent(new Event("viewchange"));
 }
 function setUpTasksAs() {
-  for (const button of $("tasks-as").children) button.onclick = () => {
+  for (const button of $("tasks-as").querySelectorAll("[data-as]")) button.onclick = () => {
     unlink("tasks");
     showTasksAs(button.dataset.as);
   };
@@ -1094,6 +1094,41 @@ function startDashboard(has = Boolean(tes.dashboard)) {
   $("tasks-as").querySelector("[data-as=list]").hidden = has;
   if (!has && root.dataset.tasksAs === "dashboard") showTasksAs("list");
   return has ? $("dashboard") : null;
+}
+
+// The way back from a task to where its link was: the view, as far down as it was, and the
+// menu or the queue's panel, where they close with it. It is there until another view is.
+const VIEWS = { terminal: "the terminal", drs: "DRS objects", live: "the diagram", examples: "Examples", compliance: "Compliance" };
+let goBack = null;
+function placeNow(from) {
+  const hidden = root.dataset.panel === "hidden" && !phone.matches, tab = $("tasks").dataset.view;
+  const view = phone.matches ? root.dataset.view : tab, tests = view === "tes" && root.dataset.tasksAs === "compliance";
+  if (hidden || (view === "tes" && !tests)) return null; // it covers nothing
+  const box = $(`${view}-view`), down = box?.scrollTop ?? 0, menuDown = $("menu").scrollTop;
+  const words = phone.matches && from === "menu" ? "the menu" : VIEWS[tests ? "compliance" : view];
+  return { words, go() {
+    const open = from && (phone.matches || !(from === "menu" ? $("menu") : document.querySelector(".runner-panel")).hidden);
+    if (tests) showTasksAs("compliance");
+    else showView(view);
+    if (box) box.scrollTop = down;
+    if (!open) return;
+    setTimeout(() => { // after this tap, which is outside of them and would close them
+      if (from === "queue") queue.open(true);
+      if (from === "menu") $("menu").openAt(), $("menu").scrollTop = menuDown;
+    });
+  } };
+}
+function offerBack(place) {
+  goBack = place;
+  const button = $("go-back");
+  button.hidden = !place;
+  if (place) button.lastElementChild.textContent = `Back to ${place.words}`;
+}
+function setUpBack() {
+  $("go-back").onclick = () => goBack?.go();
+  document.addEventListener("viewchange", () => {
+    if (goBack && (!shown("tes") || root.dataset.tasksAs === "compliance")) offerBack(null);
+  });
 }
 
 // The setup that a link has (share.js), as far as it is not what a first visit has.
@@ -1142,6 +1177,7 @@ async function main() {
   setUpPanelTabs();
   setUpViews();
   setUpTasksAs();
+  setUpBack();
   compliance = setUpCompliance($("compliance-results"), run, (test) => `https://github.com/ga4gh/openapi-test-runner/blob/${testsRef}/tests/${test}.yml`, () => {
     if (pending === COMPLIANCE) pending = null; // the machine hasn't started
     else if (queue.drop(COMPLIANCE)) { /* they were waiting for the terminal */ }
@@ -1169,8 +1205,8 @@ async function main() {
     $("run-hello").disabled = !whereIs("hello.nf");
     $("run-hello").querySelector(".label").textContent = `Run ${nameOf("hello.nf")}`;
   });
-  const results = setUpResults((words) => toast(words, 4)); // the files that their runs make
-  const drsChanged = setUpDrs({ box: $("drs-sources"), hint: $("drs-hint") }, run, results.one);
+  const results = setUpResults((words) => toast(words, 4), (id, from) => showTask(id, from)); // the files that their runs make
+  const drsChanged = setUpDrs({ box: $("drs-sources"), hint: $("drs-hint") }, run, results);
   const openStats = setUpStats($("stats"), () => live.last);
   let machine = null; // a way to run a command in it, once it is up
   let host = null; // the machine itself, for mounting their files
@@ -1225,7 +1261,7 @@ async function main() {
   };
   // The runner's circle sits in the terminal's corner, with what runs, waits and has run
   examples.files(picked, results);
-  queue = setUpQueue({ box: document.querySelector(".term-box"), run, show: (id) => showTask(id) });
+  queue = setUpQueue({ box: document.querySelector(".term-box"), run, show: (id) => showTask(id, "queue") });
   setUpMenu($("menu"), $("menu-open"), {
     run, code: examples.show, codeGroup: examples.showGroup, picked, results, say: (words) => toast(words, 2),
     away: () => (proxied ? [] : NEEDS_WORKER),
@@ -1663,7 +1699,7 @@ async function main() {
   host = vm;
   pluginReady(vm.exec.bind(vm));
   await examples.connect(vm.exec.bind(vm));
-  results.connect(vm.exec.bind(vm));
+  results.connect(vm.exec.bind(vm), async () => (await (await vm.fetch(`${tes.endpoint}/v1/tasks?view=FULL`)).json()).tasks ?? []);
   await results.look().catch(console.warn); // what there is before anything runs
   runCommand = type;
   if (pending) type(pending);
@@ -1747,8 +1783,11 @@ async function main() {
   };
   document.addEventListener("viewchange", showDashboard);
   showDashboard();
-  // A task, or all of them, from the queue's panel
-  showTask = (id) => {
+  // A task, or all of them, from a link on a view, or in the queue's panel or the menu
+  // (`from`), which stay open where there is room for them beside it
+  showTask = (id, from) => {
+    const back = placeNow(from);
+    $("menu").stays = !phone.matches;
     unlink("tasks");
     if (dashboard) {
       openDashboard(id ? `tasks/${encodeURIComponent(id)}` : "tasks");
@@ -1758,6 +1797,8 @@ async function main() {
     showTasksAs(dashboard ? "dashboard" : "list");
     openView("tes");
     if (!dashboard && id) showTasks.open(id);
+    $("menu").stays = false;
+    offerBack(back);
   };
   const poll = async () => {
     try {

@@ -46,8 +46,9 @@ const kept = () => {
 // the screen. What the visitor opens and closes stays so for the next visit.
 //
 // Returns what is called with the machine's own objects, which says whether they changed.
-// `download` makes the button that saves one of the machine's own, by its path.
-export function setUpDrs({ box, hint }, run, download) {
+// `download` makes the button that saves one of the machine's own, by its path,
+// and `maker` the line that says which task made it.
+export function setUpDrs({ box, hint }, run, { one: download, maker }) {
   const state = new Map();
   let seen = null; // the machine's objects last shown; null before the first look
 
@@ -62,7 +63,7 @@ export function setUpDrs({ box, hint }, run, download) {
     link.title = `drs://${host}/${object.id}: fetch it over the DRS API`;
     // the machine asks over http, and the page passes it on over https
     link.onclick = () => run(`curl -s ${host}/ga4gh/drs/v1/objects/${object.id} | jq`);
-    tr.insertCell().append(link);
+    tr.insertCell().append(link, ...(host === LOCAL ? [maker(`drs/${object.id}`)] : []));
     tr.insertCell().textContent = size(object.size ?? 0);
     const sum = object.checksums?.find((c) => c.type === "sha-256" || c.type === "sha256") ?? object.checksums?.find((c) => c.type === "md5") ?? object.checksums?.[0];
     const cell = tr.insertCell();

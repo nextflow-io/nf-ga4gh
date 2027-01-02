@@ -37,7 +37,9 @@ const make = (tag, className = "", text = "") => Object.assign(document.createEl
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 
 // `run` runs a command, `code` shows an example's code, `picked` has the files
-// that the visitor uploads, `results` those that their runs have made (results.js), and `away` names the examples this browser cannot run, which is known only once the machine has started (main.js).
+// that the visitor uploads, `results` those that their runs have made (results.js), and
+// `away` names the examples this browser cannot run, which is known only once the machine
+// has started (main.js).
 export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, picked, results, away = () => [], why = () => ({ words: "" }), commands = () => [], say = () => {} }) {
   const runners = new Map(); // file -> its play button, to turn off what cannot run
   const open = (yes, tab) => {
@@ -125,7 +127,7 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, picke
   const workflows = addTab("workflows", "Workflows");
   const shell = addTab("commands", "Commands");
 
-  if (picked) workflows.append(make("h3", "", "Your files"), uploadBox(picked, () => open(false)), results.list(true));
+  if (picked) workflows.append(make("h3", "", "Your files"), uploadBox(picked, () => open(false)), results.list("menu"));
   let group = picked ? undefined : EXAMPLES[0]?.group;
   for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
     if (name !== group) {
@@ -217,8 +219,9 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, picke
   });
   // a tap anywhere else, or another view, puts it away
   // A row the panel itself took out is gone from the page by the time this runs, so it
-  // is not in the panel any more: that is not a click outside it.
+  // is not in the panel any more: that is not a click outside it. Nor is one of the page's
+  // own, which is how it changes tabs.
   document.addEventListener("click", (e) =>
-    !menu.hidden && e.target.isConnected && !menu.contains(e.target) && !button.contains(e.target) && open(false));
-  document.addEventListener("viewchange", () => open(false));
+    !menu.hidden && e.isTrusted && e.target.isConnected && !menu.contains(e.target) && !button.contains(e.target) && open(false));
+  document.addEventListener("viewchange", () => !menu.stays && open(false)); // main.js sets it, for a link in here
 }

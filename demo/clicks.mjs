@@ -315,6 +315,19 @@ const walk = async (size, options, tabs, computer = true) => {
   await page.waitForFunction(() => document.querySelectorAll("#live-view .chapters b").length > 3, null, { timeout: 15000 }).catch(() => {});
   ok(await steps() === "1234", `${size}: the diagram of hello.nf has steps 1 to 4`, await steps());
 
+  // Each result says which task made it, and there is a way back from that task
+  if (size !== "desk") await press("#views button >> nth=0", "the terminal, for a result of a task");
+  await type("nextflow run pipeline.nf");
+  await press(tabs.find(([what]) => what === "examples")[1], "the Examples tab, for who made it");
+  const maker = made.locator(".maker:visible");
+  await maker.first().waitFor({ timeout: 40000 }).catch(() => {});
+  const told = (await maker.allInnerTexts()).join("; ");
+  ok(told === "Made by REPORT from kept.fq.gz", `${size}: a result says which task made it, and files made by hand say nothing`, told);
+  await press("#examples-view .maker button", "the task that made it");
+  ok(await page.locator("#dashboard-box").isVisible(), `${size}: which opens the task`);
+  await press("#go-back", "Back");
+  ok(await made.isVisible() && !await page.locator("#go-back").isVisible(), `${size}: and Back is where the link was`);
+
   const links = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => ({
     name: (a.textContent || a.getAttribute("aria-label") || "").trim().slice(0, 30), href: a.href, target: a.target, rel: a.rel,
   })));

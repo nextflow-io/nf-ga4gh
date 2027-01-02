@@ -340,6 +340,9 @@ button:focus-visible, .icon-button:focus-visible, #splitter:focus-visible { outl
 .choice button:hover { color: var(--fg); }
 .choice button[aria-pressed="true"] { color: var(--link); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
 .choice button[hidden] { display: none; }
+#tasks-as { flex-wrap: wrap; }
+#go-back { display: inline-flex; align-items: center; gap: .3rem; margin-right: .3rem; border-color: var(--line); color: var(--fg); }
+#go-back[hidden] { display: none; }
 
 /* The compliance tests (compliance.js) */
 #compliance { flex: 1; min-height: 0; padding: .7rem .9rem .9rem; overflow: auto; }
@@ -553,6 +556,8 @@ dialog .hint { font-size: .85rem; }
   #about .dialog-close .icon-button { background: var(--bg); }
 }
 .dialog-close .icon-button { border-color: transparent; }
+#about .hint + ul:not([id]) { margin: -.3rem 0 .9rem; padding-left: 1.2rem; font-size: .85rem; line-height: 1.6; color: var(--muted); } /* the guide's own lists */
+#about .hint + ul:not([id]) > li { margin: 0; }
 #about-versions { margin: .9rem 0 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; min-height: 1.5em; }
 #about-versions[hidden] { visibility: hidden; } /* its place is kept until it is known */
 /* the two ways in: large buttons that run their command */
@@ -574,6 +579,8 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .notice-title { display: flex; align-items: center; gap: .4rem; color: var(--notice); font-weight: 600; }
 .notice p { margin: 0; }
 .notice p + p { margin-top: .35rem; }
+.notice ul { margin: .25rem 0 0; padding-left: 1.1rem; }
+.notice li, #examples-list .notice li { display: list-item; margin: 0; padding: .1rem 0; border: 0; list-style: disc; }
 /* the Examples tab */
 #examples-view { --top-pad: .6rem; padding: var(--top-pad) .9rem .9rem; overflow: auto; }
 #examples-list { list-style: none; margin: 0; padding: 0; }
@@ -623,10 +630,16 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .results-head button { font-size: .8rem; padding: .3rem .55rem; }
 .results ul { list-style: none; margin: 0; padding: 0; }
 .results ul li, #examples-list .results li { display: flex; align-items: center; gap: .6rem; margin: 0; padding: .15rem 0; border-top: 1px solid var(--line); border-radius: 0; }
-.results code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .82rem; }
+.results li > div { flex: 1; min-width: 0; }
+.results code { overflow-wrap: anywhere; font-size: .82rem; }
 .results small { flex: none; color: var(--muted); }
+/* which task made a file */
+.maker { display: block; font-family: var(--font); margin-top: .1rem; color: var(--muted); font-size: .78rem; line-height: 1.5; overflow-wrap: anywhere; }
+.maker[hidden] { display: none; }
+.maker code { font-size: inherit; }
+.maker button, #menu .maker button { display: inline; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
 .results .hint { margin: .3rem 0 0; font-size: .8rem; }
-.results .hint:empty { display: none; }
+.results .hint span { display: block; }
 .get.icon-button { flex: none; padding: .35rem; border-color: transparent; color: var(--link); }
 #menu .get.icon-button { border-color: transparent; }
 #drs-view td:has(> .get) { width: 1%; padding-block: 0; }

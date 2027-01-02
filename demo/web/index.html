@@ -231,6 +231,8 @@
       </div>
       <div id="tes-view" class="view" role="tabpanel" aria-labelledby="tab-tes">
         <div id="tasks-as" class="choice" role="group" aria-label="What to show of the TES server">
+          <!-- where a link to a task was, once one has been followed -->
+          <button id="go-back" type="button" hidden><svg class="icon" aria-hidden="true"><use href="icons.svg#arrow-left"/></svg><span></span></button>
           <button type="button" data-as="dashboard" aria-pressed="true">Dashboard</button>
           <!-- for a server with no dashboard, in its place -->
           <button type="button" data-as="list" aria-pressed="false" hidden>Tasks</button>
@@ -250,13 +252,14 @@
       </div>
       <div id="drs-view" class="view" role="tabpanel" aria-labelledby="tab-drs" hidden>
         <p class="hint" id="drs-about">
-          Objects on every <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
-          server the demo knows: the one in the machine, then public ones. Pick an object to fetch it over the DRS API.
+          Each section is a <a href="https://ga4gh.github.io/data-repository-service-schemas/" target="_blank" rel="noopener">GA4GH DRS</a>
+          server: the first is in the machine, and the others are public.<br>
+          Pick an object to fetch it over the DRS API.
         </p>
         <!-- a section a source, from drs.js; this is the first one's own line -->
         <p class="hint" id="drs-hint">
           The files under <code>~/drs</code>, which <code>drs-lite</code> serves at
-          <code>drs://localhost:5000/</code>. <code>drs.nf</code> reads one and publishes another.
+          <code>drs://localhost:5000/</code>.<br><code>drs.nf</code> reads one and publishes another.
         </p>
         <div id="drs-sources"></div>
       </div>
