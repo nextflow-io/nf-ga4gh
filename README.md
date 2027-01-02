@@ -289,6 +289,7 @@ Every pull request runs the plugin against real GA4GH servers, not just mocks:
 | TES | [Gen3 Workflow](https://github.com/uc-cdis/gen3-workflow) 2026.11 in front of Funnel (bearer token, S3 work dir; mock authentication) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | Funnel | [nf-canary](https://github.com/seqeralabs/nf-canary) end-to-end pipeline | [`build.yml`](.github/workflows/build.yml) |
 | DRS | [Syfon](https://github.com/calypr/syfon) + MinIO | `drs://` resolution, metadata and reads through presigned S3 URLs | [`drs.yml`](.github/workflows/drs.yml) |
+| DRS | Public servers: [NCI Cancer Research Data Commons](https://datacommons.cancer.gov), [Canine Data Commons](https://caninedc.org) and [NCBI's Sequence Read Archive](https://www.ncbi.nlm.nih.gov/sra) | Reads an open file from each and checks its checksum | [`drs-public.yml`](.github/workflows/drs-public.yml), weekly |
 
 See [`tests/tes-conformance`](tests/tes-conformance) to run the TES suite against your own server.
 

@@ -148,6 +148,27 @@ class DrsClientTest extends Specification {
         e.message.contains('no access_methods')
     }
 
+    def 'should name the files of a bundle, which is not a file itself'() {
+        given: 'a run in the Sequence Read Archive, and contents with URIs of their own'
+        def client = Spy(DrsClient) {
+            getJson(_) >> [contents: CONTENTS]
+        }
+
+        when:
+        client.resolve(new URI('drs://drs.example.org/run'))
+
+        then:
+        def e = thrown(IOException)
+        e.message.endsWith("is a bundle, not a file -- use one of the files in it: $EXPECTED")
+
+        where:
+        CONTENTS                                        | EXPECTED
+        [[id: 'a1', name: 'SRR1'], [id: 'b2', name: 'SRR1.lite']] | 'SRR1 (drs://drs.example.org/a1), SRR1.lite (drs://drs.example.org/b2)'
+        [[name: 'x', drs_uri: ['drs://other.org/x']]]   | 'x (drs://other.org/x)'
+        [[name: 'folder']]                              | 'folder'
+        (1..7).collect { [name: "f$it"] }               | 'f1, f2, f3, f4, f5 and 2 more'
+    }
+
     def 'should throw when access method has neither access_url nor access_id'() {
         given:
         def client = Spy(DrsClient) {

@@ -1,0 +1,49 @@
+name: Public DRS servers
+
+# Not on pull requests: these servers are other people's, and can be down for
+# reasons that have nothing to do with a change. Weekly is enough to notice if
+# the plugin and one of them no longer get along.
+on:
+  schedule:
+    - cron: '17 15 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/drs-public/**'
+      - '.github/workflows/drs-public.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    name: Read from public DRS servers
+    # not in forks, for the schedule
+    if: github.event_name != 'schedule' || github.repository == 'nextflow-io/nf-ga4gh'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          fetch-depth: 1
+          submodules: true
+
+      - name: Setup Java 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # ratchet:actions/setup-java@v5
+        with:
+          java-version: 21
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Install Nextflow
+        uses: nf-core/setup-nextflow@6c2e22b4d901f0c42ca66c5069f8026df026d165 # ratchet:nf-core/setup-nextflow@v2
+        with:
+          version: '25.10'
+
+      - name: Install the plugin
+        run: make install
+
+      - name: Read a file from each
+        run: tests/drs-public/run.sh
