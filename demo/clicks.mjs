@@ -209,7 +209,7 @@ const walk = async (size, options, tabs, computer = true) => {
 
   // Their own files: picked in the panel, read in the machine, and not written
   await press("#menu-open", "Examples, for files");
-  const offers = (await page.locator("#menu .upload button:visible").allInnerTexts()).join(", ");
+  const offers = (await page.locator("#menu .upload button:visible b").allInnerTexts()).join(", ");
   ok(offers === (computer ? "Upload files, Upload a folder" : "Upload files"), `${size}: a folder is taken only on a computer, and nothing is there to remove yet`, offers);
   const add = async (where, files, what) => {
     try {
@@ -293,7 +293,7 @@ const walk = async (size, options, tabs, computer = true) => {
   await press(tabs.find(([what]) => what === "examples")[1], "the Files tab, for results");
   const made = page.locator("#examples-view .results");
   await made.locator("li").nth(1).waitFor({ timeout: 15000 }).catch(() => {});
-  const names = (await made.locator("li code").allInnerTexts()).join(", ");
+  const names = (await made.locator(".result-line code").allInnerTexts()).join(", ");
   ok(names === "~/made/one.txt, ~/made/two.txt", `${size}: the results are what is new, and no example or upload`, names);
   const saves = async (button, what, right) => {
     try {
@@ -322,8 +322,15 @@ const walk = async (size, options, tabs, computer = true) => {
   const maker = made.locator(".maker:visible");
   await maker.first().waitFor({ timeout: 40000 }).catch(() => {});
   const told = (await maker.allInnerTexts()).join("; ");
-  ok(told === "Made by REPORT from kept.fq.gz", `${size}: a result says which task made it, and files made by hand say nothing`, told);
-  await press("#examples-view .maker button", "the task that made it");
+  ok(/^Made by\s+REPORT\s+[0-9a-f]{8}$/.test(told), `${size}: a result says which task made it, and files made by hand say nothing`, told);
+  await press("#examples-view .fold", "how it was made");
+  const chain = (await maker.locator("ul").first().innerText()).replace(/\s+/g, " ");
+  ok(/^kept\.fq\.gz TRIM [0-9a-f]{8} reads\.fq READS [0-9a-f]{8}$/.test(chain), `${size}: which goes back to the first task`, chain);
+  await press('#examples-view .peek:text-is("kept.fq.gz")', "a file on the way");
+  const start = await maker.locator("pre").first().filter({ hasText: "@" }).innerText({ timeout: 10000 }).catch(() => "");
+  ok(/^@\S+\n[ACGT]+\n\+/.test(start), `${size}: whose name shows how it starts, even compressed`, start.slice(0, 30).replaceAll("\n", " "));
+  ok(await made.locator(".warning").isVisible(), `${size}: and a warning says that a reload deletes them`);
+  await press("#examples-view .task-link", "the task that made it");
   ok(await page.locator("#dashboard-box").isVisible(), `${size}: which opens the task`);
   await press("#go-back", "Back");
   ok(await made.isVisible() && !await page.locator("#go-back").isVisible(), `${size}: and Back is where the link was`);

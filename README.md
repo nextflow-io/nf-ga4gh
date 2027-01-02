@@ -207,6 +207,7 @@ The plugin removes query strings from the URLs in the logs that it shows, becaus
 
 TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin sends them as they are, apart from the first directory (see below), and declares one TES output for each alternative of a brace group, for example `*.bam` and `*.bai` for `*.{bam,bai}`. In a wildcard path, it sends an escaped `*`, `?`, `[` or `\` as a bracket expression (`[*]`, `[?]`, `[[]`, `[\\]`), because servers handle backslash escapes differently. What to know about outputs:
 
+- The `url` of a wildcard path is a directory, not a file, as TES 1.1 requires: the server puts each match there, at its path without the `path_prefix`. For `split.*.tsv`, the task has the path `/work/split.*.tsv`, the prefix `/work` and the URL of the task's work directory.
 - `**` isn't supported by TES. The plugin sends it unchanged and logs a warning: how many directory levels it matches depends on the server, so files in subdirectories may be missing.
 - Some servers only support part of the wildcards. Funnel v0.12.3 only expands paths that contain `*`, so it takes `[ab].txt` and `a?.txt` for file names, and it doesn't support `[!ab]`. Poiesis takes a path with `[ ]` for a wildcard even without a path prefix, so it doesn't find a file whose name has brackets, for example `a[1].txt`. Funnel v0.11.8 also percent-encodes spaces and other special characters in the names of files that match a wildcard, for example `a%20b.txt`; Funnel v0.12.3 doesn't. TES on Azure only supports `*` and `?`, so the plugin doesn't add the wildcards described below when the work directory is in Azure Blob storage.
 - Servers may fail a task when an output file is missing, but not when a wildcard matches nothing. The plugin therefore declares file names that may be missing, those of `optional` outputs and alternatives such as `x.txt` in `{x,y}.txt`, as wildcards that only match this name, for example `x.tx[*t]`.
@@ -288,6 +289,7 @@ Every pull request runs the plugin against real GA4GH servers, not just mocks:
 | TES | [Gen3 Workflow](https://github.com/uc-cdis/gen3-workflow) 2026.11 in front of Funnel (bearer token, S3 work dir; mock authentication) | same suite | [`tes.yml`](.github/workflows/tes.yml) |
 | TES | Funnel | [nf-canary](https://github.com/seqeralabs/nf-canary) end-to-end pipeline | [`build.yml`](.github/workflows/build.yml) |
 | DRS | [Syfon](https://github.com/calypr/syfon) + MinIO | `drs://` resolution, metadata and reads through presigned S3 URLs; registering published files and reading them back | [`drs.yml`](.github/workflows/drs.yml) |
+| DRS | [GA4GH Starter Kit DRS](https://github.com/ga4gh/ga4gh-starter-kit-drs) 0.3.2 | Controlled-access reads with GA4GH Passports from the Starter Kit's [Passport broker](https://github.com/ga4gh/ga4gh-starter-kit-passport-broker), and refusals without the right visa | [`drs.yml`](.github/workflows/drs.yml) |
 
 See [`tests/tes-conformance`](tests/tes-conformance) to run the TES suite against your own server.
 
@@ -332,6 +334,11 @@ drs {
             username = '<username>'
             password = '<password>'
         }
+
+        // GA4GH Passport, or a list of them, for controlled-access data.
+        'drs.example.net' {
+            passport = secrets.GA4GH_PASSPORT
+        }
     }
 
     // Scheme used to contact the DRS metadata API. Defaults to 'https';
@@ -353,6 +360,15 @@ drs {
 > [!WARNING]
 >
 > Credentials set directly in the `drs` scope are sent to every host that a `drs://` URI names, including URIs in a samplesheet you got from someone else. Nextflow warns when they go to more than one host. Set `drs.hosts` instead if you don't control every `drs://` URI in your inputs: once it is set, a host it doesn't list gets no credentials, not even those set directly in the `drs` scope.
+
+### Passports
+
+A [GA4GH Passport](https://ga4gh.github.io/data-security/ga4gh-passport) is a signed token that says which controlled-access data its holder may use. Set `passport` for a host in `drs.hosts` to read such data. It is tested against the GA4GH Starter Kit, but not yet against a production server: please report how it goes in [#141](https://github.com/nextflow-io/nf-ga4gh/issues/141).
+
+- Keep it out of your config with a [secret](https://docs.seqera.io/nextflow/secrets): `nextflow secrets set GA4GH_PASSPORT <passport>`.
+- The plugin sends it in the body of `POST /objects/{id}` and `POST /objects/{id}/access/{access_id}`, as DRS has it, with the host's token or password if it has those too. If the server doesn't take the `POST` (status 405 or 501), it reads the object without the Passport.
+- It is only sent to that host. There is no `drs.passport` for all hosts.
+- The plugin doesn't renew a Passport. If a server refuses one that has expired, the error says so.
 
 > [!NOTE]
 >

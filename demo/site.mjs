@@ -2,7 +2,9 @@
 // the machine's disk and the saved machine, in zstd-compressed parts the page
 // decompresses as they arrive. Run build.mjs first.
 //
-//   node site.mjs [--out DIR]
+//   node site.mjs [--out DIR] [--quick]
+//
+// --quick compresses the machine less, for a site that is only tested: a minute less.
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -20,9 +22,9 @@ const mods = join(here, "node_modules");
 if (import.meta.main) await main();
 
 async function main() {
-  const { values: args } = parseArgs({ options: { out: { type: "string", default: join(here, "out") } } });
+  const { values: args } = parseArgs({ options: { out: { type: "string", default: join(here, "out") }, quick: { type: "boolean", default: false } } });
   const out = resolve(args.out);
-  const site = join(out, "site");
+  const site = join(out, "site"), level = args.quick ? 3 : 19;
   if (["demo.json", "demo.snap.zst", "root.erofs"].some((file) => !existsSync(join(out, file)))) {
     console.error(`No snapshot in ${out}. Run node build.mjs first (with the same --out).`);
     process.exit(1);
@@ -36,12 +38,12 @@ async function main() {
   info.plugins = await plugins(site, info.nfGa4gh, join(out, "plugins"));
   info.commit = commit() ?? info.commit; // the page's, which can be newer than the machine
   info.disk = await writeDisk(site, out, hash);
-  Object.assign(info, await writeSnapshot(site, join(out, "demo.snap.zst"), "demo.snap", hash));
+  Object.assign(info, await writeSnapshot(site, join(out, "demo.snap.zst"), "demo.snap", hash, level));
   // the machine with one CPU, for browsers that can't run several (web/main.js)
   if (existsSync(join(out, "demo-1cpu.json"))) {
     const { cpus, distroSha256 } = JSON.parse(await readFile(join(out, "demo-1cpu.json"), "utf8"));
     if (distroSha256 !== info.distroSha256) throw new Error("demo-1cpu.json is of another disk: run node build.mjs --fallback again");
-    info.fallback = { cpus, ...await writeSnapshot(site, join(out, "demo-1cpu.snap.zst"), "demo-1cpu.snap", hash) };
+    info.fallback = { cpus, ...await writeSnapshot(site, join(out, "demo-1cpu.snap.zst"), "demo-1cpu.snap", hash, level) };
   } else if (info.cpus > 1) console.log("no demo-1cpu.json: the page will need cross-origin isolation (run node build.mjs --fallback first)");
   // unkernel itself, which the page keeps under this name (getKernel in web/main.js)
   info.kernel = `unkernel.${hash(await readFile(join(site, "unkernel/unkernel.wasm")))}.wasm`;
@@ -62,7 +64,7 @@ async function clients() {
 }
 
 // A saved machine, in parts. Returns what the page needs to know of them.
-async function writeSnapshot(site, from, name, hash) {
+async function writeSnapshot(site, from, name, hash, level) {
   const raw = zstdDecompressSync(await readFile(from));
   // In parts, each a zstd frame of its own: the page fetches several at once and
   // decompresses each one in a worker as soon as it arrives, while the rest
@@ -78,7 +80,7 @@ async function writeSnapshot(site, from, name, hash) {
   for (let at = start + partBytes; at < raw.length; at += partBytes) cuts.push(at);
   const frames = await Promise.all(cuts.map(async (offset, i) => {
     const slice = raw.subarray(offset, cuts[i + 1]);
-    return { bytes: slice.length, zst: await promisify(zstdCompress)(slice, { params: { [zc.ZSTD_c_compressionLevel]: 19 } }) };
+    return { bytes: slice.length, zst: await promisify(zstdCompress)(slice, { params: { [zc.ZSTD_c_compressionLevel]: level } }) };
   }));
   // Several parts to a file, one after the other: GitHub Pages limits how many
   // requests a network may make. `at` is where in its file a part starts.
@@ -260,7 +262,7 @@ async function writeIcons(site) {
   const tabler = join(mods, "@tabler/icons");
   const names = ["sun", "moon", "layout-sidebar-right-collapse", "layout-sidebar-right-expand", "info-circle",
     "external-link", "download", "player-play", "player-stop", "list-details", "x", "text-decrease", "text-increase", "database", "terminal-2", "refresh", "arrows-minimize", "sitemap",
-    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "bulb", "apps", "copy", "check", "folder", "share", "brand-python", "settings", "bug", "menu-2", "server", "cpu", "terminal-2", "playlist", "grip-vertical", "brand-github", "list-check", "arrow-right", "arrow-left", "pencil"];
+    "player-pause", "search", "file-text", "file-plus", "clipboard-list", "help", "circle-check", "upload", "bulb", "apps", "copy", "check", "folder", "share", "brand-python", "settings", "bug", "menu-2", "server", "cpu", "terminal-2", "playlist", "grip-vertical", "brand-github", "list-check", "arrow-right", "arrow-left", "pencil", "alert-triangle", "chevron-right", "file"];
   const inner = async (name) => (await readFile(join(tabler, "icons/outline", `${name}.svg`), "utf8"))
     .replace(/^[\s\S]*?<path stroke="none"[^>]*\/>/, "").replace(/<\/svg>\s*$/, "").trim();
   // on each symbol: an icon drawn through <use> doesn't inherit from the sprite's root

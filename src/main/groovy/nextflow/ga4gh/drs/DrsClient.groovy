@@ -66,7 +66,11 @@ class DrsClient {
      */
     private final String metadataScheme
 
-    DrsClient(String bearerToken = null, String metadataScheme = 'https', String username = null, String password = null) {
+    /** GA4GH Passports, which DRS takes in the body of a {@code POST} instead of a header */
+    private final List<String> passports
+
+    DrsClient(String bearerToken = null, String metadataScheme = 'https', String username = null, String password = null, List<String> passports = null) {
+        this.passports = passports
         this.bearerToken = bearerToken
         this.metadataScheme = metadataScheme
         this.basicAuthCredentials = (username && password)
@@ -98,7 +102,7 @@ class DrsClient {
 
         // --- Hop 1: GET /objects/{object_id} ---
         final objectUrl = "${baseUrl}/objects/${objectId}"
-        final drsObject = getJson(objectUrl)
+        final drsObject = readJson(objectUrl)
         return resolveAccess(baseUrl, objectId, host, drsObject)
     }
 
@@ -119,7 +123,7 @@ class DrsClient {
         final objectId = drsUri.path?.replaceFirst('^/', '') ?: ''
         final baseUrl = "${metadataScheme}://${host}${port}/ga4gh/drs/v1"
 
-        final drsObject = getJson("${baseUrl}/objects/${objectId}")
+        final drsObject = readJson("${baseUrl}/objects/${objectId}")
         final size = (drsObject.size as Number)?.longValue() ?: 0L
         final modified = parseTimestamp(drsObject.updated_time as String) ?:
                          parseTimestamp(drsObject.created_time as String) ?: 0L
@@ -162,7 +166,7 @@ class DrsClient {
 
         final accessUrl = "${baseUrl}/objects/${objectId}/access/${accessId}"
         log.debug "[DRS] Fetching access URL via access_id: $accessId"
-        final accessResponse = getJson(accessUrl)
+        final accessResponse = readJson(accessUrl)
 
         final url = accessResponse.url as String
         if (!url)
@@ -207,6 +211,44 @@ class DrsClient {
     }
 
     /**
+     * Read an object or access URL: with a {@code POST} of the Passports, if there are
+     * any, or else with a {@code GET}. That is also for a server without the {@code POST},
+     * which can still have objects that are open to everyone.
+     */
+    private Map readJson(String url) throws IOException {
+        if (!passports)
+            return getJson(url)
+        try {
+            return sendJson('POST', url, [passports: passports])
+        }
+        catch (HttpException e) {
+            if (e.status == 405 || e.status == 501) {
+                log.debug "[DRS] $url takes no Passports (HTTP ${e.status}): reading it without"
+                return getJson(url)
+            }
+            final expired = passports.count { isExpired(it) }
+            if (expired && e.status in [400, 401, 403])
+                throw new IOException("${e.message} -- ${expired == passports.size() ? 'the' : expired} GA4GH Passport${expired > 1 ? 's' : ''} for this host ${expired > 1 ? 'have' : 'has'} expired", e)
+            throw e
+        }
+    }
+
+    /**
+     * Whether the expiry time of a Passport, a JSON Web Token, is over. It is only for
+     * an error message: the DRS server is what checks a Passport.
+     */
+    protected static boolean isExpired(String passport) {
+        try {
+            final claims = new JsonSlurper().parse(Base64.urlDecoder.decode(passport.tokenize('.')[1])) as Map
+            final exp = claims.exp as Number
+            return exp != null && exp.longValue() * 1000 < System.currentTimeMillis()
+        }
+        catch (Exception ignored) {
+            return false
+        }
+    }
+
+    /**
      * HTTP GET a JSON endpoint and return the parsed response as a Map.
      */
     protected Map getJson(String url) throws IOException {
@@ -236,13 +278,23 @@ class DrsClient {
             final status = connection.responseCode
             if (status < 200 || status >= 300) {
                 final error = connection.errorStream?.text ?: '(no body)'
-                throw new IOException("DRS request to '${url}' failed with HTTP ${status}: ${error}")
+                throw new HttpException(status, "DRS request to '${url}' failed with HTTP ${status}: ${error}")
             }
 
             return new JsonSlurper().parse(connection.inputStream) as Map
         }
         finally {
             connection.disconnect()
+        }
+    }
+
+    /** A DRS server's answer to a request that failed */
+    static class HttpException extends IOException {
+        final int status
+
+        HttpException(int status, String message) {
+            super(message)
+            this.status = status
         }
     }
 

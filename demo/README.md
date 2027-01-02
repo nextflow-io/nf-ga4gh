@@ -148,8 +148,9 @@ checks it, as CI does.
   a GIF.
 - The round button at the terminal's foot has what runs, waits and has run, and the TES
   tasks that each command sent. A task opens in the dashboard.
-- **Examples** runs every example, and shows its code. **Edit** changes it there: the page
-  saves it in the machine, and a reload puts it back.
+- **Files** has a button to upload files, what the runs have made, and the examples, in
+  groups that fold away. **Edit** changes an example there: the page saves it in the
+  machine, and a reload puts it back. `compliance.sh` isn't listed: it is TES tasks' own.
 - The share button copies a link to the page as it is set up: `tab=tes`, `drs`,
   `live` or `examples`, `tasks=compliance`, `panel=hidden` or its width in percent,
   `theme=light` and `font=18`. Add `run=hello.nf`, or another example's file, to run it
@@ -210,11 +211,13 @@ browser may refuse to read it until it is uploaded again.
 machine started, without the work folders and hidden files. The DRS objects tab has the same
 button beside each of `drs-lite`'s objects.
 
-Both say which task made a file and from what, such as "Made by REPORT from kept.fq.gz",
-with a link to the task in Funnel and a Back button there. The task is the latest one with
-an output of the same name and the same bytes, so a file that was renamed or changed since
-has no such line. A reload deletes them, as it does everything
-else in the machine.
+Both say which task made a file, such as "Made by REPORT", with a link to the task in Funnel
+and a Back button there. Under a result, that line unfolds into a tree of how it was made:
+each input, whose name shows how the file starts, the task that wrote it, and so on, back to the files that no task made and where
+Nextflow copied them from. The task is the latest one with an output of the same name and the
+same bytes, so a file that was renamed or changed since has no such line.
+
+A reload deletes the results, as it does everything else in the machine.
 
 ## DRS
 
@@ -324,9 +327,12 @@ The host needs to:
 publishes it from `main`. To turn publishing on, set **Settings → Pages → Source** to
 **GitHub Actions**. A new release of the plugin starts a build too (`release.yml`).
 
-- A full build takes about 9 minutes. The machine is kept in the repository's Actions
-  cache until the plugin or something in the machine changes, and so is that the examples
-  passed on it. So a change to the page is online in a few minutes.
+- The machine is kept in the repository's Actions cache until the plugin or something in
+  the machine changes, and so is that the examples passed on it. So a change to the page is
+  checked in about 5 minutes. One to the machine takes about 10: once it is built, the
+  examples and the page are checked at the same time.
+- A pull request's site is only for its own check: it is compressed less (`site.mjs --quick`),
+  and its disk isn't laid out for the examples unless they have passed on the machine before.
 - A merge uses the machine that its pull request built, if nothing else has changed since
   and it was built in the last 7 days (`reuse.sh`). Pull requests from forks don't hand theirs over.
 - GitHub drops caches that go unused for 7 days. To force a new machine, delete the

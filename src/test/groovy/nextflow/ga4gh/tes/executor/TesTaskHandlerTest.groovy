@@ -305,6 +305,40 @@ class TesTaskHandlerTest extends Specification {
         outputs['/work/y.lo[*g]'] == '/store/results'
     }
 
+    // TES 1.1: with wildcards in `path`, `url` is the directory that the matches go to,
+    // each at its path without `path_prefix`, and not a file. See issue #7
+    def 'should send the directory as the URL of a wildcard, and the file as that of a file name'() {
+        given:
+        def param = Mock(FileOutParam) {
+            getType() >> 'file'
+            isGlob() >> true
+            getFilePatterns(_, _) >> [PATTERN]
+        }
+        def task = Mock(TaskRun) {
+            getInputFilesMap() >> [:]
+            getOutputsByType(FileOutParam) >> [(param): null]
+            getName() >> 'tes-task'
+            getWorkDir() >> Paths.get('/some/dir')
+            getContainer() >> 'ubuntu'
+            getConfig() >> new TaskConfig()
+        }
+
+        when:
+        def output = new TesTaskHandler(task, Mock(TesExecutor)).newTesTask().outputs.last()
+
+        then:
+        output.path == PATH
+        output.pathPrefix == PREFIX
+        output.url == OUT_URL
+
+        where:
+        PATTERN         | PATH                    | PREFIX  | OUT_URL
+        'split.*.tsv'   | '/work/split.*.tsv'     | '/work' | 'file:///some/dir'
+        'split.?.tsv'   | '/work/split.?.tsv'     | '/work' | 'file:///some/dir'
+        'parts/*.tsv'   | '/work/part[*s]/*.tsv'  | '/work' | 'file:///some/dir'
+        'split.1.tsv'   | '/work/split.1.tsv'     | null    | 'file:///some/dir/split.1.tsv'
+    }
+
     def 'should apply tags to TES task'() {
         given:
         def executor = Mock(TesExecutor)

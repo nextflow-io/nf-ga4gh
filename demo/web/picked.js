@@ -160,9 +160,11 @@ export function uploadBox(picked, before = () => {}) {
   const make = (tag, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
   const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
   const box = make("div", "upload"), buttons = make("div", "upload-buttons"), has = make("p", "upload-has"), note = make("div", "notice");
-  const button = (name, words, title, act) => {
+  const button = (name, words, title, act, about = "") => {
     const el = Object.assign(make("button"), { type: "button", title, innerHTML: icon(name) });
-    el.append(words);
+    const says = make("span");
+    says.append(make("b", "", words), ...(about ? [make("small", "", about)] : []));
+    el.append(says);
     el.onclick = () => {
       before();
       act();
@@ -170,9 +172,10 @@ export function uploadBox(picked, before = () => {}) {
     buttons.append(el);
     return el;
   };
-  button("upload", "Upload files", "Pick one or more files", () => picked.add());
-  button("folder", "Upload a folder", "Pick a folder, with everything in it", () => picked.add(true)).hidden = !canPickFolder();
+  button("upload", "Upload files", "Pick one or more files", () => picked.add(), "To use in your workflows");
+  button("folder", "Upload a folder", "Pick a folder, with everything in it", () => picked.add(true), "With everything in it").hidden = !canPickFolder();
   const clear = button("x", "Remove all", "Take the files out of the demo. Yours stay as they are", () => picked.clear());
+  clear.className = "upload-clear";
   note.setAttribute("role", "note");
   note.innerHTML = `<p class="notice-title">${icon("info-circle")} Note</p>`;
   const notes = make("ul");

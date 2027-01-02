@@ -23,17 +23,23 @@ concurrency:
   group: demo-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+  GH_TOKEN: ${{ github.token }}
+  HAND_OVER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+
+# A change to the page alone takes the machine, and that it runs the examples, from
+# an earlier build, and only needs the last check, `page`. One to the machine builds
+# it, then checks it and the page at the same time.
 jobs:
-  build:
-    name: Build the demo
-    env:
-      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-      GH_TOKEN: ${{ github.token }}
-      HAND_OVER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+  machine:
+    name: Build the machine
     outputs:
-      publish: ${{ steps.publish.outputs.publish }}
+      key: ${{ steps.machine.outputs.cache-primary-key }}
+      checked: ${{ steps.checked.outputs.cache-hit == 'true' || steps.passed.outputs.found == 'true' }}
+      checked_key: ${{ steps.checked.outputs.cache-primary-key }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: demo
@@ -46,13 +52,14 @@ jobs:
 
       # The machine takes 5 to 8 minutes to build, so it is kept, and built
       # again only when something it is made of has changed: the plugin, or
-      # anything in demo/ but the page, the examples and the docs. (A file that is
+      # anything in demo/ but the page, its tests, the examples and the docs. (A file that is
       # missing from the exceptions costs a build; one too many leaves the site
       # with an old machine.)
       - name: Look for the machine from an earlier build
         id: machine
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/restore@v5.1.0
         with:
+          lookup-only: true
           path: |
             demo/out/demo.json
             demo/out/demo.snap.zst
@@ -61,7 +68,7 @@ jobs:
             demo/out/root.erofs
           key: >-
             demo-machine-${{ hashFiles('src/main/**', 'gradle/**', '*.gradle', 'VERSION', '.github/workflows/demo.yml',
-            'demo/**', '!demo/**/*.md', '!demo/web/**', '!demo/architecture.*', '!demo/site.mjs', '!demo/serve.mjs', '!demo/preview.mjs', '!demo/plugins.mjs', '!demo/run.mjs', '!demo/examples/**', '!demo/reuse.sh') }}
+            'demo/**', '!demo/**/*.md', '!demo/web/**', '!demo/architecture.*', '!demo/site.mjs', '!demo/serve.mjs', '!demo/preview.mjs', '!demo/plugins.mjs', '!demo/run.mjs', '!demo/clicks.mjs', '!demo/guide.mjs', '!demo/pictures.mjs', '!demo/examples/**', '!demo/reuse.sh') }}
 
       # main can't read a pull request's cache. What the pull request built is also
       # an artifact, by the same name, so a merge that changes nothing takes that.
@@ -90,6 +97,7 @@ jobs:
           cache: false
 
       - name: Setup Node
+        if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # ratchet:actions/setup-node@v7.2.0
         with:
           node-version: 24
@@ -116,6 +124,7 @@ jobs:
           GRADLE_OPTS: '-Dorg.gradle.daemon=false'
 
       - name: Install the page's packages
+        if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
         run: npm ci
 
       # Its packages, Java and Nextflow outlast most changes to the rest, so
@@ -138,6 +147,34 @@ jobs:
         if: steps.machine.outputs.cache-hit != 'true' && steps.built.outputs.found != 'true'
         run: node build.mjs
 
+      - name: Keep the machine for the other jobs, and the next build
+        if: steps.machine.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/save@v5.1.0
+        with:
+          path: |
+            demo/out/demo.json
+            demo/out/demo.snap.zst
+            demo/out/demo-1cpu.json
+            demo/out/demo-1cpu.snap.zst
+            demo/out/root.erofs
+          key: ${{ steps.machine.outputs.cache-primary-key }}
+
+      # for main, once this is merged. Not from forks: anyone can open those
+      - name: Hand the machine to main
+        if: steps.machine.outputs.cache-hit != 'true' && env.HAND_OVER == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+        with:
+          name: ${{ steps.machine.outputs.cache-primary-key }}
+          path: |
+            demo/out/demo.json
+            demo/out/demo.snap.zst
+            demo/out/demo-1cpu.json
+            demo/out/demo-1cpu.snap.zst
+            demo/out/root.erofs
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
       # The examples have passed on this machine if there is a reads.json (which
       # run.mjs writes) for all that the check is made of.
       - name: Look for an earlier check of this machine
@@ -154,77 +191,180 @@ jobs:
         env:
           KEY: ${{ steps.checked.outputs.cache-primary-key }}
 
-      # and the one with one CPU, for browsers that can't run several
-      - name: Check it runs every example
-        id: check
-        if: steps.checked.outputs.cache-hit != 'true' && steps.passed.outputs.found != 'true'
-        run: |
-          node run.mjs --fallback --examples > "$RUNNER_TEMP/one-cpu.log" 2>&1 & one=$!
-          node run.mjs --cold > "$RUNNER_TEMP/cold.log" 2>&1 & cold=$!
-          failed=0
-          node run.mjs --examples || failed=1
-          wait $one || failed=1
-          echo "With one CPU:"; cat "$RUNNER_TEMP/one-cpu.log"
-          wait $cold || failed=1
-          echo "Without the warm JVM:"; cat "$RUNNER_TEMP/cold.log"
-          exit $failed
-
-      - name: Keep the machine for the next build
-        if: steps.machine.outputs.cache-hit != 'true'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/save@v5.1.0
-        with:
-          path: |
-            demo/out/demo.json
-            demo/out/demo.snap.zst
-            demo/out/demo-1cpu.json
-            demo/out/demo-1cpu.snap.zst
-            demo/out/root.erofs
-          key: ${{ steps.machine.outputs.cache-primary-key }}
-
       - name: Keep that it passed
-        if: steps.checked.outputs.cache-hit != 'true'
+        if: steps.passed.outputs.found == 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/save@v5.1.0
         with:
           path: demo/out/reads.json
           key: ${{ steps.checked.outputs.cache-primary-key }}
 
-      # both for main, once this is merged. Not from forks: anyone can open those
-      - name: Hand the machine to main
-        if: steps.machine.outputs.cache-hit != 'true' && env.HAND_OVER == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+  # each on a runner of its own: together they take twice as long
+  examples:
+    name: Run the examples (${{ matrix.machine }})
+    needs: machine
+    if: needs.machine.outputs.checked != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - machine: four CPUs
+            options: --examples
+          # for browsers that can't run several
+          - machine: one CPU
+            options: --fallback --examples
+          - machine: no warm JVM
+            options: --cold
+    defaults:
+      run:
+        working-directory: demo
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
         with:
-          name: ${{ steps.machine.outputs.cache-primary-key }}
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # ratchet:actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: demo/package-lock.json
+
+      - name: Install the page's packages
+        run: npm ci
+
+      - name: Get the machine
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/restore@v5.1.0
+        with:
           path: |
             demo/out/demo.json
             demo/out/demo.snap.zst
             demo/out/demo-1cpu.json
             demo/out/demo-1cpu.snap.zst
             demo/out/root.erofs
-          compression-level: 0
-          retention-days: 7
-          overwrite: true
+          key: ${{ needs.machine.outputs.key }}
+          fail-on-cache-miss: true
 
-      - name: And that it passed
-        if: steps.checked.outputs.cache-hit != 'true' && env.HAND_OVER == 'true'
+      - name: Run them
+        run: node run.mjs ${{ matrix.options }}
+
+      # only the whole check counts, so the next job keeps this
+      - name: Pass on which pieces of the disk they read
+        if: matrix.options == '--examples'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
         with:
-          name: ${{ steps.checked.outputs.cache-primary-key }}
+          name: reads
+          path: demo/out/reads.json
+          retention-days: 1
+          overwrite: true
+
+  examples-passed:
+    name: Keep that the examples ran
+    needs: [machine, examples]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get what they read
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # ratchet:actions/download-artifact@v4.3.0
+        with:
+          name: reads
+          path: demo/out
+
+      - name: Keep that it passed
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/save@v5.1.0
+        with:
+          path: demo/out/reads.json
+          key: ${{ needs.machine.outputs.checked_key }}
+
+      - name: And hand it to main
+        if: env.HAND_OVER == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
+        with:
+          name: ${{ needs.machine.outputs.checked_key }}
           path: demo/out/reads.json
           retention-days: 7
           overwrite: true
 
+  page:
+    name: Build the demo
+    needs: machine
+    outputs:
+      publish: ${{ steps.publish.outputs.publish }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: demo
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # ratchet:actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # ratchet:actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: demo/package-lock.json
+
+      - name: Install the page's packages
+        run: npm ci
+
+      - name: Get the machine
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/restore@v5.1.0
+        with:
+          path: |
+            demo/out/demo.json
+            demo/out/demo.snap.zst
+            demo/out/demo-1cpu.json
+            demo/out/demo-1cpu.snap.zst
+            demo/out/root.erofs
+          key: ${{ needs.machine.outputs.key }}
+          fail-on-cache-miss: true
+
+      # site.mjs lays the disk out by it. Without it the page only needs more
+      # requests, so a pull request doesn't wait for it.
+      - name: Get which pieces of its disk the examples read
+        id: reads
+        if: needs.machine.outputs.checked == 'true'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # ratchet:actions/cache/restore@v5.1.0
+        with:
+          path: demo/out/reads.json
+          key: ${{ needs.machine.outputs.checked_key }}
+          fail-on-cache-miss: true
+
+      - name: Or find out, for the site
+        if: needs.machine.outputs.checked != 'true' && env.PUBLISH == 'true'
+        run: node run.mjs --examples
+
+      # as small as it goes takes a minute longer, which only visitors need
       - name: Assemble the site
-        run: node site.mjs
+        run: node site.mjs ${{ env.PUBLISH != 'true' && '--quick' || '' }}
+
+      # the system libraries are there, for the runner's own Chrome
+      - name: Get a browser
+        run: npx playwright install chromium
 
       # Nothing else here opens the page. This clicks every button and link in a
-      # browser, on a desktop and on a phone, and keeps a picture of every view:
-      # half of what goes wrong in a page is not an error but something standing
-      # where it should not, and the pictures are how a person sees that.
-      - name: Get a browser
-        run: npx playwright install --with-deps chromium
-
+      # browser, on a desktop, on a phone and in a frame, and keeps a picture of
+      # every view: half of what goes wrong in a page is not an error but something
+      # standing where it should not, and the pictures are how a person sees that.
       - name: Click every button in the page
-        run: node clicks.mjs
+        run: |
+          port=8099
+          for walk in desk phone framed; do
+            node clicks.mjs --walk $walk --port $port --shots out/shots/$walk > "$RUNNER_TEMP/$walk.log" 2>&1 &
+            pids[$port]=$!; port=$((port + 1))
+          done
+          failed=0
+          for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+          cat "$RUNNER_TEMP"/{desk,phone,framed}.log
+          exit $failed
 
       - name: Keep the pictures of every view
         if: always()
@@ -246,8 +386,11 @@ jobs:
 
   deploy:
     name: Publish on GitHub Pages
-    needs: build
-    if: needs.build.outputs.publish == 'true'
+    needs: [page, examples]
+    # the examples are skipped if they ran on this machine before
+    if: >-
+      !cancelled() && needs.page.result == 'success' && needs.page.outputs.publish == 'true'
+      && contains(fromJSON('["success", "skipped"]'), needs.examples.result)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

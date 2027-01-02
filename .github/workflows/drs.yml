@@ -29,6 +29,8 @@ jobs:
       SYFON_PROJECT: test-project
       SYFON_BASE_URL: http://localhost:8080
       MINIO_BASE_URL: http://localhost:9000
+      PASSPORT_DRS_HOST: localhost:4500
+      PASSPORT_BROKER_URL: http://localhost:4601
 
     steps:
       - name: Checkout
@@ -170,6 +172,20 @@ jobs:
       # -----------------------------------------------------------------------
       # Run the integration tests
       # -----------------------------------------------------------------------
+      # -----------------------------------------------------------------------
+      # The GA4GH Starter Kit's DRS server checks Passports, which Syfon doesn't,
+      # and its Passport broker issues them. Their images have matching sample data.
+      # -----------------------------------------------------------------------
+      - name: Start the GA4GH Starter Kit's DRS server and Passport broker
+        run: |
+          docker run -d --name starter-kit-drs -p 4500:4500 \
+            ga4gh/ga4gh-starter-kit-drs:0.3.2@sha256:e680096c0f7406f51fceca3812e3e68f5c7c701bc20f2f0fd07bb85fe972b4b1
+          docker run -d --name starter-kit-broker -p 4601:4501 \
+            ga4gh/ga4gh-starter-kit-passport-broker:0.0.2@sha256:11c53ba2aea760a73134fef729b473fb7425074e445a25a70bb72c41f74c443f
+          for url in http://localhost:4500/ga4gh/drs/v1/service-info $PASSPORT_BROKER_URL/admin/ga4gh/passport/v1/users; do
+            timeout 60 bash -c "until curl -sf -o /dev/null $url; do sleep 1; done" || { echo "No answer from $url"; exit 1; }
+          done
+
       - name: Run DRS integration tests
         run: ./gradlew integrationTest
         env:
@@ -192,6 +208,8 @@ jobs:
         run: |
           echo "=== MinIO logs ===" && docker logs minio || true
           echo "=== Syfon logs ===" && docker logs syfon || true
+          echo "=== Starter Kit DRS logs ===" && docker logs starter-kit-drs || true
+          echo "=== Starter Kit Passport broker logs ===" && docker logs starter-kit-broker || true
 
       - name: Upload test results
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
