@@ -58,6 +58,7 @@ class TesTaskHandlerTest extends Specification {
         def param = new FileOutParam(new Binding(), [])
         param.bind(PATTERN)
         param.glob = GLOB
+        param.type = 'file'
         def task = Mock(TaskRun) {
             getInputFilesMap() >> [:]
             getOutputsByType(_) >> [(param): null]
@@ -94,6 +95,31 @@ class TesTaskHandlerTest extends Specification {
         '*\\\\b.txt'   | true  | ['/work/*[\\\\]b.txt']         | ['/work']          | ['file:///some/dir']
         '{x,y}.txt'    | false | ['/work/{x,y}.txt']            | [null]             | ['file:///some/dir/{x,y}.txt']
         '[ab].txt'     | false | ['/work/[ab].txt']             | [null]             | ['file:///some/dir/[ab].txt']
+    }
+
+    def 'should declare an output without a type as a wildcard for its name'() {
+        given:
+        def param = new FileOutParam(new Binding(), [])
+        param.bind(PATTERN)
+        param.glob = GLOB
+
+        when:
+        def outputs = outputsOf(param)
+
+        then:
+        outputs*.path == [PATH]
+        outputs*.type == [null]
+        outputs*.pathPrefix == ['/work']
+        outputs*.url == ['file:///some/dir']
+
+        where:
+        PATTERN        | GLOB  | PATH
+        'a.txt'        | true  | '/work/a.tx[*t]'
+        'a b.txt'      | true  | '/work/a b.tx[*t]'
+        'a\\[1\\].txt' | true  | '/work/a[[]1].tx[*t]'
+        '*.txt'        | true  | '/work/*.txt'
+        '[ab].txt'     | false | '/work/[[]ab].tx[*t]'
+        '{x,y}.txt'    | false | '/work/{x,y}.tx[*t]'
     }
 
     /** The TES outputs that a task declares for a process output */
@@ -180,12 +206,14 @@ class TesTaskHandlerTest extends Specification {
 
         where:
         PATTERN           | TYPE   | PATHS                                      | OUT_TYPE
-        'chunks/*.txt'    | 'any'  | ['/work/chunk[*s]/*.txt']                  | 'FILE'
-        'stats/n_seqs'    | 'any'  | ['/work/stat[*s]/n_seqs']                  | 'FILE'
+        'chunks/*.txt'    | 'any'  | ['/work/chunk[*s]/*.txt']                  | null
+        'stats/n_seqs'    | 'any'  | ['/work/stat[*s]/n_seqs']                  | null
         'stats/n_seqs'    | 'file' | ['/work/stat[*s]/n_seqs']                  | 'FILE'
-        'out/{x,y}.txt'   | 'any'  | ['/work/ou[*t]/x.txt', '/work/ou[*t]/y.txt'] | 'FILE'
-        '*_out/a.txt'     | 'any'  | ['/work/*_out/a.txt']                      | 'FILE'
+        'out/{x,y}.txt'   | 'any'  | ['/work/ou[*t]/x.txt', '/work/ou[*t]/y.txt'] | null
+        '*_out/a.txt'     | 'any'  | ['/work/*_out/a.txt']                      | null
         'results'         | 'dir'  | ['/work/result[*s]']                       | 'DIRECTORY'
+        'results'         | 'any'  | ['/work/result[*s]']                       | null
+        'results'         | null   | ['/work/result[*s]']                       | null
         'out/results'     | 'dir'  | ['/work/ou[*t]/results']                   | 'DIRECTORY'
         'out*'            | 'dir'  | ['/work/out*']                             | 'DIRECTORY'
     }
