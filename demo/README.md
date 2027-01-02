@@ -223,12 +223,18 @@ A reload deletes the results, as it does everything else in the machine.
 
 `drs-lite` serves each file under `/home/user/drs` as a DRS 1.4 object, at
 `drs://localhost:5000/<path>`. A file written there is an object at once. There is no
-authentication and no upload API. [`drs/README.md`](drs/README.md) has its endpoints,
+upload API. [`drs/README.md`](drs/README.md) has its endpoints,
 and how to run it on its own.
 
 For `drs.nf`, nf-ga4gh looks up the `drs://` URI, Nextflow copies the object into the
 work directory, and Funnel gets an ordinary path. Funnel never sees the URI. The
 result is published to `~/drs/results`, which makes it an object too.
+
+Objects in `~/drs/controlled` need a [GA4GH Passport](https://ga4gh.github.io/data-security/ga4gh-passport).
+`drs-lite` issues them too, to anyone who asks. `passport.nf` is refused without one.
+`curl -s localhost:5000/passport > ~/.passport` gets one, which the machine's Nextflow
+config (`tes.config`) gives to nf-ga4gh. It is valid for an hour. The visitor owns the
+machine's files, so this shows how Passports work and protects nothing.
 
 The plugin's CI tests use [Syfon](https://github.com/calypr/syfon), a full DRS server.
 It is too big for this page: about 80 MB, and it needs S3 storage beside it for its

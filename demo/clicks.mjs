@@ -307,6 +307,8 @@ const walk = async (size, options, tabs, computer = true) => {
   await saves(made.getByTitle("Download one.txt"), "a result downloads", (bytes, name) => name === "one.txt" && String(bytes) === "one\n");
   await saves(made.getByText("Download all"), "all of them download as a zip", (bytes, name) => name.endsWith(".zip") && bytes.subarray(0, 2).equals(Buffer.from("PK")) && bytes.includes("made/one.txt") && bytes.includes("made/two.txt"));
   await press(tabs.find(([what]) => what === "drs")[1], "the DRS objects tab, for a download");
+  const locked = page.locator("#drs-view tr", { hasText: "controlled/variants.tsv" });
+  ok(/Passport/.test(await locked.innerText()) && !await locked.getByTitle(/^Download/).count(), `${size}: an object that needs a Passport says so, and has no download`, await locked.innerText());
   await saves(page.locator("#drs-view").getByTitle("Download sequences.fa"), "a DRS object downloads", (bytes) => bytes[0] === 62); // a FASTA file starts with >
 
   // A run that asks for no DRS object counts its own steps, from 1

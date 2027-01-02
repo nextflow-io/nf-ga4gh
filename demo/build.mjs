@@ -136,7 +136,7 @@ const haveBase = existsSync(base) && existsSync(baseKeyFile) && (await readFile(
 // Everything the guest needs, in one folder mounted at /host while building.
 const stage = await mkdtemp(join(tmpdir(), "nf-ga4gh-demo-"));
 for (const f of ["nextflow.jar", "nf-ga4gh.zip", "funnel", "drs-lite", "sprocket"]) await copyFile(join(assets, f), join(stage, f));
-for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.sh", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "tes.config", "sprocket.toml", "funnel/funnel.yaml",
+for (const f of ["nextflow-slim", "nextflow-java-args", "nocontainer", "prompt.sh", "hello.nf", "drs.nf", "drs/inputs/sequences.fa", "drs/controlled/variants.tsv", "tes.config", "sprocket.toml", "funnel/funnel.yaml",
   "nfwarm/nfwarm/Server.java", "nfwarm/client.sh", "nfwarm/nfwarm-server", "nfwarm/use-plugin"])
   await copyFile(join(here, f), join(stage, f.split("/").pop()));
 await cp(join(assets, "compliance"), join(stage, "compliance"), { recursive: true });
@@ -202,11 +202,13 @@ chown -R user:user /opt/nextflow
 # the other examples are put there as the machine starts (web/examples.js)
 install -o user -g user -m 644 /host/hello.nf /host/drs.nf /home/user/
 # drs-lite serves the files under ~/drs: an input to start with, and
-# whatever drs.nf publishes to ~/drs/results
-install -d -o user -g user /home/user/drs /home/user/drs/inputs /home/user/drs/results
+# whatever drs.nf publishes to ~/drs/results. Those in ~/drs/controlled need a
+# GA4GH Passport (passport.nf)
+install -d -o user -g user /home/user/drs /home/user/drs/inputs /home/user/drs/controlled /home/user/drs/results
 install -d -o user -g user /home/user/.config /home/user/.config/sprocket /home/user/.cache /home/user/.cache/sprocket-tes
 install -o user -g user -m 644 /host/sprocket.toml /home/user/.config/sprocket/
 install -o user -g user -m 644 /host/sequences.fa /home/user/drs/inputs/
+install -o user -g user -m 644 /host/variants.tsv /home/user/drs/controlled/
 # The compliance tests (compliance.sh), with Python's compiled files made here,
 # where the machine's own Python is. The runner writes a page of its report in web/.
 cp -r /host/compliance /opt/compliance

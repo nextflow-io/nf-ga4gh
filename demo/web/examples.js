@@ -1,6 +1,7 @@
 // The examples, for the page's Files tab (setUpExamples in main.js) and for
 // `node run.mjs --examples`, which runs every command here and looks for what it `prints`.
 // `online`: it reads from a public site, so run.mjs leaves it out.
+// `fails`: it is meant to, as passport.nf is without a Passport.
 // An example with no `group` is in the machine, and is not listed: the page has another
 // place for it.
 const START = "Start here", MORE = "More workflows", REAL = "With real data", CLIENTS = "Without Nextflow";
@@ -50,6 +51,9 @@ export const EXAMPLES = [
     then: { label: "Resume with --min 60", about: "Only the last two steps run again.", command: "nextflow run pipeline.nf -resume --min 60", prints: /Cached process > READS[^]*of 200 reads kept/ } },
   { file: "retry.nf", group: MORE, about: "A task that fails on purpose, which Nextflow sends again with more memory.",
     run: { command: "nextflow run retry.nf", prints: /worked on attempt 2, with 128 MB/ } },
+  { file: "passport.nf", group: MORE, about: "Reads a protected DRS object. The server refuses, until you have a GA4GH Passport.",
+    run: { command: "nextflow run passport.nf", prints: /HTTP 401[^]*needs a GA4GH Passport/, fails: true },
+    then: { label: "Get a Passport and run", about: "The DRS server here also issues Passports. With one, the object opens.", command: "curl -s localhost:5000/passport > ~/.passport && nextflow run passport.nf", prints: /BRCA1 7 patients/ } },
   { file: "tcga.nf", group: REAL, client: "NCI's DRS server", online: true, about: "Compares the mutations of four lung tumours, from the National Cancer Institute's DRS server.",
     takes: 12, run: { command: "nextflow run tcga.nf", prints: /TCGA-55-8615 +- +G12C/ } },
   { file: "genome.nf", group: REAL, client: "GitHub", online: true, about: "Reads the genome of SARS-CoV-2 from a public link.",
