@@ -324,9 +324,12 @@ The host needs to:
 publishes it from `main`. To turn publishing on, set **Settings → Pages → Source** to
 **GitHub Actions**. A new release of the plugin starts a build too (`release.yml`).
 
-- A full build takes about 9 minutes. The machine is kept in the repository's Actions
-  cache until the plugin or something in the machine changes, and so is that the examples
-  passed on it. So a change to the page is online in a few minutes.
+- The machine is kept in the repository's Actions cache until the plugin or something in
+  the machine changes, and so is that the examples passed on it. So a change to the page is
+  checked in about 5 minutes. One to the machine takes about 10: once it is built, the
+  examples and the page are checked at the same time.
+- A pull request's site is only for its own check: it is compressed less (`site.mjs --quick`),
+  and its disk isn't laid out for the examples unless they have passed on the machine before.
 - A merge uses the machine that its pull request built, if nothing else has changed since
   and it was built in the last 7 days (`reuse.sh`). Pull requests from forks don't hand theirs over.
 - GitHub drops caches that go unused for 7 days. To force a new machine, delete the

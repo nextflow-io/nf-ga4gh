@@ -196,11 +196,14 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Build Poiesis images
+      # while the next steps get the rest ready
+      - name: Start building the Poiesis images
         working-directory: .poiesis
         run: |
-          docker build -f deployment/images/Dockerfile -t poiesis:ci .
-          docker build -f deployment/images/migrations.Dockerfile -t poiesis-migrations:ci .
+          (docker build -f deployment/images/Dockerfile -t poiesis:ci . &&
+           docker build -f deployment/images/migrations.Dockerfile -t poiesis-migrations:ci . &&
+           touch "$RUNNER_TEMP/images-built") > "$RUNNER_TEMP/images.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/images.pid"
 
       - name: Set up nf-ga4gh
         uses: ./.github/actions/setup-nf-ga4gh
@@ -217,6 +220,11 @@ jobs:
 
       - name: Start MinIO
         uses: ./.github/actions/start-minio
+
+      - name: Wait for the Poiesis images
+        run: |
+          while kill -0 "$(cat "$RUNNER_TEMP/images.pid")" 2>/dev/null; do sleep 1; done
+          [ -f "$RUNNER_TEMP/images-built" ] || { cat "$RUNNER_TEMP/images.log"; exit 1; }
 
       - name: Load Poiesis images into kind
         run: kind load docker-image --name tes poiesis:ci poiesis-migrations:ci
