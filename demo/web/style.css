@@ -604,7 +604,6 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
    the machine, and how many there are, over a rule, and it folds away the same way. */
 #examples-list .example-group { padding: 0; }
 .file-group { margin: 0 0 .4rem; padding-top: .7rem; border-top: 1px solid var(--line); }
-#examples-list .example-group:first-child .file-group { padding-top: .2rem; border-top: 0; }
 .file-group > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; margin-bottom: .2rem;
   padding: 0 .1rem .35rem; cursor: pointer; list-style: none; }
 .file-group > summary::-webkit-details-marker { display: none; }
@@ -615,35 +614,79 @@ button.link { display: inline; padding: 0; border: 0; background: none; font: in
 .file-group > summary .count { margin-left: auto; }
 .file-list { list-style: none; margin: 0; padding: 0; }
 /* their own files (picked.js), in the Examples menu and the Files tab */
-.upload { display: grid; gap: .55rem; margin: .3rem 0 .6rem; padding: .7rem; border: 1px dashed var(--line); border-radius: var(--radius); }
-.upload-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
+.upload { display: grid; gap: .8rem; margin: .3rem 0 .6rem; }
+.upload-buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
+.upload-buttons button { flex: 1 1 11rem; justify-content: flex-start; gap: .8rem; padding: .85rem 1rem; text-align: left;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.upload-buttons button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.upload-buttons button .icon { flex: none; width: 1.6rem; height: 1.6rem; color: var(--accent); }
+.upload-buttons button b { display: block; font-size: 1rem; font-weight: 600; }
+.upload-buttons button small { display: block; margin-top: .1rem; font-size: .8rem; color: var(--muted); }
+.upload-buttons button.upload-clear { flex: 0 0 auto; gap: .4rem; border-color: var(--line); background: none; }
+.upload-clear .icon { width: 1.1rem; height: 1.1rem; color: inherit; }
+.upload-buttons button.upload-clear b { font-size: .85rem; }
 .upload-buttons button[hidden] { display: none; }
 .upload p { margin: 0; font-size: .82rem; line-height: 1.4; }
 .upload .upload-has { font-weight: 600; }
 .upload .upload-has[hidden] { display: none; }
 .upload .notice { margin: 0; font-size: .82rem; }
+/* the page's parts have a heading each, and what folds under one is smaller */
+#examples-list h3, .results h3 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+#examples-list .examples-intro { padding: 1.2rem 0 .7rem; }
+#examples-list .yours { padding: .2rem 0 0; }
+.examples-intro .hint { margin: .2rem 0 0; font-size: .85rem; }
 /* what their runs have made (results.js) */
-.results { margin: 0 0 .6rem; padding: 0 .3rem; }
-.results[hidden], .results-head button[hidden] { display: none; }
+.results { margin: 1.3rem 0 .6rem; }
+.results :is(.hint, .notice, .maker, .maker ul)[hidden], .results[hidden], .results-head button[hidden] { display: none; }
 .results-head { display: flex; align-items: center; justify-content: space-between; min-height: 2.2rem; }
-.results-head b { font-size: .9rem; }
 .results-head button { font-size: .8rem; padding: .3rem .55rem; }
 .results ul { list-style: none; margin: 0; padding: 0; }
-.results ul li, #examples-list .results li { display: flex; align-items: center; gap: .6rem; margin: 0; padding: .15rem 0; border-top: 1px solid var(--line); border-radius: 0; }
-.results li > div { flex: 1; min-width: 0; }
-.results code { overflow-wrap: anywhere; font-size: .82rem; }
+.results > ul > li, #examples-list .results > ul > li { margin: 0; padding: .4rem 0; border-top: 1px solid var(--line); border-radius: 0; }
+.result-line { display: flex; align-items: center; gap: .6rem; }
+.result-line > code { flex: 1; min-width: 0; }
+.results code { overflow-wrap: anywhere; font-size: .85rem; }
 .results small { flex: none; color: var(--muted); }
-/* which task made a file */
-.maker { display: block; font-family: var(--font); margin-top: .1rem; color: var(--muted); font-size: .78rem; line-height: 1.5; overflow-wrap: anywhere; }
+.results > .hint { margin: .3rem 0 0; font-size: .85rem; }
+.results .notice { margin: .5rem 0 0; font-size: .82rem; }
+.notice.warning { --notice: #f0b429; }
+:root[data-theme="light"] .notice.warning { --notice: #9a6700; }
+/* which task made a file, and from what */
+.maker { font-family: var(--font); color: var(--muted); font-size: .8rem; line-height: 1.5; overflow-wrap: anywhere; }
 .maker[hidden] { display: none; }
-.maker code { font-size: inherit; }
-.maker button, #menu .maker button { display: inline; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
-.results .hint { margin: .3rem 0 0; font-size: .8rem; }
-.results .hint span { display: block; }
+.maker code { font-size: .95em; }
+.maker .task-link, #menu .maker .task-link { display: inline; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: .15em; }
+.made, .step { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .45rem; }
+.maker .fold, #menu .maker .fold { display: inline-flex; align-items: center; gap: .25rem; margin-left: -.2rem; padding: .3rem 0 .3rem; border: 0; background: none; color: inherit; font: inherit; }
+.maker .fold:hover { color: var(--fg); }
+.fold .icon { width: 1rem; height: 1rem; transition: transform .15s; }
+.fold[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.step { min-height: 1.8rem; }
+.step > .icon { flex: none; width: 1rem; height: 1rem; }
+.maker .peek, #menu .maker .peek { padding: .15rem 0; border: 0; background: none; color: var(--fg); font: .95em ui-monospace, SFMono-Regular, Menlo, monospace; text-align: left; overflow-wrap: anywhere;
+  text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: .25em; }
+.maker .peek:hover, .maker .peek[aria-expanded="true"] { color: var(--link); }
+/* how a file starts */
+.peeked { display: flex; align-items: flex-start; gap: .3rem; margin: .1rem 0 .4rem 1.45rem; padding: .4rem .3rem .4rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: color-mix(in srgb, var(--fg) 5%, transparent); }
+.peeked[hidden] { display: none; }
+.peeked pre { flex: 1; min-width: 0; max-height: 9rem; margin: 0; overflow: auto; overscroll-behavior: contain; font: .72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fg); }
+.maker .source { display: block; margin: -.2rem 0 .2rem 1.45rem; font-family: ui-monospace, monospace; font-size: .9em; }
+/* its tree, drawn as the queue's is */
+.results .maker ul { padding-left: .3rem; }
+.results .maker ul ul { padding-left: .2rem; }
+.results .maker li, #examples-list .results .maker li { position: relative; margin: 0; padding: 0 0 0 1.25rem; border: 0; }
+.maker li::before { content: ""; position: absolute; top: 0; bottom: 0; left: .35rem; border-left: 1px solid var(--muted); opacity: .6; }
+.maker li:last-child::before { bottom: auto; height: .9rem; }
+.maker li::after { content: ""; position: absolute; top: .9rem; left: .35rem; width: .6rem; border-top: 1px solid var(--muted); opacity: .6; }
 .get.icon-button { flex: none; padding: .35rem; border-color: transparent; color: var(--link); }
 #menu .get.icon-button { border-color: transparent; }
 #drs-view td:has(> .get) { width: 1%; padding-block: 0; }
-#menu .upload { margin-inline: .3rem; border-color: var(--bar-line); }
+/* smaller in the menu, which is for the examples */
+#menu :is(.upload, .results) { margin-inline: .3rem; }
+#menu .upload { margin-top: .6rem; }
+#menu .results { margin-top: .8rem; }
+#menu .upload-buttons button { padding: .5rem .7rem; }
+#menu .upload-buttons b { font-size: .88rem; }
+#menu .upload-buttons small { font-size: .74rem; }
 .client { margin-left: .5rem; padding: .1rem .5rem; border-radius: 1rem; background: color-mix(in srgb, var(--accent) 14%, transparent); font: 600 .75rem system-ui, sans-serif; vertical-align: .1em; }
 .client a { color: inherit; }
 /* Performance and network */
@@ -1132,7 +1175,5 @@ dialog details p { margin: .4rem 0; }
 /* nothing has run: the line sits in the middle of the panel, as the other views say it */
 .runner-panel > .hint.middle { padding: 1.1rem .6rem 1.3rem; text-align: center; text-wrap: balance; }
 .runner-panel > .hint.middle b { margin-bottom: .2rem; font-size: 1.05rem; }
-.can-edit { margin: .1rem 0 .7rem; font-size: .85rem; }
-.can-edit b { color: var(--fg); }
 .example-buttons button:disabled { cursor: not-allowed; }
 .code-edit.edited { border-color: var(--link); color: var(--link); }

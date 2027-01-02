@@ -1,7 +1,7 @@
 // Restores the saved demo machine in this tab and connects a terminal to it.
 import { setUpReport } from "./report.js"; // first, as it notes the errors
 import { showDiagram } from "./diagram.js";
-import { EXAMPLES, HOME, remember, takesFor } from "./examples.js";
+import { EXAMPLES, HOME, LISTED, remember, takesFor } from "./examples.js";
 import { connect, connected, firstText, look, nameOf, onMoved, onSee, pills, put, resolve, shortPath, turnOff, whereIs, write } from "./example-files.js";
 import { setUpDrs } from "./drs.js";
 import { setUpQueue } from "./queue.js";
@@ -30,7 +30,7 @@ import { FitAddon } from "./xterm/addon-fit.mjs";
 import { WebLinksAddon } from "./xterm/addon-web-links.mjs";
 
 const $ = (id) => document.getElementById(id);
-// a group of examples, as an id: "Real data, from public sites" -> "group-real-data-from-public-sites"
+// a group of examples, as an id: "With real data" -> "group-with-real-data"
 const groupId = (group) => `group-${group.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 const root = document.documentElement;
 const phone = matchMedia("(max-width: 760px)"); // as in style.css: one view at a time
@@ -776,41 +776,39 @@ function setUpExamples() {
       }
     }
   }));
-  // Each group is a section with a head of its own, as a source is on the DRS tab: its
-  // name, where its files sit in the machine, and how many there are. A section can be
-  // folded away; land() opens one that is folded before it goes to a file inside it.
+  // Their own files and what their runs made come first, then the examples, in groups that
+  // fold away: the code of them all is long, so only the first is open at the start. land()
+  // opens one that is folded before it goes to a file inside it.
   let last, files = null;
-  const section = (name, where, id = groupId(name)) => {
+  const yours = document.createElement("li"), intro = document.createElement("li");
+  yours.className = "yours";
+  intro.className = "examples-intro";
+  intro.innerHTML = '<h3>Examples</h3><p class="hint">Press Run, or change the code first. Reloading the page puts it back.</p>';
+  $("examples-list").append(yours, intro);
+  const section = (name, open, id = groupId(name)) => {
     const group = document.createElement("li");
     group.className = "example-group";
     group.id = id;
     const fold = document.createElement("details");
     fold.className = "file-group";
-    fold.open = true;
+    fold.open = open;
     const head = document.createElement("summary");
-    const title = document.createElement("b"), at = document.createElement("span");
+    const title = document.createElement("b");
     title.textContent = name;
-    at.className = "drs-where";
-    at.textContent = where;
-    head.append(title, at);
+    head.append(title);
     fold.append(head);
     group.append(fold);
     $("examples-list").append(group);
     return fold;
   };
-  // Their own files, above the ones that come with the demo (picked.js)
-  const yours = section("Your files", "");
-  for (const { file, about, group, client, project, run: main, then } of EXAMPLES) {
+  for (const { file, about, group, client, project, run: main, then } of LISTED) {
     if (group !== last) {
       last = group;
-      const fold = section(group, "~/");
+      const fold = section(group, !files);
       const count = document.createElement("span");
       count.className = "count";
-      count.textContent = String(EXAMPLES.filter((e) => e.group === group).length);
+      count.textContent = String(LISTED.filter((e) => e.group === group).length);
       fold.querySelector("summary").append(count);
-      if (!files) { // over the first of them, for them all
-        fold.append(Object.assign(document.createElement("p"), { className: "hint can-edit", innerHTML: "<b>You can edit every example.</b> Change the code, then press Run. Reload the page to start over." }));
-      }
       files = document.createElement("ul");
       files.className = "file-list";
       fold.append(files);
@@ -879,8 +877,6 @@ function setUpExamples() {
     // their own files and results, once main.js has them
     files(picked, results) {
       yours.append(uploadBox(picked), results.list());
-      const where = yours.querySelector(".drs-where");
-      picked.watch(() => { where.textContent = picked.fs.count ? `~/${picked.name}/` : ""; });
     },
     connect(exec) {
       connect(exec);
@@ -889,7 +885,7 @@ function setUpExamples() {
     // what the machine has now
     async look() {
       await saving;
-      for (const [file, text] of await look()) if (!unsaved.has(file)) editors.get(file).text = text;
+      for (const [file, text] of await look()) if (editors.has(file) && !unsaved.has(file)) editors.get(file).text = text;
     },
     // opens the tab at one of them
     show(file) {

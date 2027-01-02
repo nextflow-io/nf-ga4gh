@@ -1,6 +1,6 @@
 // One panel over the terminal, in three tabs: the workflows to run, a few commands
 // worth typing. What is running and waiting is the runner's, in the terminal's corner.
-import { EXAMPLES, aboutTime } from "./examples.js";
+import { LISTED, aboutTime } from "./examples.js";
 import { nameOf, onMoved, shortPath, whereIs } from "./example-files.js";
 import { uploadBox } from "./picked.js";
 
@@ -127,9 +127,9 @@ export function setUpMenu(menu, button, { run, code, codeGroup = () => {}, picke
   const workflows = addTab("workflows", "Workflows");
   const shell = addTab("commands", "Commands");
 
-  if (picked) workflows.append(make("h3", "", "Your files"), uploadBox(picked, () => open(false)), results.list("menu"));
-  let group = picked ? undefined : EXAMPLES[0]?.group;
-  for (const { file, about, group: name, run: main, then, takes } of EXAMPLES) {
+  if (picked) workflows.append(uploadBox(picked, () => open(false)), results.list("menu"));
+  let group = picked ? undefined : LISTED[0]?.group;
+  for (const { file, about, group: name, run: main, then, takes } of LISTED) {
     if (name !== group) {
       // the heading, and a way to read every workflow under it
       const head = make("div", "menu-group");
