@@ -18,6 +18,8 @@
  *               brace group; neither may fail the task
  *   DIRECTORY   creates the directories of its outputs with `mkdir`, which
  *               fails if the server created them before the task ran
+ *   UNDECLARED  has a file and a directory as outputs without saying which is
+ *               which, as most pipelines do; both must come back
  *   STORE       has a `storeDir`, so its outputs must land there, where
  *               Nextflow looks for them, and a second run would skip it
  *
@@ -122,6 +124,22 @@ process DIRECTORY {
     """
 }
 
+process UNDECLARED {
+    tag 'undeclared'
+
+    output:
+    path 'index', emit: index
+    path 'log.txt', emit: log
+
+    script:
+    """
+    mkdir -p index/sub
+    echo a > index/a.txt
+    echo b > index/sub/b.txt
+    echo done > log.txt
+    """
+}
+
 process STORE {
     tag 'store'
     // next to the work directory, so S3-backed servers can write it (as a URI:
@@ -165,6 +183,16 @@ workflow {
     DIRECTORY.out.results.view { dir ->
         assert dir.list() as List == ['c.txt']
         "DIRECTORY: ${dir.name}"
+    }
+    UNDECLARED()
+    UNDECLARED.out.index.view { dir ->
+        assert dir.isDirectory()
+        assert dir.resolve('a.txt').text == 'a\n' && dir.resolve('sub/b.txt').text == 'b\n'
+        "UNDECLARED: ${dir.name}"
+    }
+    UNDECLARED.out.log.view { file ->
+        assert file.text == 'done\n'
+        "UNDECLARED: ${file.name}"
     }
     STORE()
     STORE.out[0].view { "STORE: ${it.text.trim()} in ${it.parent}" }

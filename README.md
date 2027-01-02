@@ -38,10 +38,6 @@ process.executor = 'tes'
 > 
 > For example, if your TES endpoint is located in Azure and uses Azure Blob storage to store the work directory, you still need to provide the necessary Azure credentials for Nextflow to access the Blob storage.
 
-> [!TIP]
->
-> Declare directory outputs with `type: 'dir'`, for example `path 'results', type: 'dir'`. A TES task has to say before it runs whether each output is a file or a directory, so the plugin sends outputs of the default type (`any`) as files. TES servers that upload outputs to object storage, such as S3, can then fail on outputs that turn out to be directories (see [#11](https://github.com/nextflow-io/nf-ga4gh/issues/11)).
-
 ## Examples
 
 These examples need a TES server at `http://localhost:8000`, for example [Funnel](#tes-server) on your own machine.
@@ -211,8 +207,9 @@ TES only supports the wildcards `*`, `?` and `[ ]` in output paths. The plugin s
 - `**` isn't supported by TES. The plugin sends it unchanged and logs a warning: how many directory levels it matches depends on the server, so files in subdirectories may be missing.
 - Some servers only support part of the wildcards. Funnel v0.12.3 only expands paths that contain `*`, so it takes `[ab].txt` and `a?.txt` for file names, and it doesn't support `[!ab]`. Poiesis takes a path with `[ ]` for a wildcard even without a path prefix, so it doesn't find a file whose name has brackets, for example `a[1].txt`. Funnel v0.11.8 also percent-encodes spaces and other special characters in the names of files that match a wildcard, for example `a%20b.txt`; Funnel v0.12.3 doesn't. TES on Azure only supports `*` and `?`, so the plugin doesn't add the wildcards described below when the work directory is in Azure Blob storage.
 - Servers may fail a task when an output file is missing, but not when a wildcard matches nothing. The plugin therefore declares file names that may be missing, those of `optional` outputs and alternatives such as `x.txt` in `{x,y}.txt`, as wildcards that only match this name, for example `x.tx[*t]`.
+- An output is of type `any` unless the process says otherwise, so it may turn out to be a directory. The plugin then leaves out the TES `type`, which the server fills in once it knows, and declares the name as a wildcard that only matches it, for example `inde[*x]` for `path 'index'`, because some servers only accept a directory that way. With `type: 'dir'` or `type: 'file'`, it sends that type. TES on Azure gets no such wildcard, so declare directories with `type: 'dir'` there.
 - Servers create the directories of an output before the task runs, up to the first wildcard, so a script that creates them with `mkdir` would fail. The plugin therefore declares an output's first directory, or an output with `type: 'dir'`, as a wildcard that only matches this name, for example `chunk[*s]/*.txt` for `chunks/*.txt`.
-- Funnel creates an empty directory with the name of such a wildcard, for example `chunk[*s]`, which the script sees in its work directory. If an output without `type: 'dir'` also matches this name, such as `path 'chunk*'`, Funnel v0.11.8 returns the empty directory too or fails the task, and Funnel v0.12.3 fails the task, as it does for any directory that such an output matches.
+- Funnel creates an empty directory with the name of such a wildcard, for example `chunk[*s]`, which the script sees in its work directory. If another output also matches this name, such as `path 'chunk*'`, Funnel may return the empty directory too.
 
 ### Resource options
 

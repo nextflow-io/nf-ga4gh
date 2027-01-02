@@ -443,9 +443,8 @@ class TesTaskHandler extends TaskHandler {
         // when it has one, where Nextflow then looks for them, else its work dir
         final targetDir = task.targetDir ?: task.workDir
         for( final param : task.getOutputsByType(FileOutParam).keySet() ) {
-            final type = param.type == 'dir'
-                ? 'DIRECTORY'
-                : 'FILE'
+            // the default type, `any`, may turn out to be either
+            final type = param.type == 'dir' ? 'DIRECTORY' : param.type == 'file' ? 'FILE' : null
             for( final pattern : param.getFilePatterns(task.context, task.workDir) )
                 addOutputItems(body, pattern, type, param.glob, param.optional || param.arity?.min == 0, targetDir)
         }
@@ -597,6 +596,9 @@ class TesTaskHandler extends TaskHandler {
      * fail a task whose output file is missing, but not one whose wildcard
      * matches nothing. Nextflow checks for missing outputs itself.
      *
+     * So is one whose process doesn't say if it is a file or a directory: it has no
+     * type, which servers then find out themselves, but some only for a wildcard.
+     *
      * A directory, and the first directory of a path, are declared as wildcards
      * too, because TES servers create the directories of an output before the
      * task runs, up to the first wildcard, and the task script then fails to
@@ -610,7 +612,7 @@ class TesTaskHandler extends TaskHandler {
         for( final entry : paths.entrySet() ) {
             if( entry.value )
                 body.addOutputsItem(outItem(canBeWildcard(entry.key) ? GlobPattern.toWildcardRoot(entry.key) : entry.key, type, true, targetDir))
-            else if( canBeWildcard(entry.key) && (mayBeMissing || type == 'DIRECTORY' || entry.key.contains('/')) )
+            else if( canBeWildcard(entry.key) && (mayBeMissing || type != 'FILE' || entry.key.contains('/')) )
                 body.addOutputsItem(outItem(GlobPattern.toWildcard(entry.key), type, true, targetDir))
             else
                 body.addOutputsItem(outItem(entry.key, type, false, targetDir))

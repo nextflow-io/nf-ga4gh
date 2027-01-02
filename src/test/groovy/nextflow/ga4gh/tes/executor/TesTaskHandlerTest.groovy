@@ -57,6 +57,7 @@ class TesTaskHandlerTest extends Specification {
         def executor = Mock(TesExecutor)
         def param = new FileOutParam(new Binding(), [])
         param.bind(PATTERN)
+        param.type = 'file'
         param.glob = GLOB
         def task = Mock(TaskRun) {
             getInputFilesMap() >> [:]
@@ -159,9 +160,9 @@ class TesTaskHandlerTest extends Specification {
         where:
         PATTERN        | TYPE   | PATH                 | OUT_TYPE
         'a.txt'        | 'file' | '/work/a.txt'        | 'FILE'
-        'a.txt'        | 'any'  | '/work/a.txt'        | 'FILE'
+        'a.txt'        | 'any'  | '/work/a.txt'        | null
         'results'      | 'dir'  | '/work/results'      | 'DIRECTORY'
-        'chunks/*.txt' | 'any'  | '/work/chunks/*.txt' | 'FILE'
+        'chunks/*.txt' | 'any'  | '/work/chunks/*.txt' | null
     }
 
     def 'should declare the directories of outputs as TES wildcards'() {
@@ -180,14 +181,17 @@ class TesTaskHandlerTest extends Specification {
 
         where:
         PATTERN           | TYPE   | PATHS                                      | OUT_TYPE
-        'chunks/*.txt'    | 'any'  | ['/work/chunk[*s]/*.txt']                  | 'FILE'
-        'stats/n_seqs'    | 'any'  | ['/work/stat[*s]/n_seqs']                  | 'FILE'
+        'chunks/*.txt'    | 'any'  | ['/work/chunk[*s]/*.txt']                  | null
+        'stats/n_seqs'    | 'any'  | ['/work/stat[*s]/n_seqs']                  | null
         'stats/n_seqs'    | 'file' | ['/work/stat[*s]/n_seqs']                  | 'FILE'
-        'out/{x,y}.txt'   | 'any'  | ['/work/ou[*t]/x.txt', '/work/ou[*t]/y.txt'] | 'FILE'
-        '*_out/a.txt'     | 'any'  | ['/work/*_out/a.txt']                      | 'FILE'
+        'out/{x,y}.txt'   | 'any'  | ['/work/ou[*t]/x.txt', '/work/ou[*t]/y.txt'] | null
+        '*_out/a.txt'     | 'any'  | ['/work/*_out/a.txt']                      | null
         'results'         | 'dir'  | ['/work/result[*s]']                       | 'DIRECTORY'
         'out/results'     | 'dir'  | ['/work/ou[*t]/results']                   | 'DIRECTORY'
         'out*'            | 'dir'  | ['/work/out*']                             | 'DIRECTORY'
+        // it may be a directory
+        'index'           | 'any'  | ['/work/inde[*x]']                         | null
+        '*.txt'           | 'any'  | ['/work/*.txt']                            | null
     }
 
     def 'should warn about output globs that cross directories'() {
